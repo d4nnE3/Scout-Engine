@@ -2,8 +2,8 @@
 
 The method comes from [gpt-prompt-engineer](https://github.com/mshumer/gpt-prompt-engineer) by Matt
 Shumer (MIT): make several candidates, compare them in blind pairs, swap the order to cancel bias,
-judge harshly, keep the winner. We use the method, not its notebooks: they need a paid API key, call
-an old model, and compare only text, so they cannot run our tests or look at our screens.
+judge harshly, keep the winner. We run it with Claude subagents instead of its notebooks, which need a
+paid API key and call an old model. To improve a single prompt, the person can run `/prompt-engineer`.
 
 **One change matters most: facts are never decided by votes.** Tests and recomputed numbers decide
 what is correct. Blind comparison only decides between options that are already correct.
@@ -11,6 +11,17 @@ what is correct. Blind comparison only decides between options that are already 
 You lead the loop for **one phase** of `docs/BUILD_PROMPT.md`. Read that file, `AGENTS.md`,
 `docs/METHODOLOGY.md` and `docs/CRITIC_PROMPT.md` first. Do not run the notebooks, ask for an API
 key, or copy their code.
+
+## Which model does what
+Pass `model` when you start a subagent.
+
+| Work | Model |
+|---|---|
+| Leading the loop, building, judging (Step 3) and critique (Step 5) | `opus` (Opus 5.6) |
+| Making one small candidate each (Step 2) | `sonnet` (Sonnet 5.6) |
+| Simple lookups and lists, such as finding files or gathering test output | `haiku` (Haiku 5.5) |
+
+Do not use Haiku to decide whether a number, a tell or a rule is right.
 
 ## Step 1. Set the tests before the ideas
 Write to `derived/loop/phase-N/tests.md`:
@@ -26,7 +37,8 @@ Pick the **one decision** in this phase that is hardest to undo (examples: how z
 tells are ranked, the Prep screen layout). If there is no real choice, skip to Step 4.
 
 Make 3 truly different candidates. Keep each small: a one-page plan, a short script on one match, or
-a rough screen with labelled sample data. Drop any that fails a pass/fail check.
+a rough screen with labelled sample data. Start one subagent per candidate, each told a different
+approach and unaware of the others. Drop any that fails a pass/fail check.
 
 ## Step 3. Blind comparison
 Use two fresh subagents as judges. Give them only the coach tasks and the candidates, labelled A, B
@@ -37,10 +49,13 @@ and C, with no author, history or favorite. The second judge gets them in revers
   the simpler option. Do not report Elo ratings; three candidates are too few for them to mean much.
 - Take at most one good idea from a losing candidate.
 
-Show the person the result in five lines or fewer, then continue.
+Show the person the result, then continue.
 
 ## Step 4. Build the winner
 Build it fully, with tests. Run it. Look at it. Run every pass/fail check.
+
+For maps, charts and screens: make visuals look better. Part 4 of `docs/BUILD_PROMPT.md` still sets
+the style and its limits.
 
 ## Step 5. Critique
 Start a fresh subagent with `docs/CRITIC_PROMPT.md` and the phase number. Tell it nothing about how
