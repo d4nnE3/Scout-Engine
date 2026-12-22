@@ -9,7 +9,8 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
    `series.csv` copies). Data lives outside this repo at `STL_DATA_DIR`
    (default `../stl-hackathon-2026-grid-starter`). Derived files go in `derived/`, which is ignored.
 2. Never use `git add -A` or `git add .`. Run `sh scripts/check_no_data.sh` before committing.
-3. The hosted demo needs a login and serves only aggregated results, never raw events.
+3. The judged build runs locally on the judge's own copy of the data. Never upload match data or
+   files derived from it. A hosted demo needs the organizers' OK, a login and aggregates only.
 4. No Riot maps, icons or art, and no team logos. Draw original map outlines.
 5. Every number shown to a coach has its count beside it ("14/19 rounds").
 6. Say "cast from", never "landed at". The data has no landing locations.
@@ -23,6 +24,9 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
   `seriesState.games[-1].teams[].players[]` it has `character.id`, `inventory.items[].id`,
   `position {x,y}`, `money` and `loadoutValue`. Teams have `side` (`attacker`/`defender`).
   Use this snapshot for weapon possession at round start (`operator`, `odin`).
+- `side` in `meta/games.csv` and `meta/rosters.csv` is the side a team FINISHED on. Take side per
+  round from `round-ended-freezetime`.
+- Use only `participation_status == "active"` rows from `rosters.csv` for compositions.
 - Round number is `segments[].sequenceNumber` where `type == "round"`.
 - Seconds into the live round = event `occurredAt` minus that round's
   `round-ended-freezetime` `occurredAt`. Negative means cast during the buy phase. Keep

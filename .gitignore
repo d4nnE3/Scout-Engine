@@ -28,3 +28,6 @@ dist/
 .idea/workspace.xml
 .idea/shelf/
 .idea/dataSources.local.xml
+
+# Third-party reference, not part of our project
+gpt-prompt-engineer-main/
