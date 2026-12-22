@@ -61,7 +61,8 @@ contains, and ask first if it holds anything the user didn't mention. Still ask 
 when you normally would, and keep working if the user asked you to.
 
 ## Stack
-Python (stream, DuckDB in `derived/`), pytest, then React + TypeScript with canvas maps.
-Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`,
-the site in `web/`. Add packages with `uv add`, dev tools with `uv add --dev`.
+Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.py` (standard library only, reachable
+from this computer only) and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
+Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
+may edit are in `src/c9hack/library/` (counters and zone names). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

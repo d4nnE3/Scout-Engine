@@ -42,6 +42,29 @@ we cannot tell, so all are kept and the list says so. Notes under a tell warn wh
 
 The notes never change what is found, its order or its verdict.
 
+**Plan for first.** Of the listed habits that held up, the app leads with the one that was most reliable when checked:
+the highest low end of the Wilson interval on the newer rounds. It passes over a habit that
+- happened in under a third of the newer rounds, or in only 1 or 2 of them;
+- other teams do in at least 70% of rounds;
+- belongs to players who were not in the team's newest match;
+- is on an agent that player did not use on this map in the matches kept for checking.
+
+The last two are facts a coach would know, so the list shows them too. They do not change what is found, its verdict or
+the league numbers.
+
+**Where a faded habit went.** If the same ability came from another zone in at least 3 newer rounds, in the same
+part of the round, we name up to two such zones with their counts,
+beside the old zone's own count. For map habits we also count how many newer
+rounds were within 2 m of an earlier exact spot, because a zone can hold up while the spot inside it changes.
+
+**Suggestions** are written by us in `src/c9hack/library/counters.toml`, not found in the data. They depend on the
+side: when the team attacks, the reader is defending. Beside each one we
+show how often the team did this and still lost the round. That does not show why they lost.
+
+**The map** is our own drawing. Its floor is every 1.5 m square where any player was seen. For drawing only, each zone
+is stretched to fill the floor around it. Counting uses the zones as first made. "Attackers start" and "Defenders start" are the middle of every team's
+stored start position.
+
 **Set before, changed after.** The limits above were fixed before we saw any result, and have not moved.
 Two rules came later, and neither was chosen for its effect on the score:
 - We dropped team habits such as "any smoke before the round". They mostly said which agent was picked: FlyQuest Red

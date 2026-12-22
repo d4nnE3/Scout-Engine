@@ -39,6 +39,8 @@ TABLES = {
     "until DOUBLE, ended TEXT",
     "hold_positions": "series_id TEXT, game_id TEXT, round INTEGER, player_id TEXT, weapon TEXT, "
     "seconds DOUBLE, x DOUBLE, y DOUBLE",
+    # 1.5 m squares where anyone was seen in any event. Only for drawing the map, never for counting.
+    "ground": "series_id TEXT, game_id TEXT, cx INTEGER, cy INTEGER",
 }
 Rows = dict[str, list[tuple]]
 
@@ -100,6 +102,7 @@ def match_rows(match: Match, games: list[Row]) -> Rows:
             (sid, gid, team, g[f"team{i}_name"], sheet[team], team == g["winner_team_id"])
             for i, team in enumerate(sheet, 1)
         ]
+        rows["ground"] += [(sid, gid, *square) for square in sorted(match.ground[gid])]
         for r in rounds:
             key = (sid, gid, r.number)
             rows["rounds"].append((*key, r.winner, r.win_type, r.planted, *(r.planted_at or (None, None))))
@@ -135,7 +138,7 @@ def read_one(data: Path, series: Row, games: list[Row]) -> Rows:
     if not (data / series["file"]).is_file():
         return skip(f"feed file missing: {series['file']}")
     try:
-        match = read_match(data, series["series_id"], with_holds=True)
+        match = read_match(data, series["series_id"], with_ground=True, with_holds=True)
     except Exception as problem:  # one damaged feed must not stop the other matches
         return skip(f"{UNREADABLE} {problem if isinstance(problem, DamagedFile) else f'the feed: {problem!r}'}")
     rows = match_rows(match, games)

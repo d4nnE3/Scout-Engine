@@ -1,7 +1,9 @@
 """How many tells across the whole league held up? Reported whatever the answer is."""
 
+import json
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import duckdb
 
@@ -80,6 +82,17 @@ def _add(db: duckdb.DuckDBPyConnection, record: Record, tells: list[Tell]) -> No
             by_split[t.split].append(t)
     for group in by_split.values():
         record.others.update(on_other_teams(db, group))
+
+
+def save(db: duckdb.DuckDBPyConnection, folder: Path) -> str:
+    """Work out the league result, keep it for the app, and return it as a table."""
+    records = league(db)
+    table = to_markdown(records)
+    (folder / "held-up.md").write_text(table, encoding="utf-8")
+    seen = records.get(SHOWN_TO_COACH, Record()).all
+    kept = {"held_up": seen["held up"], "tested": seen["held up"] + seen["faded"], "listed": seen.total()}
+    (folder / "held-up.json").write_text(json.dumps(kept), encoding="utf-8")
+    return table
 
 
 def share(counts: Counter) -> str:

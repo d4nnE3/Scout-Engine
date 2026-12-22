@@ -1,0 +1,100 @@
+"""The local server: who may ask, what it says when something is missing, and what it will not hand out."""
+
+import http.client
+import json
+import threading
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+from c9hack import server
+
+
+@pytest.fixture
+def ask(tmp_path, monkeypatch):
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("page")
+    (tmp_path / "secret.txt").write_text("secret")
+    monkeypatch.setattr(server, "STATIC", static)
+    running = ThreadingHTTPServer((server.HOST, 0), server.make_handler(server.Answers(tmp_path)))
+    threading.Thread(target=running.serve_forever, daemon=True).start()
+
+    def get(path, host=None):
+        link = http.client.HTTPConnection(server.HOST, running.server_port)
+        link.request("GET", path, headers={"Host": host or f"{server.HOST}:{running.server_port}"})
+        answer = link.getresponse()
+        return answer.status, answer.read().decode()
+
+    yield get
+    running.shutdown()
+    running.server_close()
+
+
+def test_it_can_only_be_reached_from_this_computer():
+    assert server.HOST == "127.0.0.1"
+
+
+def test_other_host_names_are_refused(ask):
+    assert ask("/", host="evil.example")[0] == 403
+    assert ask("/api/choices", host="evil.example:8765")[0] == 403
+    assert ask("/", host="localhost:8765") == (200, "page")
+
+
+@pytest.mark.parametrize("path", ["/../secret.txt", "/%2e%2e/secret.txt", "/..%2fsecret.txt", "//etc/passwd", "/nope.js"])
+def test_files_outside_the_page_are_never_served(ask, path):
+    status, body = ask(path)
+    assert status == 404 and "secret" not in body
+
+
+def test_missing_data_says_how_to_fix_it(ask, tmp_path, monkeypatch):
+    monkeypatch.setenv("STL_DATA_DIR", str(tmp_path / "none"))
+    status, body = ask("/api/choices")
+    told = json.loads(body)
+    assert status == 503 and told["problem"] == "no data" and "git clone" in told["fix"]
+
+
+def test_missing_database_says_to_build(ask, tmp_path, monkeypatch):
+    for name in ("val/series.csv", "meta/games.csv"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_text("")
+    monkeypatch.setenv("STL_DATA_DIR", str(tmp_path))
+    told = json.loads(ask("/api/prep?team=1&map=haven&side=attack")[1])
+    assert told["problem"] == "no database" and "uv run c9hack build" in told["fix"]
+
+
+@pytest.fixture
+def own_library(tmp_path, monkeypatch):
+    """An empty library folder. Rules are kept after the first read, so forget them before and after."""
+    monkeypatch.setattr(server.library, "FOLDER", tmp_path)
+    server.library.rules.cache_clear()
+    yield tmp_path
+    server.library.rules.cache_clear()
+
+
+@pytest.mark.parametrize(("counters", "names", "told"), [
+    ('[[rule]]\ntext = "Expect {abilty}."', "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
+    ('[[rule]]\nsides = ["attack"]\ntext = "x"', "", "counters.toml, rule 1: unknown word 'sides'"),
+    ('[[rule]]\nside = ["attack"]', "", "counters.toml, rule 1: it has no text"),
+    ("", '[[haven]]\nname = "Garden"\ny = 1', "zone_names.toml: a place on haven has no x"),
+])
+def test_a_mistake_in_a_file_people_edit_is_named(own_library, counters, names, told):
+    (own_library / "counters.toml").write_text(counters)
+    (own_library / "zone_names.toml").write_text(names)
+    with pytest.raises(server.Problem) as problem:
+        server.names({"haven": {(0, 0): 1}})
+    assert told in problem.value.body["fix"]
+
+
+def test_an_unexpected_error_is_told_not_hidden(ask, monkeypatch):
+    def broken(*_):
+        raise RuntimeError("something odd")
+    monkeypatch.setattr(server.Answers, "ready", broken)
+    status, body = ask("/api/choices")
+    assert status == 500 and "something odd" in json.loads(body)["fix"]
+
+
+def test_a_damaged_database_is_explained(ask, tmp_path):
+    (tmp_path / "matches.duckdb").write_text("not a database")
+    told = json.loads(ask("/api/choices")[1])
+    assert told["problem"] == "no database" and "could not be opened" in told["title"]

@@ -1,6 +1,7 @@
 """Check the whole database against the sheets and raw feeds. Shares no reading code with `c9hack`.
 
 Compares every match, map, score, round, team, player, cast, weapon holder and holder position in all matches used.
+The `ground` table is not checked: it only draws the map and is never counted.
 Run after `c9hack build`: uv run python scripts/check_build.py [database]
 """
 

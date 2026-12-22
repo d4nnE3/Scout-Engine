@@ -19,6 +19,14 @@ def nice(raw_id: str) -> str:
     return NAMES.get(raw_id) or raw_id.replace("-", " ").capitalize()
 
 
+def player_name(db: duckdb.DuckDBPyConnection, player_id: str) -> str:
+    """The name used most recently, because some players change it."""
+    return db.execute(
+        "SELECT max_by(player, scheduled_start) FROM round_players JOIN matches USING (series_id) WHERE player_id = ?",
+        [player_id],
+    ).fetchone()[0]
+
+
 def subject(db: duckdb.DuckDBPyConnection, tell: Tell) -> str:
     """What happened, where and when. Never where something landed: the data does not say."""
     h = tell.habit
@@ -27,14 +35,21 @@ def subject(db: duckdb.DuckDBPyConnection, tell: Tell) -> str:
     if h.kind == "team":
         return f"{nice(h.action)} held {when}, with a team loadout {h.needs}, on any map"
     if h.kind == "player":
-        [name] = db.execute(
-            "SELECT max_by(player, series_id) FROM round_players WHERE player_id = ?", [h.who]
-        ).fetchone()
         what = f"{nice(h.action)} held" if weapon else f"{nice(h.action)} cast"
-        return f"{name} on {nice(h.needs)}: {what} {when}, on any map"
+        return f"{player_name(db, h.who)} on {nice(h.needs)}: {what} {when}, on any map"
     if weapon:
         return f"Operator holder seen in zone {h.zone} {when}"
     return f"{nice(h.needs)} {nice(h.action)} cast from zone {h.zone} {when}"
+
+
+def basis(tell: Tell) -> str:
+    """What the second number counts. A habit is only counted in rounds where it was possible."""
+    h = tell.habit
+    if h.kind == "team":
+        return f"rounds with a team loadout {h.needs}"
+    if h.kind == "map" and h.action == "operator":
+        return "rounds with an Operator seen then"
+    return f"rounds {'on' if h.kind == 'player' else 'with'} {nice(h.needs)}"
 
 
 def count(n: int, one: str, many: str) -> str:

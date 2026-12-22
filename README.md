@@ -3,8 +3,8 @@
 Find an opponent's habits, see the evidence, and know which ones hold up.
 A scouting tool for VALORANT coaches, built for Cloud9 x JetBrains: Sky's The Limit 2026.
 
-**Status:** Phase 3 of 6. It reads every Game Changers NA 2026 match, finds each team's habits and checks
-whether they held up in the newest match. Results are text for now; the app comes next.
+**Status:** Phase 4 of 6. It reads every Game Changers NA 2026 match, finds each team's habits, checks whether
+they held up in the newest match, and shows them on a map with every round behind each count.
 Across the league, 358/690 tested habits held up (52%). The same check on teams a habit was not about passed
 789/3284 times (24%). Another 617 of the 1,307 habits had too few rounds to judge. [How we count](docs/METHODOLOGY.md)
 
@@ -21,7 +21,8 @@ attack. Their strongest one had moved to other spots. [The full answer](docs/MET
 ## Try it
 ```sh
 uv run c9hack study          # check the data sheets, write docs/DATA_STUDY.md
-uv run c9hack build          # read all 82 matches, about 12 seconds; later runs read only what changed
+uv run c9hack build          # read all 82 matches, about 30 seconds; later runs read only what changed
+uv run c9hack app            # open the app in your browser; Ctrl+C stops it
 uv run c9hack tells --team 52324 --map haven --side defense --check 2972883   # the example above
 uv run c9hack league         # how many habits held up, across every team
 uv run c9hack match 2972936  # read one match: scores, rounds, casts, team ids

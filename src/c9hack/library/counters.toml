@@ -1,0 +1,215 @@
+# Suggested answers to each type of habit. Written by us, not found in the data. Edit freely.
+# The first rule that fits is used, so keep specific rules above general ones.
+# A rule can ask for: action (ability or weapon), group (see analysis/abilities.py), window, kind (map, team, player),
+# and side. `side` is the side the team with the habit is on: when it is "attack", the reader is defending.
+# Words in braces are filled in: {ability} {zone} {player} {when}
+
+# Placed devices
+
+[[rule]]
+action = ["alarmbot"]
+side = ["defense"]
+text = "Expect the Alarmbot. Break it before the whole team commits, or make first contact somewhere else."
+
+[[rule]]
+action = ["turret"]
+side = ["defense"]
+text = "Shoot the Turret from range as you arrive, with a second player ready to trade."
+
+[[rule]]
+action = ["turret"]
+side = ["attack"]
+text = "Expect the Turret. Shoot it from range, and do not take its shots as proof that the team is there."
+
+[[rule]]
+action = ["nanoswarm"]
+side = ["defense"]
+window = ["setup"]
+text = "Do not bunch up where a hidden Nanoswarm could be waiting. Send one player in first and keep the rest back."
+
+[[rule]]
+action = ["nanoswarm"]
+side = ["attack"]
+text = "Expect Nanoswarm {when}. If the spike is planted, look for one before you defuse, and do not defuse alone."
+
+[[rule]]
+action = ["trapwire"]
+side = ["defense"]
+text = "Look for the Trapwire and break it before anyone runs through."
+
+[[rule]]
+action = ["shear"]
+side = ["attack"]
+text = "Shear can raise a wall behind whoever crosses it. If you flank or push up, do not cross alone."
+
+[[rule]]
+action = ["shear"]
+text = "Shear can raise a wall behind the first player through and cut them off. Cross close together, or go another way."
+
+[[rule]]
+action = ["razorvine"]
+side = ["attack"]
+text = "Razorvine is hidden until it is used, then slows and hurts anyone moving in it. If you flank or push up, keep another way out."
+
+[[rule]]
+action = ["razorvine"]
+text = "Razorvine is hidden until it is used, then slows and hurts anyone moving in it. Do not send everyone through at once."
+
+[[rule]]
+action = ["cyber-cage"]
+side = ["attack"]
+text = "Expect Cyber cage {when}. It blocks your view when it goes up. If you flank or push up, do not cross it alone."
+
+[[rule]]
+action = ["cyber-cage"]
+text = "Expect Cyber cage {when}. It blocks your view when it goes up. Cross in pairs, or go another way."
+
+# These fit any other device, so they do not say it can be seen or broken.
+
+[[rule]]
+group = ["placeable"]
+side = ["attack"]
+text = "Expect {ability} {when}. If you flank or push up, go with a teammate close enough to trade."
+
+[[rule]]
+group = ["placeable"]
+text = "Expect {ability}. Send one player ahead with a teammate ready to trade, or make first contact somewhere else."
+
+# Weapons
+
+[[rule]]
+action = ["operator"]
+kind = ["map"]
+side = ["attack"]
+text = "Expect the Operator to be seen here {when}. Do not keep looking down the long angle. Smoke it, or hold from close up."
+
+[[rule]]
+action = ["operator"]
+kind = ["map"]
+text = "Expect the Operator to be seen here {when}. Smoke the long angle, or push it close with two players."
+
+[[rule]]
+action = ["operator"]
+side = ["attack"]
+text = "Plan for an Operator. Hold close angles instead of long ones, and move after you are seen."
+
+[[rule]]
+action = ["operator"]
+text = "Plan for an Operator. Smoke long angles and take close fights in pairs, not one at a time."
+
+[[rule]]
+action = ["odin"]
+text = "Plan for an Odin. Do not stand still behind cover it can shoot through."
+
+# Smokes
+
+[[rule]]
+group = ["smoke"]
+window = ["setup"]
+side = ["attack"]
+text = "This smoke is ready before the round starts. Agree who watches each side of it, so nobody is caught alone when they come through."
+
+[[rule]]
+group = ["smoke"]
+window = ["setup"]
+text = "This smoke is ready before the round starts. Plan one way through it and one way around it."
+
+# After 40 seconds the spike may be down, so these rules cover both.
+
+[[rule]]
+group = ["smoke"]
+window = ["40s+"]
+side = ["attack"]
+text = "Expect {ability} {when}. If the spike is planted, it may cover the defuse. Go in together, not one at a time."
+
+[[rule]]
+group = ["smoke"]
+window = ["40s+"]
+text = "Expect {ability} {when}. If you have not gone in, wait until it fades. If the spike is planted, watch every way out of it."
+
+[[rule]]
+group = ["smoke"]
+side = ["attack"]
+text = "Expect {ability} {when}. A push may follow, so hold from a spot it does not cover, with a teammate close."
+
+[[rule]]
+group = ["smoke"]
+text = "Expect {ability} {when}. Go before it comes, or wait until it fades."
+
+# Recon
+
+[[rule]]
+group = ["recon"]
+window = ["setup"]
+text = "Expect {ability} {when}. Start where it is less likely to find you, or be ready to shoot it if it can be shot."
+
+[[rule]]
+group = ["recon"]
+window = ["40s+"]
+text = "Expect {ability} {when}. Shoot it if it can be shot. If it finds you, change your spot, even after a plant."
+
+[[rule]]
+group = ["recon"]
+side = ["attack"]
+text = "Expect {ability} {when}. Shoot it if it can be shot. If it finds you, change your spot before they arrive."
+
+[[rule]]
+group = ["recon"]
+text = "Expect {ability} {when}. Shoot it if it can be shot, or stay out of its way, then take the space back."
+
+# Abilities that slow or block
+
+[[rule]]
+action = ["barrier-orb"]
+side = ["attack"]
+text = "Expect Barrier orb {when}. Stay close enough together that the wall cannot split you."
+
+[[rule]]
+action = ["barrier-orb"]
+text = "Expect Barrier orb {when}. Break the wall together, or go another way while it is up."
+
+[[rule]]
+group = ["stall"]
+window = ["setup"]
+text = "Expect {ability} {when}. Do not start the round where it reaches. Take the space back once it ends."
+
+[[rule]]
+group = ["stall"]
+window = ["40s+"]
+side = ["attack"]
+text = "Expect {ability} {when}. If the spike is planted, it may be saved for the defuse. Leave time to wait it out."
+
+[[rule]]
+group = ["stall"]
+window = ["40s+"]
+text = "Expect {ability} {when}. If you have not gone in, draw it out first. If the spike is planted, do not hold where it can trap you."
+
+[[rule]]
+group = ["stall"]
+side = ["attack"]
+text = "Expect {ability} {when}. If it forces you off your spot, fall back to a teammate and retake it together once it ends."
+
+[[rule]]
+group = ["stall"]
+text = "Expect {ability} {when}. Show pressure to draw it out, back off, then go once it is used."
+
+# Flashes
+
+[[rule]]
+group = ["flash"]
+window = ["setup"]
+text = "Expect {ability} {when}. Stay behind cover until it is over, then take your first fight."
+
+[[rule]]
+group = ["flash"]
+window = ["40s+"]
+text = "Expect {ability} {when}. Whether you hold or go for the spike, keep a teammate close enough to trade."
+
+[[rule]]
+group = ["flash"]
+side = ["attack"]
+text = "Expect {ability} {when}. Do not hold the angle alone. Keep a teammate close enough to trade."
+
+[[rule]]
+group = ["flash"]
+text = "Expect {ability} {when}. Do not go in alone. Keep a teammate close enough to trade."

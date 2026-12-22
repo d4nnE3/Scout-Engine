@@ -198,8 +198,8 @@ keyboard. A zone, a row and a timeline mark for the same tell always share the s
 
 **Running it.** `uv run c9hack demo` prepares only the demo matches and opens the app;
 `uv run c9hack build` prepares all Game Changers NA 2026. Time both and put the real times in the
-README. Use FastAPI and React + TypeScript (Vite). For the release, commit the built site in
-`src/c9hack/static/` so judges need only `uv` and the data.
+README. Use Python's standard-library server and plain JavaScript modules in `src/c9hack/static/`, with
+no build step, so judges need only `uv` and the data. (Changed in Phase 4 from FastAPI and React.)
 
 **Data license.** The judged build runs locally against the judge's own copy of the data. Do not
 upload match data or files derived from it to any host. A hosted demo is optional, needs the

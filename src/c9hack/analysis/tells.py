@@ -37,7 +37,7 @@ FROM round_teams JOIN rounds USING (series_id, game_id, round) JOIN games g USIN
 JOIN matches m USING (series_id);
 
 CREATE TEMP TABLE used AS
-SELECT turn, player_id, agent, ability, coalesce(zone, 0) AS zone,
+SELECT turn, player_id, agent, ability, seconds, x, y, coalesce(zone, 0) AS zone,
        CASE WHEN phase = 'setup' THEN 'setup' WHEN seconds < 20 THEN '0-20s' WHEN seconds < 40 THEN '20-40s'
             ELSE '40s+' END AS win
 FROM casts JOIN turns USING (series_id, game_id, round, team_id) JOIN utility USING (ability)
@@ -45,7 +45,7 @@ LEFT JOIN places p ON p.map = turns.map AND p.cx = floor(x / CELL) AND p.cy = fl
 WHERE phase <> 'after';
 
 CREATE TEMP TABLE held AS
-SELECT turn, h.player_id, weapon, coalesce(zone, 0) AS zone,
+SELECT turn, h.player_id, weapon, seconds, x, y, coalesce(zone, 0) AS zone,
        CASE WHEN seconds < 20 THEN '0-20s' WHEN seconds < 40 THEN '20-40s' ELSE '40s+' END AS win
 FROM hold_positions s JOIN holds h USING (series_id, game_id, round, player_id, weapon)
 JOIN turns USING (series_id, game_id, round, team_id)

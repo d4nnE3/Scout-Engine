@@ -1,0 +1,7 @@
+# Names for zones, added by a person who knows the map. The app never guesses one.
+# x and y are any point inside the zone, in game units. Points still work if zone numbers change.
+#
+# [[haven]]
+# name = "what your team calls this place"
+# x = 0
+# y = 0
