@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Hackathon match data: licensed, must never be committed
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+derived/
+# Python / Node / OS
+.venv/
+__pycache__/
+node_modules/
+dist/
+.env
+.DS_Store
+# JetBrains: keep .idea, .junie and .air (supporting evidence), drop personal state
+.idea/workspace.xml
+.idea/shelf/
+.idea/dataSources.local.xml
