@@ -24,7 +24,7 @@ class Feed:
         self.game, self.red_side, self.lines, self.n = game, red_side, [], 0
         self.add("grid-started-feed", "GRID", "s", at=0)
 
-    def add(self, kind, actor, target, at, state=None, corr=None, game=None, event_id=None) -> str:
+    def add(self, kind, actor, target, at, state=None, corr=None, game=None, event_id=None, full=False) -> str:
         self.n += 1
         corr = corr or f"c{self.n}"
         self.lines.append(
@@ -35,6 +35,7 @@ class Feed:
                     {
                         "id": event_id or f"e{self.n}",
                         "type": kind,
+                        "includesFullState": full,
                         "actor": {"id": actor, "state": state or {}},
                         "target": {"id": target},
                         "seriesState": {"games": [game or {"id": self.game}]},
@@ -87,6 +88,29 @@ class Feed:
     def won(self, number, team, at) -> str:
         state = {"round": {"winType": "bombDefused"}}
         return self.add("team-won-round", team, f"round-{number}", at, state)
+
+    def seen(self, at, x, items=None, kind="game-set-gameClock", worth=5700) -> str:
+        """An event showing player 1 at x. With `items`, it is a full snapshot of what they hold."""
+        game = self.full_game()
+        for p in (p for t in game["teams"] for p in t["players"] if p["id"] == "1"):
+            p["position"] = {"x": x, "y": 2.0}
+            p["inventory"] = {"items": [{"id": i} for i in items or ()]}
+            p["loadoutValue"] = worth
+        state = {"game": {"position": {"x": 0.0, "y": 0.0}}}
+        return self.add(kind, "2", "round-1", at, state, game=game, full=items is not None)
+
+    def hit(self, gun, at) -> None:
+        """Player 1 damages player 2."""
+        self.add("player-damaged-player", "1", "2", at, game=self.full_game())
+        actor = self.lines[-1]["events"][0]["actor"]
+        actor["stateDelta"] = {"round": {"damageDealtSources": [{"source": {"name": gun}}]}}
+
+    def kill(self, victim, at) -> str:
+        """As in the real feed, the victim's loadout is already worth nothing in the kill event."""
+        game = self.full_game()
+        for p in (p for t in game["teams"] for p in t["players"]):
+            p["loadoutValue"] = 0 if p["id"] == victim else 5700
+        return self.add("player-killed-player", "2", victim, at, game=game)
 
     def undo(self, kind, actor, target, corr, at) -> None:
         self.add(kind.replace("-", "-!", 1), actor, target, at, corr=corr)

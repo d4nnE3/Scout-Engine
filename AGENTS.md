@@ -32,14 +32,30 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
   `round-ended-freezetime` `occurredAt`. Negative means cast during the buy phase. Keep
   these: they are often setup utility.
 - `team-won-round`: the winner is `actor.id`; the reason is `actor.state.round.winType`.
-- Weapon changes after round start: `player-pickedUp-item`, `player-dropped-item`.
+- When GRID does not know the planter it sends `team-completed-plantBomb`, with no position.
+- `player-pickedUp-item` and `player-dropped-item` only ever cover the spike (all 76 usable GC NA 2026
+  matches). No event says a gun changed hands. Signs that it did: a living Operator holder's
+  `loadoutValue` falls by 1,500 or more in one step (right at all 640 plants checked); a hit with
+  another primary weapon (`damageDealtSources`); a full snapshot at a plant or round end without it.
 - Precise cast position and aim: `val-ability-supplements/{seriesId}.jsonl.zst`, joined on
-  `grid_event_id` == GRID event `id`. Use `interpolated` only when `quality == "ok"`.
+  `grid_event_id` == GRID event `id`. Use `interpolated` only when `quality == "ok"`, and
+  `frame_before` instead when the two frames are more than 15 m/s apart (mostly Chamber's Rendezvous,
+  which fires mid-teleport). Treat Rendezvous as movement, not as something he placed.
 - Game bounds for drawing: `games[].map.bounds.min/max`.
 - `!` events undo earlier ones; `series-!started-game` removes an abandoned map.
 - Skip games whose `session_valid` is false in `meta/games.csv`.
 - VCT Americas 2025 positions are sampled at 1 Hz, so they are less precise.
 - IDs are strings. Join on IDs, never on names.
+
+## Slow commands
+Make slow commands finish sooner. Still run every test and check you normally would, just as often,
+including the slow ones. Split slow commands, such as test suites, into parts that don't depend on
+each other and run them at the same time in one tool call. When you write a script to check or
+measure something, make it finish in about a minute, unless you need a longer run to get a reliable
+answer. Don't save time in a way that could overload the computer, damage the user's project, or
+make the results less reliable. Before deleting something you didn't create, look at what it
+contains, and ask first if it holds anything the user didn't mention. Still ask for authorization
+when you normally would, and keep working if the user asked you to.
 
 ## Stack
 Python (stream, DuckDB in `derived/`), pytest, then React + TypeScript with canvas maps.

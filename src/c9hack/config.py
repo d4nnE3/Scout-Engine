@@ -25,4 +25,10 @@ def data_dir() -> Path:
             f"{DEFAULT_DATA_DIR}\n"
             "  2. Or point to your copy: export STL_DATA_DIR=/path/to/stl-hackathon-2026-grid-starter"
         )
+    if not (folder / "meta" / "games.csv").is_file():
+        raise DataMissing(
+            f"The data at {folder} has no meta/ folder, which holds the scores and rosters.\n"
+            "If you cloned only part of it, run this inside that folder:\n"
+            "  git sparse-checkout add meta"
+        )
     return folder

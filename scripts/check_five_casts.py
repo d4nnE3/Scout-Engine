@@ -53,7 +53,10 @@ def raw_casts(data, series: str) -> dict[str, dict]:
             if sup is None:
                 raise SystemExit(f"no supplement for {e['id']}")
             if sup["quality"] == "ok":
-                pos = sup["interpolated"]["position"]
+                a, b = sup["frame_before"], sup["frame_after"]
+                gone = [b["position"][k] - a["position"][k] for k in "xy"]
+                too_fast = (gone[0] ** 2 + gone[1] ** 2) ** 0.5 > 1.5 * (b["offset_ms"] - a["offset_ms"])
+                pos = a["position"] if too_fast else sup["interpolated"]["position"]
             else:
                 near = sorted((abs(f["offset_ms"]), n) for n, f in
                               (("frame_before", sup["frame_before"]), ("frame_after", sup["frame_after"])))

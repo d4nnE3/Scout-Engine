@@ -50,6 +50,7 @@ def test_replayed_round_counts_once():
     match = build("s", feed.lines, {})
     assert [(r.number, r.winner) for r in match.rounds] == [(1, BLUE)]
     assert [(c.event_id, c.seconds) for c in match.casts] == [("kept", 5)]
+    assert match.replayed == ["round 1"]
 
 
 def test_abandoned_map_is_dropped():
@@ -143,7 +144,8 @@ def test_real_casts_phases_and_positions(himmers_c9):
     assert Counter(c.phase for c in casts) == {"setup": 454, "live": 1511, "after": 11}
     assert all((c.seconds < 0) == (c.phase == "setup") for c in casts)
     assert Counter(c.position_from for c in casts) == {
-        "interpolated": 1966,
+        "interpolated": 1961,
+        "before a jump": 5,
         "nearest frame": 5,
         "grid": 5,
     }
@@ -161,3 +163,24 @@ def test_skipping_unused_lines_changes_nothing(data):
     fast, full = (build("s", stream(path, words), {}) for words in (NEEDED_TEXT, ()))
     assert (fast.rounds, fast.casts, fast.undone) == (full.rounds, full.casts, full.undone)
     assert fast.undone["player-used-ability"] == 20
+
+
+def test_a_teleport_uses_the_position_before_it():
+    """Chamber's Rendezvous fires as he teleports: the midpoint is a place he never stood."""
+    row = {
+        "quality": "ok",
+        "interpolated": {"position": {"x": 600, "y": 0}},
+        "frame_before": frame(-100, 0),
+        "frame_after": frame(100, 1200),
+    }
+    assert cast_position(row, None) == (0, 0, "before a jump")
+    row["frame_after"] = frame(100, 130)  # running
+    assert cast_position(row, None) == (600, 0, "interpolated")
+
+
+def test_a_plant_by_an_unnamed_player_still_counts_as_a_plant():
+    feed = Feed()
+    feed.start(1, 0), feed.live(1, 30), feed.add("team-completed-plantBomb", RED, "bomb", 50), feed.won(1, RED, 60)
+    feed.start(2, 70), feed.live(2, 100), feed.won(2, RED, 130)
+    rounds = build("s", feed.lines, {}).rounds
+    assert [(r.planted, r.planted_at) for r in rounds] == [(True, None), (False, None)]
