@@ -41,6 +41,9 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
   `grid_event_id` == GRID event `id`. Use `interpolated` only when `quality == "ok"`, and
   `frame_before` instead when the two frames are more than 15 m/s apart (mostly Chamber's Rendezvous,
   which fires mid-teleport). Treat Rendezvous as movement, not as something he placed.
+- Supplement rows with `in_grid: false` are the game resetting abilities between rounds, with players at their
+  own spawn. They are not missing setup casts. Leave them out.
+- The feed does not name bomb sites. Do not label them A, B or C from data.
 - Game bounds for drawing: `games[].map.bounds.min/max`.
 - `!` events undo earlier ones; `series-!started-game` removes an abandoned map.
 - Skip games whose `session_valid` is false in `meta/games.csv`.

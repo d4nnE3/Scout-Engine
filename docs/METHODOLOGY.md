@@ -1,27 +1,78 @@
-# Methodology (working draft)
+# Methodology
 
 **Problem.** Coaches scrub through footage by hand to find where opponents place utility
 and hold with the Operator.
 
-**What counts as a tell.** One team or player repeating one action, on one side, in one time
-window. Map tells also have a zone. Team and player tells pool several maps, because a team
-typically has only 2 maps of data on any one map (Game Changers NA 2026).
+**What counts as a tell.** There are three kinds, always on one side and in one time window:
+- Map: an ability cast from one zone, or an Operator holder seen in one zone.
+- Player: one player using an ability, or holding an Operator or Odin at round start, on any map.
+- Team: holding an Operator or Odin at round start, compared at similar team loadouts, on any map.
+
+Player and team tells pool maps, because a team typically has only 2 maps of data on any one map.
+
+**Where.** Zones are drawn from where all players stood, and cut where the floor narrows. They are the
+same for every team. They have numbers, not callouts, until a person names them. Zones use matches from all
+dates. Redrawing the example's zones without the later match changed no habit or verdict, and moved
+earlier counts by 2 rounds at most.
+
+**When.** Before the round starts, 0 to 20 seconds, 20 to 40 seconds, or later.
 
 **Frequency.** Rounds where it happened / rounds where it *could* have happened (that agent
-was played; for Operator tells, someone had an Operator). A round counts once.
+was played; for Operator positions, someone had an Operator and was seen in that time window). A round
+counts once. Ultimates, movement and healing abilities are left out.
 
 **Ranking.** Low end of a 95% Wilson interval, so 5/5 does not outrank 40/45, minus the rate for
 all other teams in the same situation, so ordinary play does not look like a habit. At least 5
-occurrences.
+occurrences. The comparison needs 20 rounds from at least 2 other teams. If the low end is not above the
+other teams' rate, it is not a tell. A list shows each ability once.
 
-**Held up.** Tells are found in earlier matches only, then counted in the newest ones.
-- Held up: later rate is above the baseline and at least 70% of the earlier rate.
+**Held up.** Tells are found in earlier matches only. The newest match checks them, plus the one before it
+until there are 10 rounds on that side. Other teams' rates also stop where the newest matches begin.
+- Held up: later rate is above the other teams' rate and at least 70% of the earlier rate.
 - Faded: anything lower.
 - Not tested yet: fewer than 10 eligible later rounds.
 - Thin evidence: fewer than 10 eligible earlier rounds.
 
-The 70% and 10-round limits are our choices, fixed before looking at results. We report how many
-tells held up across the whole league, whatever the number is.
+**What a coach sees.** The top five, each ability once. A player habit is left out if that player has not
+used that agent on this map in earlier matches. When a team has no earlier matches on the map (132 of 290 lists)
+we cannot tell, so all are kept and the list says so. Notes under a tell warn when:
+- it was seen in one match only, or held up on only 1 or 2 newer rounds
+- nobody who did it earlier played in the team's newest match
+- other teams do it in at least 70% of rounds, or this team does it in 15% or fewer
+
+The notes never change what is found, its order or its verdict.
+
+**Set before, changed after.** The limits above were fixed before we saw any result, and have not moved.
+Two rules came later, and neither was chosen for its effect on the score:
+- We dropped team habits such as "any smoke before the round". They mostly said which agent was picked: FlyQuest Red
+  did it in 208/209 defense rounds with Viper and 4/76 without. With them in, the result was 436/823 (53%)
+  against 1562/5002 (31%). That version was replaced before it was committed, so the code here cannot rerun it.
+- We left out player habits on agents that player does not use on the map.
+
+**Does it work?** Every team, map and side in Game Changers NA 2026 (`uv run c9hack league`):
+
+| Kind of tell | Held up, of those tested | Same check on teams it was not about |
+|---|---|---|
+| Map | 237/489 (48%) | 336/1815 (19%) |
+| Player | 115/186 (62%) | 420/1333 (32%) |
+| Team | 6/15 (40%) | 33/136 (24%) |
+| **All** | **358/690 (52%)** | **789/3284 (24%)** |
+| The lists a coach sees | 320/551 (58%) | 878/3468 (25%) |
+
+About half of all tells show up again, so treat one as a lead to check, not a promise. The last column is what
+luck and shared trends would give: a tell is about twice as likely to hold for its own team.
+- Of 1,307 tells found, 572 could not be tested yet and 45 had thin evidence.
+- 53 of the 358 held up on only 1 or 2 newer rounds, which could be chance.
+- Many tells overlap (one player's Turret can be a map tell and a player tell), and the lists count a player
+  tell again for each map. So these are not independent trials.
+
+**Would it have warned Cloud9?** Partly. We used FlyQuest Red's six Haven matches before Jul 20, 2026, then checked
+the habits in the match against Cloud9.
+- Defense: 4 of the 5 listed habits held up, such as Killjoy's Alarmbot from zone 22 before the round (42/76 rounds,
+  then 8/12).
+- Attack: 2 of 5 held up, one of them on only 2/10 rounds.
+- The strongest habit on defense faded: Viper's Poison cloud from zone 11 went from 47/64 to 0/12. The same player
+  still cast it before the round, but from zone 6 (6/12) and zone 9 (4/12).
 
 **Limits.** Cast positions, not landing spots. Operator positions come from event samples, not a
 continuous track. The feed does not say when a gun changes hands, so we follow a round-start holder
@@ -29,4 +80,5 @@ until they die, the round is won, or the first sign the gun is gone: their loado
 or more (Operator only), they hit someone with another primary weapon, or a full snapshot shows it
 missing. An Odin costs too little more than a rifle for the first sign, so an Odin swap can be missed. We do not start again if
 they get the gun back later in the round. Rounds in one match are not fully independent, so we also show the number of
-matches. Rosters, patches and agent picks change. A tell shows what a team did, not why.
+matches. Rosters, patches and agent picks change. Some rounds end
+before 40 seconds but still count as chances for a later habit. A tell shows what a team did, not why.

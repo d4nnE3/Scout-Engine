@@ -1,4 +1,4 @@
-"""Command line: `c9hack study`, `build`, `match` and `map`."""
+"""Command line: `c9hack study`, `build`, `tells`, `league`, `match` and `map`."""
 
 import argparse
 import re
@@ -9,11 +9,15 @@ from pathlib import Path
 
 import duckdb
 
+from c9hack.analysis import league as whole_league
+from c9hack.analysis import tells
 from c9hack.analysis.spot_map import SIDE_WORD, render
+from c9hack.analysis.wording import count, evidence, notes, subject
+from c9hack.analysis.zones import load_zones
 from c9hack.config import DERIVED, REPO_ROOT, DataMissing, data_dir
 from c9hack.pipeline.match import read_match
 from c9hack.pipeline.sheets import read_sheet, valid_games
-from c9hack.pipeline.store import build_store, report
+from c9hack.pipeline.store import build_store, open_store, report
 from c9hack.pipeline.study import run_study, to_markdown
 
 
@@ -49,6 +53,65 @@ def build(_: argparse.Namespace) -> None:
     print(text)
     print(f"Updated {len(read)} matches in {time.perf_counter() - began:.0f} seconds; the rest had not changed.")
     print(f"Wrote {path} and {out}. They hold match data, so keep them on this computer.")
+
+
+def _open_tells() -> duckdb.DuckDBPyConnection:
+    path = DERIVED / "matches.duckdb"
+    if not path.is_file():
+        sys.exit("No matches have been read yet. Run this first: uv run c9hack build")
+    db = open_store(path)
+    tells.prepare(db, load_zones(db, DERIVED / "zones.json"))
+    return db
+
+
+def show_tells(args: argparse.Namespace) -> None:
+    db = _open_tells()
+    side = next(raw for raw, word in SIDE_WORD.items() if word == args.side)
+    map_name = args.map.lower()
+    plan = tells.split(db, args.team, side, map_name, args.check)
+    if plan is None:
+        sys.exit(_no_rounds(db, args.team, map_name, args.check))
+    early = db.execute(
+        "SELECT count(DISTINCT series_id) FROM turns WHERE (team_id, side, map) = (?, ?, ?) AND began < ?",
+        [args.team, side, map_name, plan.cut],
+    ).fetchone()[0]
+    print(f"{map_name.capitalize()} {args.side}. On this map: {count(early, 'earlier match', 'earlier matches')} to find "
+          f"habits in, {len(plan.late)} from {plan.cut:%b %d, %Y} to check them.")
+    if early:
+        print("Habits marked 'on any map' use this team's matches on every map, so their dates can differ.")
+    else:
+        print("These are habits from its other maps. They may use agents a player does not pick here.")
+    found = tells.prep(db, args.team, side, map_name, args.check)
+    for n, tell in enumerate(found, 1):
+        print(f"\n{n}. {subject(db, tell)}\n   {evidence(tell)}: {tell.verdict}\n   {'; '.join(notes(db, tell))}")
+    if not found:
+        print("No habit stands out from what other teams do." if early else "None found, or too few earlier matches.")
+
+
+def _no_rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, check: str | None) -> str:
+    """Why a choice has no rounds, with choices that do."""
+    maps = [m for (m,) in db.execute("SELECT DISTINCT map FROM games ORDER BY 1").fetchall()]
+    if map_name not in maps:
+        return f"No matches on a map called {map_name}. Choose from: {', '.join(maps)}"
+    played = db.execute(
+        "SELECT DISTINCT series_id, title, began FROM turns JOIN matches USING (series_id) "
+        "WHERE team_id = ? AND map = ? ORDER BY began",
+        [team, map_name],
+    ).fetchall()
+    if played:
+        lines = [f"  {s} {title} ({began:%b %d, %Y})" for s, title, began in played]
+        return f"Match {check} is not one this team played on {map_name}. Choose from:\n" + "\n".join(lines)
+    teams = db.execute(
+        "SELECT DISTINCT team_id, name FROM teams JOIN games USING (series_id, game_id) WHERE map = ? ORDER BY 2",
+        [map_name],
+    ).fetchall()
+    return f"Team {team} has not played {map_name}. Teams that have:\n" + "\n".join(f"  {t} {n}" for t, n in teams)
+
+
+def show_league(_: argparse.Namespace) -> None:
+    table = whole_league.to_markdown(whole_league.league(_open_tells()))
+    (DERIVED / "held-up.md").write_text(table, encoding="utf-8")
+    print(table)
 
 
 def _valid_match(data: Path, series_id: str):
@@ -96,6 +159,13 @@ def main() -> None:
     commands = parser.add_subparsers(required=True)
     commands.add_parser("study", help="check the data sheets, write docs/DATA_STUDY.md").set_defaults(run=study)
     commands.add_parser("build", help="read every Game Changers NA 2026 match, rereading only what changed").set_defaults(run=build)
+    show = commands.add_parser("tells", help="one team's habits on a map and side, and whether they held up")
+    show.add_argument("--team", required=True, help="GRID team id, such as 52324 for FlyQuest Red")
+    show.add_argument("--map", required=True)
+    show.add_argument("--side", required=True, choices=sorted(SIDE_WORD.values()))
+    show.add_argument("--check", metavar="SERIES", help="use only matches before this one, then check against it")
+    show.set_defaults(run=show_tells)
+    commands.add_parser("league", help="how many tells held up, across every team").set_defaults(run=show_league)
     one = commands.add_parser("match", help="read one match and print its totals")
     one.add_argument("series")
     one.set_defaults(run=show_match)
