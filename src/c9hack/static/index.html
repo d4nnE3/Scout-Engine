@@ -11,15 +11,18 @@
 </head>
 <body>
   <header>
-    <h1 id="app-name">Match Prep</h1>
+    <div class="bar">
+      <h1 id="app-name">Match Prep</h1>
+      <nav id="tabs" aria-label="Views"></nav>
+    </div>
     <form id="choice" aria-label="Choose a match-up">
-      <label><span>Team</span> <select id="team"></select></label>
+      <label id="team-label"><span>Opponent</span> <select id="team"></select></label>
       <label><span>Map</span> <select id="map"></select></label>
       <fieldset aria-label="Side">
         <label><input type="radio" name="side" value="attack"><span>Attack</span></label>
         <label><input type="radio" name="side" value="defense"><span>Defense</span></label>
       </fieldset>
-      <label><span>Check against</span> <select id="check"></select></label>
+      <div id="more"></div>
     </form>
   </header>
   <main id="screen" aria-busy="true"><p class="loading" role="status">Loading matches…</p></main>

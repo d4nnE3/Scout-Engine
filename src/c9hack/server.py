@@ -8,15 +8,21 @@ import sys
 import threading
 import traceback
 import webbrowser
+from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import NoReturn
 from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
 from c9hack.analysis import library, screen, tells
+from c9hack.analysis.filters import Filters, options
+from c9hack.analysis.operator import operator
 from c9hack.analysis.shapes import map_shapes
+from c9hack.analysis.utility import utility
+from c9hack.analysis.wording import nice, player_name
 from c9hack.analysis.zones import Zones, load_zones
 from c9hack.config import APP_NAME, DERIVED, DataMissing, data_dir
 from c9hack.pipeline.store import open_store
@@ -25,6 +31,7 @@ HOST = "127.0.0.1"
 STATIC = Path(__file__).parent / "static"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain"}
+WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
 
 
@@ -77,18 +84,50 @@ class Answers:
         return {"app": APP_NAME, "teams": screen.choices(db), "league": league, **self.maps}
 
     def prep(self, asked: dict[str, str]) -> dict:
-        db = self.ready()
-        team, map_name, side = (asked.get(name, "") for name in ("team", "map", "side"))
-        if side not in SIDES:
+        db, (team, side, map_name) = self.ready(), self.choice(asked)
+        found = screen.prep(db, team, side, map_name, asked.get("check") or None)
+        return found or self.no_rounds(asked)
+
+    def utility(self, asked: dict[str, str]) -> dict:
+        return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
+
+    def operator(self, asked: dict[str, str]) -> dict:
+        weapon = asked.get("weapon") or WEAPONS[0]
+        if weapon not in WEAPONS:
+            raise Problem(HTTPStatus.BAD_REQUEST, "bad choice", "Choose the Operator or the Odin.")
+        return self.browse(asked, lambda db, where, filters: operator(db, *where, weapon, filters))
+
+    def browse(self, asked: dict[str, str], view: Callable) -> dict:
+        """The parts Utility and Operator share: the match-up, its filters and what each filter can be set to."""
+        db, where = self.ready(), self.choice(asked)
+        can = options(db, *where)
+        if not can["agents"]:
+            self.no_rounds(asked)
+        for player in can["players"]:
+            player["name"] = player_name(db, player["id"])
+        for agent in can["agents"]:
+            agent["name"] = nice(agent["id"])
+        can["five"]["agents"] = [nice(a) for a in can["five"]["agents"]]
+        filters = Filters(asked.get("patch", ""), asked.get("five") == "1", asked.get("player", ""),
+                          asked.get("agent", ""), asked.get("ability", ""))
+        return {"map": where[2], "options": can, **view(db, where, filters)}
+
+    @staticmethod
+    def choice(asked: dict[str, str]) -> tuple[str, str, str]:
+        if asked.get("side") not in SIDES:
             raise Problem(HTTPStatus.BAD_REQUEST, "bad choice", "Choose attack or defense.")
-        found = screen.prep(db, team, SIDES[side], map_name, asked.get("check") or None)
-        if found is None:
-            other = next((t for t in screen.choices(db) if t["id"] == team), None)
-            title = "No rounds for this choice."
-            fix = f"{other['name']} has the most matches on {other['maps'][0]['map'].capitalize()}." if other else ""
-            raise Problem(HTTPStatus.NOT_FOUND, "no rounds", title, fix,
-                          suggest={"team": team, "map": other["maps"][0]["map"], "side": side} if other else None)
-        return found
+        return asked.get("team", ""), SIDES[asked["side"]], asked.get("map", "")
+
+    def no_rounds(self, asked: dict[str, str]) -> NoReturn:
+        team = asked.get("team", "")
+        other = next((t for t in screen.choices(self.ready()) if t["id"] == team), None)
+        if other and asked.get("check") and asked.get("map") in [m["map"] for m in other["maps"]]:
+            raise Problem(HTTPStatus.NOT_FOUND, "no rounds", f"{other['name']} did not play that match here.",
+                          "Check against their newest match instead.",
+                          suggest={"team": team, "map": asked["map"], "side": asked["side"]})
+        fix = f"{other['name']} has the most matches on {other['maps'][0]['map'].capitalize()}." if other else ""
+        raise Problem(HTTPStatus.NOT_FOUND, "no rounds", "No rounds for this choice.", fix,
+                      suggest={"team": team, "map": other["maps"][0]["map"], "side": asked["side"]} if other else None)
 
 
 def names(zones: Zones) -> dict[str, dict[int, str]]:
@@ -111,7 +150,8 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
             if not url.path.startswith("/api/"):
                 return self.page(url.path)
             asked = {name: values[-1] for name, values in parse_qs(url.query).items()}
-            question = {"/api/choices": answers.choices, "/api/prep": answers.prep}.get(url.path)
+            question = {"/api/choices": answers.choices, "/api/prep": answers.prep, "/api/utility": answers.utility,
+                        "/api/operator": answers.operator}.get(url.path)
             try:
                 if question is None:
                     raise Problem(HTTPStatus.NOT_FOUND, "bad choice", "There is nothing at this address.")
@@ -147,15 +187,19 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(port: int, open_page: bool = True) -> None:
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # the page asks for many files at once; the usual 5 drops some and leaves it half loaded
+
+
+def serve(port: int, open_page: bool = True, start_at: str = "") -> None:
     try:
-        server = ThreadingHTTPServer((HOST, port), make_handler(Answers()))
+        server = Server((HOST, port), make_handler(Answers()))
     except OSError:
         sys.exit(f"Port {port} is in use. Is the app already open? To use another one: uv run c9hack app --port {port + 1}")
     address = f"http://{HOST}:{server.server_port}"
     print(f"{APP_NAME} is running at {address}\nIt can only be reached from this computer. Press Ctrl+C to stop.")
     if open_page:
-        webbrowser.open(address)
+        webbrowser.open(address + start_at)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

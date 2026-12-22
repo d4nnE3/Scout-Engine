@@ -97,6 +97,18 @@ the habits in the match against Cloud9.
 - The strongest habit on defense faded: Viper's Poison cloud from zone 11 went from 47/64 to 0/12. The same player
   still cast it before the round, but from zone 6 (6/12) and zone 9 (4/12).
 
+**The Utility and Operator views** count every match, including the newest, because they describe and do not test.
+- Filters choose rounds. A player or agent filter keeps rounds with that player or agent. "Usual five agents" is the
+  five the team picked most often on that map, on either side. Other teams' counts follow the patch filter only.
+- In Utility, an ability is counted out of rounds with its agent. A zone is counted out of all rounds shown.
+- In the Operator view, a player or agent filter means the holder, and rounds are still all rounds played. Team loadout
+  is the value of what the five carry when the round starts, not money. A round with two Operators counts once.
+- In each part of the round, a round is placed at one real sighting: the one nearest the middle of the holder's sightings
+  then. Rounds with the weapon but no sighting, and rounds where it was already gone, are counted beside the map.
+- **Deep, middle, forward.** We take every team's spots on that map and side in that part of the round, measure each along
+  the line from one start area to the other, and cut them into thirds. So "forward" means further forward than two thirds of
+  all teams' spots. It is not a distance, and it means less on Fracture, where attackers can come from both ends.
+
 **Limits.** Cast positions, not landing spots. Operator positions come from event samples, not a
 continuous track. The feed does not say when a gun changes hands, so we follow a round-start holder
 until they die, the round is won, or the first sign the gun is gone: their loadout value falls by 1,500

@@ -1,4 +1,4 @@
-"""Command line: `c9hack study`, `build`, `app`, `tells`, `league`, `match` and `map`."""
+"""Command line: `c9hack study`, `build`, `app`, `demo`, `tells`, `league`, `match` and `map`."""
 
 import argparse
 import re
@@ -20,6 +20,9 @@ from c9hack.pipeline.sheets import read_sheet, valid_games
 from c9hack.pipeline.store import build_store, open_store, report
 from c9hack.pipeline.study import run_study, to_markdown
 from c9hack.server import serve
+
+
+DEMO = "/?view=prep&team=52324&map=haven&side=defense"  # FlyQuest Red on Haven, before they met Cloud9
 
 
 def safe_name(*parts: str) -> str:
@@ -56,6 +59,12 @@ def build(_: argparse.Namespace) -> None:
         whole_league.save(_open_tells(), DERIVED)
     print(f"Updated {len(read)} matches in {time.perf_counter() - began:.0f} seconds; the rest had not changed.")
     print(f"Wrote {path} and {out}. They hold match data, so keep them on this computer.")
+
+
+def run_demo(args: argparse.Namespace) -> None:
+    """Every habit is compared with all other teams, so the demo needs every match, not only its own."""
+    build(args)
+    serve(args.port, not args.no_open, DEMO)
 
 
 def run_app(args: argparse.Namespace) -> None:
@@ -164,10 +173,12 @@ def main() -> None:
     commands = parser.add_subparsers(required=True)
     commands.add_parser("study", help="check the data sheets, write docs/DATA_STUDY.md").set_defaults(run=study)
     commands.add_parser("build", help="read every Game Changers NA 2026 match, rereading only what changed").set_defaults(run=build)
-    app = commands.add_parser("app", help="open the app in your browser")
-    app.add_argument("--port", type=int, default=8765)
-    app.add_argument("--no-open", action="store_true", help="do not open the browser")
-    app.set_defaults(run=run_app)
+    for name, run, words in (("app", run_app, "open the app in your browser"),
+                             ("demo", run_demo, "read the matches, then open the app at FlyQuest Red on Haven")):
+        app = commands.add_parser(name, help=words)
+        app.add_argument("--port", type=int, default=8765)
+        app.add_argument("--no-open", action="store_true", help="do not open the browser")
+        app.set_defaults(run=run)
     show = commands.add_parser("tells", help="one team's habits on a map and side, and whether they held up")
     show.add_argument("--team", required=True, help="GRID team id, such as 52324 for FlyQuest Red")
     show.add_argument("--map", required=True)

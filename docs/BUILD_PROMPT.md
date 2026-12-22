@@ -196,8 +196,9 @@ evidence, not tested yet, data folder missing (say exactly how to fix it).
 **Controls.** Hover or focus a tell to light up its zone, and the reverse. Everything works by
 keyboard. A zone, a row and a timeline mark for the same tell always share the same number.
 
-**Running it.** `uv run c9hack demo` prepares only the demo matches and opens the app;
-`uv run c9hack build` prepares all Game Changers NA 2026. Time both and put the real times in the
+**Running it.** `uv run c9hack demo` prepares all Game Changers NA 2026 and opens the app at the demo case
+(changed in Phase 5: a habit is judged against every other team, so the demo matches alone would give other numbers);
+`uv run c9hack build` only prepares them. Time both and put the real times in the
 README. Use Python's standard-library server and plain JavaScript modules in `src/c9hack/static/`, with
 no build step, so judges need only `uv` and the data. (Changed in Phase 4 from FastAPI and React.)
 

@@ -3,8 +3,13 @@
 Find an opponent's habits, see the evidence, and know which ones hold up.
 A scouting tool for VALORANT coaches, built for Cloud9 x JetBrains: Sky's The Limit 2026.
 
-**Status:** Phase 4 of 6. It reads every Game Changers NA 2026 match, finds each team's habits, checks whether
-they held up in the newest match, and shows them on a map with every round behind each count.
+**Status:** Phase 5 of 6; the features are complete. It reads every Game Changers NA 2026 match and has five views:
+- **Prep:** an opponent's habits, whether they held up in the newest match, and every round behind each count.
+- **Utility:** where and when each ability is cast from, by player, agent, patch or the usual five agents.
+- **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and where early and late.
+- **Us:** the same check on Cloud9, most predictable habit first.
+- **Print sheet:** one page, A4 or Letter, for the room.
+
 Across the league, 358/690 tested habits held up (52%). The same check on teams a habit was not about passed
 789/3284 times (24%). Another 617 of the 1,307 habits had too few rounds to judge. [How we count](docs/METHODOLOGY.md)
 
@@ -20,6 +25,7 @@ attack. Their strongest one had moved to other spots. [The full answer](docs/MET
 
 ## Try it
 ```sh
+uv run c9hack demo           # start here: reads all 82 matches (about 30 seconds), then opens FlyQuest Red on Haven
 uv run c9hack study          # check the data sheets, write docs/DATA_STUDY.md
 uv run c9hack build          # read all 82 matches, about 30 seconds; later runs read only what changed
 uv run c9hack app            # open the app in your browser; Ctrl+C stops it
@@ -35,7 +41,7 @@ Checks: `uv run pytest` and `uv run python scripts/check_five_casts.py`, which r
 with separate code and compares every cast. After a build, `uv run python scripts/check_build.py`
 does the same for everything stored in the database, and `uv run python scripts/check_tells.py`
 works out every habit and every coach's list again from the raw feeds, using the same zone shapes. It takes
-about a minute.
+about a minute. `uv run python scripts/check_views.py` recounts the Utility and Operator views for every team, map and side.
 
 Data by GRID, licensed for the hackathon only and not included here.
 Not endorsed by Riot Games. Code is under the [MIT license](LICENSE).

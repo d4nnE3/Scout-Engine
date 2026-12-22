@@ -56,17 +56,27 @@ def prep(db: duckdb.DuckDBPyConnection, team: str, side: str, map_name: str, che
         "checked": {"matches": len(plan.late), "rounds": sum(m["rounds"] for m in matches if m["part"] == "checked"),
                     "from": f"{plan.cut:%b %d}"},
         "any_map": _any_map(db, plan, anywhere),
-        "tells": in_order(cards),
+        "tells": in_order(cards, us=team in OUR_TEAMS),
         "casts": _casts(db, plan),
     }
 
 
-def in_order(cards: list[dict]) -> list[dict]:
-    """The order the screen shows: plan for first, held up, faded, then unsure. Numbers follow it."""
+def in_order(cards: list[dict], us: bool = False) -> list[dict]:
+    """The order the screen shows: plan for first, held up, faded, then unsure. Numbers follow it.
+
+    For our own team, the most predictable come first inside each group.
+    """
     first = plan_first(cards)
     group = {"held up": 1, "faded": 2}
+    if us:
+        cards = sorted(cards, key=lambda c: -wilson_low(c["later"]["rounds"], c["later"]["of"] or 1))
     cards = sorted(cards, key=lambda c: 0 if c is first else group.get(c["verdict"], 3))
-    return [{"number": n, "first": c is first, **c} for n, c in enumerate(cards, 1)]
+    return [{"number": n, "first": c is first, "dependable": dependable(c), **c} for n, c in enumerate(cards, 1)]
+
+
+def dependable(card: dict) -> bool:
+    part, whole = FIRST_RATE
+    return card["verdict"] == "held up" and not card["doubt"] and card["later"]["rounds"] * whole >= part * card["later"]["of"]
 
 
 def plan_first(cards: list[dict]) -> dict | None:
@@ -76,12 +86,7 @@ def plan_first(cards: list[dict]) -> dict | None:
     newer rounds, rests on 1 or 2 of them, is shared by most teams, or belongs to someone who has since stopped
     playing or used another agent here.
     """
-    part, whole = FIRST_RATE
-    sure = [
-        c for c in cards
-        if c["verdict"] == "held up" and not c["doubt"] and c["later"]["rounds"] * whole >= part * c["later"]["of"]
-    ]
-    return max(sure, key=lambda c: wilson_low(c["later"]["rounds"], c["later"]["of"]), default=None)
+    return max(filter(dependable, cards), key=lambda c: wilson_low(c["later"]["rounds"], c["later"]["of"]), default=None)
 
 
 def doubt(db: duckdb.DuckDBPyConnection, tell: Tell, plan: tells.Split) -> str | None:

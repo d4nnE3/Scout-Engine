@@ -3,7 +3,7 @@
 import http.client
 import json
 import threading
-from http.server import ThreadingHTTPServer
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -17,7 +17,7 @@ def ask(tmp_path, monkeypatch):
     (static / "index.html").write_text("page")
     (tmp_path / "secret.txt").write_text("secret")
     monkeypatch.setattr(server, "STATIC", static)
-    running = ThreadingHTTPServer((server.HOST, 0), server.make_handler(server.Answers(tmp_path)))
+    running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path)))
     threading.Thread(target=running.serve_forever, daemon=True).start()
 
     def get(path, host=None):
@@ -33,6 +33,11 @@ def ask(tmp_path, monkeypatch):
 
 def test_it_can_only_be_reached_from_this_computer():
     assert server.HOST == "127.0.0.1"
+
+
+def test_a_page_full_of_files_can_be_asked_for_at_once(ask):
+    with ThreadPoolExecutor(60) as pool:
+        assert {status for status, _ in pool.map(ask, ["/"] * 300)} == {200}
 
 
 def test_other_host_names_are_refused(ask):
@@ -98,3 +103,29 @@ def test_a_damaged_database_is_explained(ask, tmp_path):
     (tmp_path / "matches.duckdb").write_text("not a database")
     told = json.loads(ask("/api/choices")[1])
     assert told["problem"] == "no database" and "could not be opened" in told["title"]
+
+
+@pytest.mark.parametrize("path", ["/api/utility", "/api/operator"])
+def test_a_wrong_choice_is_explained(monkeypatch, tmp_path, path):
+    answers = server.Answers(tmp_path)
+    monkeypatch.setattr(answers, "ready", lambda: None)
+    view = {"/api/utility": answers.utility, "/api/operator": answers.operator}[path]
+    with pytest.raises(server.Problem) as problem:
+        view({"team": "1", "map": "haven", "side": "left"})
+    assert "attack or defense" in problem.value.body["title"]
+
+
+def test_only_the_operator_and_odin_can_be_asked_for(tmp_path):
+    with pytest.raises(server.Problem) as problem:
+        server.Answers(tmp_path).operator({"weapon": "vandal"})
+    assert "Operator or the Odin" in problem.value.body["title"]
+
+
+def test_another_teams_match_is_not_called_an_empty_map(monkeypatch, tmp_path):
+    answers = server.Answers(tmp_path)
+    monkeypatch.setattr(answers, "ready", lambda: None)
+    monkeypatch.setattr(server.screen, "choices", lambda db: [{"id": "1", "name": "Us", "maps": [{"map": "lotus"}, {"map": "haven"}]}])
+    with pytest.raises(server.Problem) as problem:
+        answers.no_rounds({"team": "1", "map": "haven", "side": "attack", "check": "9"})
+    assert problem.value.body["title"] == "Us did not play that match here."
+    assert problem.value.body["suggest"]["map"] == "haven"

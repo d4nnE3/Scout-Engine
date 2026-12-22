@@ -61,7 +61,7 @@ function stacks(spots) {
   return found;
 }
 
-export function drawMap({ board, shape, starts = {}, data, open, when, zoneName, onOpen, onLight }) {
+export function drawMap({ board, shape, starts = {}, data, open, when, zoneName, onOpen, onLight, pick, rounds = "earlier " }) {
   const width = board.clientWidth, height = board.clientHeight;
   const view = open ? closeUp(shape, open) : wholeMap(shape);
   const unit = Math.max(view.width / width, view.height / (height - 36)); // game units in one screen pixel
@@ -77,7 +77,7 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
   const heat = cells.map(([cx, cy, n]) => s("rect", {
     class: "heat", x: cy * CELL, y: -(cx + 1) * CELL, width: CELL, height: CELL,
     "fill-opacity": ((open ? 0.45 : 0.8) * (0.12 + 0.88 * Math.sqrt(n / most))).toFixed(2),
-  }, s("title", {}, `Some utility cast from here in ${n}/${data.earlier.rounds} earlier rounds`)));
+  }, s("title", {}, `Some utility cast from here in ${n}/${data.earlier.rounds} ${rounds}rounds`)));
 
   const shown = open ? [open] : data.tells;
   const byZone = Map.groupBy(shown.filter((t) => shape.zones[t.zone]), (t) => t.zone);
@@ -148,11 +148,17 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
       s("title", {}, `${n} ${later ? "newer" : "earlier"}`));
   });
 
-  const label = open ? `Map close-up for habit ${open.number}` : "Map with every habit that has a place";
+  // When browsing, every zone with a count can be chosen.
+  const picks = (pick?.zones ?? []).filter((z) => shape.zones[z.zone]).map((z) => s("path", {
+    class: z.zone === pick.chosen ? "pick chosen" : "pick", d: path(shape.zones[z.zone].shape), "fill-rule": "evenodd", "stroke-width": px(2),
+    onclick: () => pick.onPick(z.zone),
+  }, s("title", {}, `${zoneName(z.zone)}: ${z.rounds}/${data.earlier.rounds} rounds`)));
+
+  const label = open ? `Map close-up for habit ${open.number}` : pick ? "Map. The list beside it names every zone with its count." : "Map with every habit that has a place";
   const picture = s("svg", { viewBox: viewBox(view), role: "group", "aria-label": label },
     s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": px(2) }),
     Object.values(shape.zones).map((zone) => s("path", { class: "wall", d: path(zone.shape), "stroke-width": px(1) })),
-    heat, begin, plain, moved, areas, tags, dots);
+    heat, picks, begin, plain, moved, areas, tags, dots);
   board.replaceChildren(picture);
   if (open && view.width < wholeMap(shape).width) {
     const whole = wholeMap(shape);
@@ -164,4 +170,75 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
     board.append(h("div", { class: "locator" }, smallMap(shape, [], frame)));
   }
   return { most, stacked: marks.some((m) => m.n > 1), casts: data.casts.filter((c) => when == null || c[2] === when).length };
+}
+
+/** Black on white, so it survives any printer: numbers in circles, no color needed. */
+export function sheetMap(shape, starts, tells, zoneName) {
+  const b = wholeMap(shape, 500), unit = b.height / 300;
+  const text = (x, y, words, size, more = {}) => s("text", { x, y, "font-size": size * unit, "stroke-width": 4 * unit, "text-anchor": "middle", class: "sheet-text", ...more }, words);
+  return s("svg", { viewBox: viewBox(b), role: "img", "aria-label": "Map with the numbered habits" },
+    s("path", { class: "sheet-floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": 1.5 * unit }),
+    Object.entries(starts).map(([side, spot]) => text(...at(spot), side === "attack" ? "Attackers start" : "Defenders start", 14.5)),
+    [...Map.groupBy(tells.filter((t) => shape.zones[t.zone]), (t) => t.zone)].map(([zone, list]) => {
+      const [x, y] = at(shape.zones[zone].at);
+      return [s("path", { class: "sheet-zone", d: path(shape.zones[zone].shape), "stroke-width": 1.5 * unit }),
+        ...list.flatMap((t, i) => {
+          const cx = x + (i - (list.length - 1) / 2) * 20 * unit;
+          return [s("circle", { class: "sheet-dot", cx, cy: y, r: 9 * unit }), text(cx, y + 4.5 * unit, String(t.number), 13, { class: "sheet-dot-text" })];
+        }), text(x, y + 23 * unit, zoneName(zone), 14.5)];
+    }).flat());
+}
+
+const SHAPES = { // a shape for each depth, so it never rests on color
+  deep: (x, y, r) => s("rect", { x: x - r, y: y - r, width: 2 * r, height: 2 * r }),
+  middle: (x, y, r) => s("circle", { cx: x, cy: y, r: r * 1.1 }),
+  forward: (x, y, r) => s("path", { d: `M${x} ${y - r * 1.3}l${r * 1.25} ${r * 2.3}h${-2.5 * r}Z` }),
+};
+export const depthMark = (depth) => s("svg", { class: "depth-mark", viewBox: "0 0 14 14", "aria-hidden": "true" }, SHAPES[depth](7, 7, 4.5));
+
+/** One part of the round: a mark for each round, zones shaded by how many marks they hold, and the busiest zones named. */
+export function holdMap(board, shape, starts, found, zoneName) {
+  const view = wholeMap(shape, 100), unit = Math.max(view.width / board.clientWidth, view.height / (board.clientHeight - 24));
+  view.left -= (board.clientWidth * unit - view.width) / 2;
+  view.top -= (board.clientHeight * unit - view.height) / 2;
+  view.width = board.clientWidth * unit;
+  view.height = board.clientHeight * unit;
+  const px = (n) => n * unit, count = new Map(found.zones.map((z) => [z.zone, z.rounds]));
+  // At least 12 rounds for full strength, so 1 round in 4 never looks like a pattern.
+  const zones = Object.entries(shape.zones).map(([n, zone]) => s("path", {
+    class: "hold-zone", d: path(zone.shape), "fill-rule": "evenodd", "stroke-width": px(1),
+    "fill-opacity": Math.min(0.85, (2.6 * (count.get(Number(n)) ?? 0)) / Math.max(found.seen, 12)).toFixed(2),
+  }, s("title", {}, `${zoneName(n)}: ${count.get(Number(n)) ?? 0}/${found.seen} rounds`)));
+  const dots = found.spots.map(([x, y, depth]) => ({ at: at([x, y]), depth }));
+  const begin = Object.entries(starts).map(([side, spot]) => {
+    const [x, y] = at(spot), words = side === "attack" ? "Attackers start" : "Defenders start";
+    const inside = Math.min(Math.max(x, view.left + px(56)), view.left + view.width - px(56));
+    return s("g", { class: "start" }, s("text", { x: inside, y: y + px(5), "font-size": px(13), "stroke-width": px(4) }, words));
+  });
+  // Name the busiest zones, ties included, each in the free place nearby that hides the fewest marks.
+  const least = Math.max(2, found.zones[Math.min(3, found.zones.length - 1)]?.rounds ?? 0);
+  const wide = px(66), tall = px(37);
+  const placed = Object.values(starts).map(at).map(([x, y]) => [Math.max(x, view.left + px(56)) - wide / 2, y - tall / 2]); // keep off the start labels
+  const names = found.zones.filter((z) => z.rounds >= least && shape.zones[z.zone]).slice(0, 6).map((z) => {
+    const [x, y] = at(shape.zones[z.zone].at), tries = [];
+    for (let i = -6; i <= 6; i++) for (let j = -5; j <= 5; j++) {
+      const left = x - wide / 2 + px(20 * i), top = y - tall / 2 + px(20 * j), gap = px(3);
+      const out = left < view.left + gap || top < view.top + gap || left + wide > view.left + view.width - gap || top + tall > view.top + view.height - gap;
+      if (out || placed.some(([a, b]) => left < a + wide + gap && a < left + wide + gap && top < b + tall + gap && b < top + tall + gap)) continue;
+      const hides = dots.filter(({ at: [a, b] }) => a > left - px(5) && a < left + wide + px(5) && b > top - px(5) && b < top + tall + px(5)).length;
+      tries.push([hides * 60 + Math.hypot(20 * i, 20 * j), left, top]);
+    }
+    const best = tries.sort((a, b) => a[0] - b[0])[0];
+    if (!best) return null;
+    const [, left, top] = best, middle = left + wide / 2;
+    placed.push([left, top]);
+    return s("g", { class: "hold-name" }, s("path", { d: `M${x} ${y}L${middle} ${top + tall / 2}`, "stroke-width": px(1) }),
+      s("rect", { x: left, y: top, width: wide, height: tall, rx: px(6), "stroke-width": px(1) }),
+      s("text", { x: middle, y: top + px(15), "font-size": px(13) }, zoneName(z.zone)),
+      s("text", { class: "n", x: middle, y: top + px(32), "font-size": px(17) }, `${z.rounds}/${found.seen}`));
+  });
+  const words = found.zones.slice(0, 5).map((z) => `${zoneName(z.zone)} ${z.rounds}/${found.seen}`).join(", ");
+  board.replaceChildren(s("svg", { viewBox: viewBox(view), role: "img", "aria-label": `Map. Most rounds: ${words || "none seen"}` },
+    s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": px(1.5) }), zones, begin,
+    s("g", { class: "hold-dots", "stroke-width": px(1.2) }, dots.map(({ at: [x, y], depth }) => SHAPES[depth](x, y, px(3.8)))), names));
 }
