@@ -1,2 +1,3 @@
-def main() -> None:
-    print("Hello from c9hack!")
+from c9hack.cli import main
+
+__all__ = ["main"]
