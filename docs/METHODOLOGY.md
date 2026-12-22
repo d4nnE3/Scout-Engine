@@ -1,7 +1,16 @@
 # Methodology
 
 **Problem.** Coaches scrub through footage by hand to find where opponents place utility
-and hold with the Operator.
+and hold with the Operator. Then they have to guess whether it will happen again.
+
+**In short.**
+1. Read every Game Changers North America 2026 match: 76 of 82 were usable, with 176 maps and 25 teams.
+2. In a team's older matches, find what they do clearly more often than other teams in the same situation.
+3. Check each habit against the team's newest matches, and say whether it held up.
+4. Show it on a map with its counts, every round behind it, and one suggestion.
+
+Across the league 358/690 tested habits held up (52%), against 789/3284 (24%) for the same check on teams the habit was
+not about. The rest of this page is the detail.
 
 **What counts as a tell.** There are three kinds, always on one side and in one time window:
 - Map: an ability cast from one zone, or an Operator holder seen in one zone.

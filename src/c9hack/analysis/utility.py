@@ -21,6 +21,7 @@ def utility(db: duckdb.DuckDBPyConnection, team: str, side: str, map_name: str, 
     The list of abilities ignores that choice, so another one can be chosen from it.
     """
     whose = owners(db)
+    every = None
     if f.ability:
         every = utility(db, team, side, map_name, replace(f, ability=""))
     if f.ability and not f.agent:
@@ -40,7 +41,7 @@ def utility(db: duckdb.DuckDBPyConnection, team: str, side: str, map_name: str, 
         used.setdefault(ability, set()).add(turn)
     return {
         "rounds": len(turns),
-        "groups": every["groups"] if f.ability else [
+        "groups": every["groups"] if every else [
             {"group": group, "abilities": [
                 {"id": a, "ability": nice(a), "agent": nice(whose[a]), "rounds": len(used[a]), "of": rounds_with[whose[a]]}
                 for a in sorted((a for a in used if GROUP_OF[a] == group), key=lambda a: (-len(used[a]), a))]}

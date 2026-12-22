@@ -8,7 +8,7 @@ used them. This design won a blind comparison against two others.
 
 import hashlib
 import json
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterator
 from heapq import heappop, heappush
 from math import dist

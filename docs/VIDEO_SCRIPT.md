@@ -1,0 +1,22 @@
+# Video script (2:40, limit 3:00)
+
+Before recording: run `uv run c9hack demo`, make the browser window 1440x900, hide bookmarks, and turn off notifications.
+Open the same Haven page in a second tab for the last shot: going back from Lotus would show the wrong map.
+No music unless it is licensed. Speak at a normal pace; the words below take about 2:25.
+
+| Time | On screen | Say |
+|---|---|---|
+| 0:00 | You, or the Prep view | Before a match, coaches scrub through hours of footage, looking for what the other team keeps doing. And they still have to guess whether it will happen again. |
+| 0:12 | Prep: FlyQuest Red, Haven, Defense | This is Match Prep. Pick an opponent, a map and a side. Here are five things FlyQuest Red kept doing on Haven defense, on the map, with the count beside each one. |
+| 0:27 | Click habit 2, Killjoy Alarmbot | Take Killjoy's Alarmbot. Before the round starts, they cast it from this same zone in 42 of 76 rounds. Other teams did that in 12 of 214. So this is them, not just how Killjoy is played. |
+| 0:44 | Scroll down to the rounds, then back up | Every count opens up into the real rounds behind it. |
+| 0:52 | Point at "In the Jul 20 match, 8/12, Held up" | Here is what makes it different. We found that habit using only older matches. Then we checked the next one, against Cloud9. Eight of twelve rounds. It held up. |
+| 1:05 | Click 5, Viper Poison cloud. Point at zones 6 and 9 | Would this have warned Cloud9? Partly. On defense, four of five habits held up. On attack, two of five. And this smoke, their most unusual habit, had moved. The app shows you where it went. |
+| 1:22 | Operator tab | Now the Operator. They started 33 of 88 rounds with one, only when the team carried over 20 thousand in gear, and nearly always edith on Neon. Early, middle and late, you see where. But in that newest match: zero of twelve. |
+| 1:41 | Print sheet tab | And one page to take into the room. |
+| 1:46 | Us tab, then Lotus and Attack | Now turn it around. How predictable is Cloud9? Attacking Lotus, they cast the same Viper screen from the same zone in 54 of 56 rounds. Then 20 out of 20. An opponent could find that too. |
+| 2:04 | PyCharm, with the project and `AI_SHOWCASE.md` open | We built it in PyCharm with Claude Code. Separate AI agents judged the designs blind, then tried to prove us wrong. One found our advice was written for the wrong side. |
+| 2:20 | Second tab, opened before recording: Prep, FlyQuest Red, Haven, Defense | Across the league, about half of the habits we could test held up. That is twice the rate for teams the habit was not about. So it is a lead, not a promise. And now you know which leads to trust. |
+
+**True as of Dec 22, 2026.** If the data, the counting or a zone name changes, check every number here against the app.
+Zone names make this much stronger: once Haven's zones are named, say the name instead of "this same zone".

@@ -178,11 +178,18 @@ export function sheetMap(shape, starts, tells, zoneName) {
   const text = (x, y, words, size, more = {}) => s("text", { x, y, "font-size": size * unit, "stroke-width": 4 * unit, "text-anchor": "middle", class: "sheet-text", ...more }, words);
   return s("svg", { viewBox: viewBox(b), role: "img", "aria-label": "Map with the numbered habits" },
     s("path", { class: "sheet-floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": 1.5 * unit }),
-    Object.entries(starts).map(([side, spot]) => text(...at(spot), side === "attack" ? "Attackers start" : "Defenders start", 14.5)),
+    // Every area first, then the words, so a neighbour never covers a name.
+    tells.filter((t) => shape.zones[t.zone]).map((t) => s("path", { class: "sheet-zone", d: path(shape.zones[t.zone].shape), "stroke-width": 1.5 * unit })),
+    Object.entries(starts).map(([side, spot]) => {
+      const [x, y] = at(spot); // step below a zone name rather than print over it
+      const names = tells.filter((t) => shape.zones[t.zone]).map((t) => at(shape.zones[t.zone].at)).map(([a, b]) => [a, b + 23 * unit]);
+      let low = y;
+      for (const [a, b] of names.sort((p, q) => p[1] - q[1])) if (Math.abs(a - x) < 85 * unit && low > b - 38 * unit && low < b + 16 * unit) low = b + 16 * unit;
+      return text(x, low, side === "attack" ? "Attackers start" : "Defenders start", 14.5);
+    }),
     [...Map.groupBy(tells.filter((t) => shape.zones[t.zone]), (t) => t.zone)].map(([zone, list]) => {
       const [x, y] = at(shape.zones[zone].at);
-      return [s("path", { class: "sheet-zone", d: path(shape.zones[zone].shape), "stroke-width": 1.5 * unit }),
-        ...list.flatMap((t, i) => {
+      return [...list.flatMap((t, i) => {
           const cx = x + (i - (list.length - 1) / 2) * 20 * unit;
           return [s("circle", { class: "sheet-dot", cx, cy: y, r: 9 * unit }), text(cx, y + 4.5 * unit, String(t.number), 13, { class: "sheet-dot-text" })];
         }), text(x, y + 23 * unit, zoneName(zone), 14.5)];

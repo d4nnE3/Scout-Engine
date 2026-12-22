@@ -1,47 +1,95 @@
-# Tells
+# Match Prep
 
-Find an opponent's habits, see the evidence, and know which ones hold up.
-A scouting tool for VALORANT coaches, built for Cloud9 x JetBrains: Sky's The Limit 2026.
+**Find an opponent's habits, see the evidence, and know which ones hold up.**
+A VALORANT and Game Changers scouting tool for coaches, built for Cloud9 x JetBrains: Sky's The Limit 2026
+(Category 1).
 
-**Status:** Phase 5 of 6; the features are complete. It reads every Game Changers NA 2026 match and has five views:
-- **Prep:** an opponent's habits, whether they held up in the newest match, and every round behind each count.
-- **Utility:** where and when each ability is cast from, by player, agent, patch or the usual five agents.
-- **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and where early and late.
-- **Us:** the same check on Cloud9, most predictable habit first.
-- **Print sheet:** one page, A4 or Letter, for the room.
+![FlyQuest Red's habits when defending Haven, numbered on the map with their counts](docs/images/prep.png)
 
-Across the league, 358/690 tested habits held up (52%). The same check on teams a habit was not about passed
-789/3284 times (24%). Another 617 of the 1,307 habits had too few rounds to judge. [How we count](docs/METHODOLOGY.md)
+Coaches scrub through hours of footage to learn where a team puts its utility and who holds the Operator.
+Match Prep reads the match data instead. Pick an opponent, a map and a side, and it shows up to five things they
+keep doing: where, when, in how many rounds, and what to try against it.
 
-**Would it have warned Cloud9 about FlyQuest Red on Haven?** Partly: 4 of 5 defense habits held up, and 2 of 5 on
-attack. Their strongest one had moved to other spots. [The full answer](docs/METHODOLOGY.md)
+**What makes it different:** habits are found in older matches, then checked against the team's newest ones. The app
+says which held up, and marks the ones it could not test yet. Across Game Changers North America 2026, 358 of the 690
+we could test held up (52%), against 789/3284 (24%) for the same check on teams the habit was not about. (The app shows
+320/551: the same check on just the lists a coach sees.)
 
-## Setup
-1. Clone the [match data](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter)
-   next to this folder, not inside it.
-2. Install [uv](https://docs.astral.sh/uv/), then run `uv sync` (Python 3.14 or newer).
-3. Turn on the check that blocks data commits:
-   `git config core.hooksPath .githooks`
+## What it found
+- **FlyQuest Red, before they met Cloud9.** On Haven defense they cast Killjoy's Alarmbot from the same zone in 42/76
+  rounds. Other teams did in 12/214. Against Cloud9 GC they did it again in 8/12.
+- **Would it have warned Cloud9?** Partly. On that map 4 of 5 defense habits held up, but only 2 of 5 on attack.
+  Their most unusual one, a Viper smoke, had moved: 47/64 rounds from its old zone, then 0/12. The app shows where it
+  went, 6/12 from one zone and 4/12 from another.
+- **Cloud9 GC, seen the way an opponent sees them.** Attacking Lotus, they cast Viper's Toxic screen from the same zone
+  in 54/56 rounds with Viper, then in 20/20 in their two newest matches there.
 
-## Try it
+## Run it
+1. Install Git and [uv](https://docs.astral.sh/uv/), then open a new terminal.
+2. Clone this repository, and move into it.
+3. Get the match data next to it. It is licensed, so it is not in this repo. It is about a 1 GB download and takes about 2 GB
+   on disk.
+   ```sh
+   git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../stl-hackathon-2026-grid-starter
+   git -C ../stl-hackathon-2026-grid-starter sparse-checkout set val val-ability-supplements meta
+   ```
+4. Start it:
+   ```sh
+   uv run c9hack demo
+   ```
+
+If the data is somewhere else, set `STL_DATA_DIR` to its folder. The last command installs what it needs
+(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 30 seconds on our laptop, and opens the app at
+FlyQuest Red on Haven. Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
+Everything runs on your computer and nothing is uploaded.
+
+In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
+
+## What is in it
+| View | What it answers |
+|---|---|
+| **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it. |
+| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
+| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? |
+| **Us** | How predictable are we? The same check on Cloud9. |
+| **Print sheet** | One black and white page for the room, A4 or Letter. |
+
+Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
+view can be bookmarked.
+
+![FlyQuest Red's Operator on Haven defense: how often, at what loadout, who holds it, and three maps by time](docs/images/operator.png)
+
+## How far to trust it
+- Every number has its count beside it, and thin data says so.
+- About half of all habits show up again. Treat each as a lead to check, not a promise.
+- We know where a player stood when casting, not where the ability ended up. So we say "cast from".
+- The data does not name places on a map, so zones have numbers. A coach can name them in
+  [`zone_names.toml`](src/c9hack/library/zone_names.toml).
+- Suggestions are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
+
+[How we count, and what we got wrong on the way](docs/METHODOLOGY.md) | [What the data sheets hold](docs/DATA_STUDY.md)
+
+## How we built it
+| Tool | What it did |
+|---|---|
+| **PyCharm** (JetBrains) | The project's IDE. Claude Code was connected to it through PyCharm's MCP server ([`.mcp.json`](.mcp.json)). Its built-in browser showed the app while we built the first screens, its inspections checked the finished code, and its run configurations are shared in [`.run/`](.run). |
+| **Claude Code** (Opus 5.6) | Wrote and tested the code, with separate Claude agents as blind judges and critics. |
+
+[The story of that build-and-critique loop](AI_SHOWCASE.md), including what it got wrong.
+
+The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. DuckDB is the only package it needs.
+We drew the maps ourselves from where players stood.
+
+## Check our work
 ```sh
-uv run c9hack demo           # start here: reads all 82 matches (about 30 seconds), then opens FlyQuest Red on Haven
-uv run c9hack study          # check the data sheets, write docs/DATA_STUDY.md
-uv run c9hack build          # read all 82 matches, about 30 seconds; later runs read only what changed
-uv run c9hack app            # open the app in your browser; Ctrl+C stops it
-uv run c9hack tells --team 52324 --map haven --side defense --check 2972883   # the example above
-uv run c9hack league         # how many habits held up, across every team
-uv run c9hack match 2972936  # read one match: scores, rounds, casts, team ids
-uv run c9hack map 2972936 --map abyss --team 57787 --side defense   # writes a page to derived/maps/
+uv run pytest                              # 247 tests
+uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
+uv run python scripts/check_build.py       # compares the whole database with the raw feeds
+uv run python scripts/check_tells.py       # works out every habit again, about a minute
+uv run python scripts/check_views.py       # recounts Utility and Operator for every team, map and side
 ```
-`build` writes `derived/matches.duckdb` and `derived/build-report.md`, which lists every match left out
-and why. `map` writes a page to open in a browser. Both contain match data, so they stay on your computer.
+Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
+Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 
-Checks: `uv run pytest` and `uv run python scripts/check_five_casts.py`, which re-reads the raw feed
-with separate code and compares every cast. After a build, `uv run python scripts/check_build.py`
-does the same for everything stored in the database, and `uv run python scripts/check_tells.py`
-works out every habit and every coach's list again from the raw feeds, using the same zone shapes. It takes
-about a minute. `uv run python scripts/check_views.py` recounts the Utility and Operator views for every team, map and side.
-
-Data by GRID, licensed for the hackathon only and not included here.
-Not endorsed by Riot Games. Code is under the [MIT license](LICENSE).
+Data by GRID, licensed for the hackathon only and not included here. Not endorsed by Riot Games.
+Code is under the [MIT license](LICENSE).
