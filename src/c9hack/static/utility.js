@@ -1,7 +1,7 @@
 // Where and when one team uses each ability. Browsing, not judging: it counts every match, not only earlier ones.
-import { h, plural, title } from "./dom.js";
+import { face, h, plural, rail, title } from "./dom.js";
 import { drawMap } from "./map.js";
-import { go, here, mapName, screen, state, teamName, toggleWhen, when, zoneName } from "./state.js";
+import { go, here, mapKit, mapName, screen, state, teamName, toggleWhen, when, zoneName } from "./state.js";
 
 const GROUPS = { placeable: "Placed devices", recon: "Recon", smoke: "Smokes", stall: "Slow or block", flash: "Flashes" };
 const WINDOWS = ["Before the round", "0 to 20 s", "20 to 40 s", "After 40 s"];
@@ -23,7 +23,7 @@ export function render() {
   screen.replaceChildren(h("div", { class: "stage three" }, abilities(data, now),
     h("div", { class: "left" }, board, timeline(data, chosen)), chosen ? oneZone(chosen, data) : zoneList(zones, data)));
   const drawn = drawMap({
-    board, shape: state.all.shapes[data.map], starts: state.all.starts[data.map], when: when(), zoneName,
+    board, ...mapKit(), starts: state.all.starts[data.map], when: when(), zoneName,
     data: { casts: data.casts, tells: [], earlier: { rounds: data.rounds } }, rounds: "",
     pick: { zones: !chosen || chosen.rounds ? zones : [...zones, chosen], chosen: chosen?.zone, onPick: pickZone }, onOpen: () => {}, onLight: () => {},
   });
@@ -40,7 +40,7 @@ function abilities(data, now) {
   const one = (a) => h("button", {
     class: "ability", "data-mark": a.id, "aria-pressed": String(now.ability === a.id),
     onclick: press(a.id, () => go({ ability: now.ability === a.id ? "" : a.id, zone: "" })),
-  }, h("span", {}, h("b", {}, a.ability), h("small", {}, a.agent)), h("span", { class: "count" }, `${a.rounds}/${a.of}`), bar(a.rounds, a.of));
+  }, h("span", { class: "with-face" }, face(a.agent), h("b", {}, a.ability), h("small", {}, a.agent)), h("span", { class: "count" }, `${a.rounds}/${a.of}`), bar(a.rounds, a.of));
   const used = data.groups.filter((g) => g.abilities.length);
   return h("section", { class: "side", "aria-label": "Abilities" },
     h("p", { class: "muted" }, "Rounds where it was used, out of rounds with its agent."),
@@ -55,7 +55,7 @@ function timeline(data, chosen) {
     WINDOWS.map((words, number) => h("button", {
       "data-mark": `when-${number}`, "aria-pressed": String(when() === number),
       onclick: press(`when-${number}`, () => toggleWhen(number)),
-    }, h("b", {}, words), h("small", {}, `${shown.filter((c) => c[2] === number).length}/${shown.length} casts`))));
+    }, h("b", {}, words), h("small", {}, `${shown.filter((c) => c[2] === number).length}/${shown.length} casts`), rail(number))));
 }
 
 /** The abilities behind some casts, most rounds first, each out of the rounds with its agent. */

@@ -1,5 +1,6 @@
-// Draws our own map: the floor comes from where players stood. Game x goes up the screen and y goes right.
-import { h, of, s, tone } from "./dom.js";
+// Draws our data on Riot's minimap, or on our own outline of where players stood when there is no picture.
+// Game x goes up the screen and y goes right.
+import { h, look, of, portrait, s } from "./dom.js";
 
 const CELL = 150;
 const at = ([x, y]) => [y, -x];
@@ -18,10 +19,19 @@ function box(points, pad) {
 const wholeMap = (shape, pad = 250) => box(shape.floor.flat().map(at), pad);
 const viewBox = (b) => `${b.left} ${b.top} ${b.width} ${b.height}`;
 
-export function smallMap(shape, spots = [], frame = null) {
+/** The map itself. The mask trims our areas to the real floor. */
+function ground(map, picture, shape, line) {
+  if (!picture) return [s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": line }), Object.values(shape.zones).map((zone) => s("path", { class: "wall", d: path(zone.shape), "stroke-width": line / 2 }))];
+  const image = (more) => s("image", { href: `riot/maps/${map}.png`, x: picture.left, y: -picture.top, width: picture.width, height: picture.height, ...more });
+  return [s("mask", { id: `floor-${map}`, style: "mask-type: alpha", maskUnits: "userSpaceOnUse", x: picture.left, y: -picture.top, width: picture.width, height: picture.height }, image()), image({ class: "riot-map" })];
+}
+const trim = (map, picture) => (picture ? { mask: `url(#floor-${map})` } : {});
+
+export function smallMap(map, picture, shape, spots = [], frame = null) {
   const b = wholeMap(shape);
   return s("svg", { viewBox: viewBox(b), "aria-hidden": "true" },
-    s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": 60 }),
+    picture ? s("image", { class: "riot-map", href: `riot/maps/${map}.png`, x: picture.left, y: -picture.top, width: picture.width, height: picture.height })
+      : s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": 60 }),
     spots.map((p) => s("circle", { class: "dot", cx: at(p)[0], cy: at(p)[1], r: b.height / 26, "stroke-width": b.height / 110 })),
     frame && s("rect", { x: frame.left, y: frame.top, width: frame.width, height: frame.height, "stroke-width": b.height / 60 }));
 }
@@ -61,7 +71,33 @@ function stacks(spots) {
   return found;
 }
 
-export function drawMap({ board, shape, starts = {}, data, open, when, zoneName, onOpen, onLight, pick, rounds = "earlier " }) {
+/** A big A, B or C on the site itself, moved aside when a habit is already there. */
+function siteLetter(place, px, taken) {
+  const [x, y] = at(place.at), room = ([i, j]) => [x + px(i - 13), y + px(j - 15), px(26), px(30)];
+  const clear = ([left, top, w, tall]) => !taken.some(([a, b, c, d]) => left < a + c && a < left + w && top < b + d && b < top + tall);
+  const box = [[0, 0], [0, -26], [0, 26], [-30, 0], [30, 0], [-30, -26], [30, -26], [-30, 26], [30, 26], [-54, 0], [54, 0], [0, -50], [0, 50]].map(room).find(clear) ?? room([0, 0]);
+  taken.push(box);
+  return s("text", { class: "site", x: box[0] + px(13), y: box[1] + px(26), "font-size": px(32) }, place.area);
+}
+
+/** Names of places, most useful first. One that would cover another, or a habit's label, is left out. */
+function placeLabels(places, px, taken, view, said) {
+  const rank = (p) => (/ Site$/.test(p.name) ? -1 : / (Long|Main|Garage|Link|Courtyard|Lobby)$/.test(p.name) ? 0 : 1);
+  return places.filter((p) => !/ Spawn$/.test(p.name) && (/ Site$/.test(p.name) || !said.includes(p.name))).sort((a, b) => rank(a) - rank(b)).map((place) => {
+    if (/ Site$/.test(place.name)) return siteLetter(place, px, taken);
+    const [x, y] = at(place.at), words = place.name.replace(`${place.area} `, place.area === "Mid" ? "" : `${place.area} `);
+    const wide = px(words.length * 7 + 8), tries = [5, 22, -12];
+    const boxes = tries.map((down) => [x - wide / 2, y + px(down - 14), wide, px(18)]);
+    const box = boxes.find(([left, top, w, tall]) => left > view.left && left + w < view.left + view.width && top > view.top && top < view.top + view.height - px(50)
+      && !taken.some(([a, b, c, d]) => left < a + c && a < left + w && top < b + d && b < top + tall));
+    if (!box) return null;
+    taken.push(box);
+    const line = box[1] + px(14);
+    return s("text", { class: "place", x, y: line, "font-size": px(13), "stroke-width": px(3) }, words);
+  });
+}
+
+export function drawMap({ board, map, picture, places = [], shape, starts = {}, data, open, when, zoneName, tellPlace = (tell) => zoneName(tell.zone), wentPlace = tellPlace, onOpen, onLight, pick, rounds = "earlier " }) {
   const width = board.clientWidth, height = board.clientHeight;
   const view = open ? closeUp(shape, open) : wholeMap(shape);
   const unit = Math.max(view.width / width, view.height / (height - 36)); // game units in one screen pixel
@@ -82,32 +118,30 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
   const shown = open ? [open] : data.tells;
   const byZone = Map.groupBy(shown.filter((t) => shape.zones[t.zone]), (t) => t.zone);
   const went = open ? open.moved : [];
-  const busy = new Set([...byZone.keys(), ...went.map((m) => m.zone)]);
-  const plain = Object.entries(shape.zones).filter(([n]) => !busy.has(Number(n))).map(([n, zone]) => {
-    const [x, y] = at(zone.at);
-    // Step above a start label rather than print over it.
-    const under = Object.values(starts).map(at).find(([sx, sy]) => Math.abs(sx - x) < px(60) && y > sy - px(14) && y < sy + px(34));
-    return s("text", { class: "zone-label", x, y: under ? under[1] - px(12) : y + px(5), "font-size": px(13), "stroke-width": px(3) }, zoneName(n) === `Zone ${n}` ? n : zoneName(n));
-  });
   const inView = ([, spot]) => {
     const [x, y] = at(spot);
-    return x > view.left && x < view.left + view.width && y > view.top + px(10) && y < view.top + view.height - px(60);
+    return x > view.left && x < view.left + view.width && y > view.top + px(10) && y < view.top + view.height - px(28);
   };
-  const begin = Object.entries(starts).filter(inView).map(([side, spot]) => {
+  const begin = () => Object.entries(starts).filter(inView).map(([side, spot]) => {
     const [x, y] = at(spot), text = side === "attack" ? "Attackers start" : "Defenders start";
+    const inside = (left) => Math.min(Math.max(left, view.left), view.left + view.width - px(116));
+    const words = [[-58, 6], [-58, -24], [10, -9], [-126, -9], [10, 12], [-126, 12], [10, -30], [-126, -30], [-58, 30], [-58, -48]]
+      .map(([i, j]) => [inside(x + px(i)), y + px(j), px(116), px(18)]).find((spot) => !hits(spot));
+    if (words) taken.push(words);
     return s("g", { class: "start" },
       s("path", { d: `M${x} ${y - px(5)}l${px(5)} ${px(5)}l${-px(5)} ${px(5)}l${-px(5)} ${-px(5)}Z` }),
-      s("text", { x: Math.min(Math.max(x, view.left + px(58)), view.left + view.width - px(58)), y: y + px(20), "font-size": px(14), "stroke-width": px(4) }, text));
+      words && !said.includes(side === "attack" ? "Attacker Spawn" : "Defender Spawn") && s("text", { x: words[0] + px(58), y: words[1] + px(14), "font-size": px(14), "stroke-width": px(4) }, text));
   });
 
-  const areas = [...byZone].map(([number, tells]) => {
+  const spoken = (tells) => [...new Set(tells.map(tellPlace))].join(" / "); // two habits in one zone can come from two places
+  const marked = [...byZone].map(([number, tells]) => {
     const zone = shape.zones[number];
     const names = tells.map((t) => `${t.number}, ${t.action}, ${t.verdict}`).join("; ");
     // A zone shared by several habits takes the colour of the one that matters most.
-    const colour = ["held", "unsure", "faded"].find((c) => tells.some((t) => tone(t.verdict) === c));
+    const colour = ["first", "held", "unsure", "faded"].find((c) => tells.some((t) => look(t) === c));
     return s("g", {
       class: "area-link", "data-n": tells.map((t) => t.number).join(" "), tabindex: open ? null : 0,
-      role: open ? "img" : "button", "aria-label": `${zoneName(number)}: habit ${names}`,
+      role: open ? "img" : "button", "aria-label": `${spoken(tells)}: habit ${names}`,
       onclick: () => open || onOpen(tells[0].number),
       onkeydown: (e) => { if (!open && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(tells[0].number); } },
       onmouseenter: () => onLight(tells.map((t) => t.number)), onmouseleave: () => onLight([]),
@@ -116,29 +150,41 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
       s("path", { class: `area ${colour}`, d: path(zone.shape), "fill-rule": "evenodd", "stroke-width": px(2) }));
   });
   // Labels go above every area, so a neighbour never covers one.
+  const taken = []; // boxes already used by words: [left, top, width, height]
+  const hits = ([x, y, w, tall]) => taken.some(([a, b, c, d]) => x < a + c && a < x + w && y < b + d && b < y + tall);
   const tags = [...byZone].map(([number, tells]) => {
-    const size = px(26), gap = px(4);
+    const size = px(38), gap = px(6);
     let [x, y] = at(shape.zones[number].at);
     if (open) { // Sit above the zone, so the label never hides a cast spot inside it.
       const corner = shape.zones[number].shape.flat().map(at).reduce((a, b) => (b[1] < a[1] ? b : a));
-      [x, y] = [corner[0], Math.max(corner[1] - px(30), view.top + px(28))];
+      [x, y] = [corner[0], Math.max(corner[1] - px(34), view.top + px(38))];
     }
+    const wideRow = tells.length * (size + gap), clash = (i, j) => taken.some(([a, b, c, d]) => x + i - wideRow / 2 < a + c && a < x + i + wideRow / 2 && y + j - size < b + d && b < y + j + px(6));
+    const step = [[0, 0], [0, -26], [0, 26], [-34, 0], [34, 0], [-34, 26], [34, 26], [-34, -26], [34, -26], [0, -46], [0, 46], [-60, 0], [60, 0]].map((s) => s.map(px)).find(([i, j]) => !clash(i, j)) ?? [0, 0];
+    if (!open) [x, y] = [x + step[0], y + step[1]];
     const start = x - (tells.length * size + (tells.length - 1) * gap) / 2;
+    // The name goes under the number, or above it when another habit is in the way. The list always has it too.
+    const wide = px(spoken(tells).length * 7.8 + 8), row = tells.length * (size + gap);
+    const spots = [y + px(24), y - px(36)].map((line) => [line, [x - wide / 2, line - px(14), wide, px(18)]]);
+    const own = [x - row / 2, y - size * 0.8, row, size], [line] = spots.find(([, box]) => !hits(box)) ?? [null];
+    taken.push(own);
+    if (line != null) taken.push([x - wide / 2, line - px(14), wide, px(18)]);
     return s("g", { class: "area-tag", "aria-hidden": "true" },
       tells.map((t, i) => [
-        s("rect", { class: tone(t.verdict), onclick: () => open || onOpen(t.number), x: start + i * (size + gap), y: y - size * 0.8, width: size, height: size, rx: px(5) }),
-        s("text", { x: start + i * (size + gap) + size / 2, y: y - size * 0.8 + px(19.5), "font-size": px(19) }, String(t.number)),
+        marker(t, start + i * (size + gap) + size / 2, y - size * 0.3, px, () => open || onOpen(t.number)),
       ]).flat(),
-      s("text", { class: "name", x, y: y + px(22), "font-size": px(15), "stroke-width": px(4) }, zoneName(number)));
+      line != null && s("text", { class: "name", x, y: line, "font-size": px(15), "stroke-width": px(4) }, spoken(tells)));
   });
 
   const moved = went.filter((m) => shape.zones[m.zone]).map((m) => {
     const zone = shape.zones[m.zone], [x, y] = at(zone.at);
     const text = { class: "went-name", x, "font-size": px(15), "stroke-width": px(4) };
+    taken.push([x - px(70), y - px(16), px(140), px(40)]);
     return s("g", {},
-      s("path", { class: "area went", d: path(zone.shape), "stroke-width": px(2), "stroke-dasharray": `${px(6)} ${px(5)}` }),
-      s("text", { ...text, y }, zoneName(m.zone)), s("text", { ...text, y: y + px(18) }, `later ${of(m)}`));
+      s("text", { ...text, y }, wentPlace(m)), s("text", { ...text, y: y + px(18) }, `later ${of(m)}`));
   });
+
+  const wentAreas = went.filter((m) => shape.zones[m.zone]).map((m) => s("path", { class: "area went", d: path(shape.zones[m.zone].shape), "stroke-width": px(2), "stroke-dasharray": `${px(6)} ${px(5)}` }));
 
   const marks = stacks(open ? open.spots : []);
   const dots = marks.map(({ x, y, later, n }) => {
@@ -154,12 +200,17 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
     onclick: () => pick.onPick(z.zone),
   }, s("title", {}, `${zoneName(z.zone)}: ${z.rounds}/${data.earlier.rounds} rounds`)));
 
+  const glows = [...byZone].map(([number, tells]) => {
+    const [x, y] = at(shape.zones[number].at), colour = tells.some((t) => t.first) ? "first" : tells.some((t) => look(t) === "held") ? "held" : null;
+    return colour && !open && s("circle", { class: "glow", cx: x, cy: y, r: px(74), fill: `url(#glow-${colour})` });
+  });
+  const lamps = s("defs", {}, ["first", "held"].map((c) => s("radialGradient", { id: `glow-${c}`, class: c }, s("stop", { offset: "0" }), s("stop", { offset: "1", "stop-opacity": 0 }))));
   const label = open ? `Map close-up for habit ${open.number}` : pick ? "Map. The list beside it names every zone with its count." : "Map with every habit that has a place";
-  const picture = s("svg", { viewBox: viewBox(view), role: "group", "aria-label": label },
-    s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": px(2) }),
-    Object.values(shape.zones).map((zone) => s("path", { class: "wall", d: path(zone.shape), "stroke-width": px(1) })),
-    heat, picks, begin, plain, moved, areas, tags, dots);
-  board.replaceChildren(picture);
+  if (open && view.width < wholeMap(shape).width) taken.push([view.left + view.width - px(130), view.top, px(130), px(130)]); // the small map sits here
+  const said = [...shown.filter((t) => shape.zones[t.zone]).map(tellPlace), ...went.map(wentPlace)];
+  const drawing = s("svg", { viewBox: viewBox(view), role: "group", "aria-label": label },
+    lamps, ground(map, picture, shape, px(2)), glows, heat, s("g", trim(map, picture), picks, wentAreas, marked), moved, begin(), placeLabels(places, px, taken, view, said), tags, dots);
+  board.replaceChildren(drawing);
   if (open && view.width < wholeMap(shape).width) {
     const whole = wholeMap(shape);
     const left = Math.max(view.left, whole.left), top = Math.max(view.top, whole.top);
@@ -167,13 +218,24 @@ export function drawMap({ board, shape, starts = {}, data, open, when, zoneName,
       left, top, width: Math.min(view.left + view.width, whole.left + whole.width) - left,
       height: Math.min(view.top + view.height, whole.top + whole.height) - top,
     };
-    board.append(h("div", { class: "locator" }, smallMap(shape, [], frame)));
+    board.append(h("div", { class: "locator" }, smallMap(map, picture, shape, [], frame)));
   }
   return { most, stacked: marks.some((m) => m.n > 1), casts: data.casts.filter((c) => when == null || c[2] === when).length };
 }
 
+/** One habit on the map: its agent in a ring, with the habit's number. */
+function marker(tell, x, y, px, onclick) {
+  const kind = look(tell), r = 17;
+  return s("g", { class: `marker ${kind}`, onclick },
+    s("circle", { class: "ring", cx: x, cy: y, r: px(r + 1.5), "stroke-width": px(3) }),
+    tell.agent ? [s("image", { href: portrait(tell.agent), x: x - px(r), y: y - px(r), width: px(2 * r), height: px(2 * r) }),
+      s("circle", { class: "badge", cx: x + px(14), cy: y - px(13), r: px(9), "stroke-width": px(2) }),
+      s("text", { x: x + px(14), y: y - px(8.5), "font-size": px(13) }, String(tell.number))]
+      : s("text", { class: "alone", x, y: y + px(6.5), "font-size": px(19) }, String(tell.number)));
+}
+
 /** Black on white, so it survives any printer: numbers in circles, no color needed. */
-export function sheetMap(shape, starts, tells, zoneName) {
+export function sheetMap(shape, starts, tells, tellPlace) {
   const b = wholeMap(shape, 500), unit = b.height / 300;
   const text = (x, y, words, size, more = {}) => s("text", { x, y, "font-size": size * unit, "stroke-width": 4 * unit, "text-anchor": "middle", class: "sheet-text", ...more }, words);
   return s("svg", { viewBox: viewBox(b), role: "img", "aria-label": "Map with the numbered habits" },
@@ -192,7 +254,7 @@ export function sheetMap(shape, starts, tells, zoneName) {
       return [...list.flatMap((t, i) => {
           const cx = x + (i - (list.length - 1) / 2) * 20 * unit;
           return [s("circle", { class: "sheet-dot", cx, cy: y, r: 9 * unit }), text(cx, y + 4.5 * unit, String(t.number), 13, { class: "sheet-dot-text" })];
-        }), text(x, y + 23 * unit, zoneName(zone), 14.5)];
+        }), text(x, y + 23 * unit, [...new Set(list.map(tellPlace))].join(" / "), 14.5)];
     }).flat());
 }
 
@@ -204,7 +266,7 @@ const SHAPES = { // a shape for each depth, so it never rests on color
 export const depthMark = (depth) => s("svg", { class: "depth-mark", viewBox: "0 0 14 14", "aria-hidden": "true" }, SHAPES[depth](7, 7, 4.5));
 
 /** One part of the round: a mark for each round, zones shaded by how many marks they hold, and the busiest zones named. */
-export function holdMap(board, shape, starts, found, zoneName) {
+export function holdMap(board, { map, picture, shape }, starts, found, zoneName) {
   const view = wholeMap(shape, 100), unit = Math.max(view.width / board.clientWidth, view.height / (board.clientHeight - 24));
   view.left -= (board.clientWidth * unit - view.width) / 2;
   view.top -= (board.clientHeight * unit - view.height) / 2;
@@ -224,21 +286,21 @@ export function holdMap(board, shape, starts, found, zoneName) {
   });
   // Name the busiest zones, ties included, each in the free place nearby that hides the fewest marks.
   const least = Math.max(2, found.zones[Math.min(3, found.zones.length - 1)]?.rounds ?? 0);
-  const wide = px(66), tall = px(37);
-  const placed = Object.values(starts).map(at).map(([x, y]) => [Math.max(x, view.left + px(56)) - wide / 2, y - tall / 2]); // keep off the start labels
+  const tall = px(37);
+  const placed = Object.values(starts).map(at).map(([x, y]) => [Math.max(x, view.left + px(56)) - px(50), y - tall / 2, px(100)]); // keep off the start labels
   const names = found.zones.filter((z) => z.rounds >= least && shape.zones[z.zone]).slice(0, 6).map((z) => {
-    const [x, y] = at(shape.zones[z.zone].at), tries = [];
+    const [x, y] = at(shape.zones[z.zone].at), tries = [], wide = px(Math.max(56, zoneName(z.zone).length * 6.6 + 14));
     for (let i = -6; i <= 6; i++) for (let j = -5; j <= 5; j++) {
       const left = x - wide / 2 + px(20 * i), top = y - tall / 2 + px(20 * j), gap = px(3);
       const out = left < view.left + gap || top < view.top + gap || left + wide > view.left + view.width - gap || top + tall > view.top + view.height - gap;
-      if (out || placed.some(([a, b]) => left < a + wide + gap && a < left + wide + gap && top < b + tall + gap && b < top + tall + gap)) continue;
+      if (out || placed.some(([a, b, c]) => left < a + c + gap && a < left + wide + gap && top < b + tall + gap && b < top + tall + gap)) continue;
       const hides = dots.filter(({ at: [a, b] }) => a > left - px(5) && a < left + wide + px(5) && b > top - px(5) && b < top + tall + px(5)).length;
       tries.push([hides * 60 + Math.hypot(20 * i, 20 * j), left, top]);
     }
     const best = tries.sort((a, b) => a[0] - b[0])[0];
     if (!best) return null;
     const [, left, top] = best, middle = left + wide / 2;
-    placed.push([left, top]);
+    placed.push([left, top, wide]);
     return s("g", { class: "hold-name" }, s("path", { d: `M${x} ${y}L${middle} ${top + tall / 2}`, "stroke-width": px(1) }),
       s("rect", { x: left, y: top, width: wide, height: tall, rx: px(6), "stroke-width": px(1) }),
       s("text", { x: middle, y: top + px(15), "font-size": px(13) }, zoneName(z.zone)),
@@ -246,6 +308,6 @@ export function holdMap(board, shape, starts, found, zoneName) {
   });
   const words = found.zones.slice(0, 5).map((z) => `${zoneName(z.zone)} ${z.rounds}/${found.seen}`).join(", ");
   board.replaceChildren(s("svg", { viewBox: viewBox(view), role: "img", "aria-label": `Map. Most rounds: ${words || "none seen"}` },
-    s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": px(1.5) }), zones, begin,
+    ground(map, picture, shape, px(1.5)), s("g", trim(map, picture), zones), begin,
     s("g", { class: "hold-dots", "stroke-width": px(1.2) }, dots.map(({ at: [x, y], depth }) => SHAPES[depth](x, y, px(3.8)))), names));
 }

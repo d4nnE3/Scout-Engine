@@ -1,4 +1,5 @@
-# Names for zones, added by a person who knows the map. The app never guesses one.
+# Your own names for zones. Zones already have the names shown in the game (see places.toml). Use this only to change one,
+# for example when your team calls a spot something else. Your name wins.
 # x and y are any point inside the zone, in game units. Points still work if zone numbers change.
 #
 # [[haven]]

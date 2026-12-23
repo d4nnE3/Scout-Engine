@@ -39,7 +39,8 @@ def test_evidence_adds_up_and_names_the_opponent():
 def test_a_faded_habit_says_where_it_went_with_counts():
     [card] = [c for c in screen.prep(moved_league(), US, "defender", "testmap")["tells"] if c["kind"] == "map"]
     assert card["verdict"] == "faded"
-    assert card["moved"] == [{"zone": 2, "rounds": 7, "of": 10}]
+    # The spots are where those later casts came from, so the page can name the place.
+    assert card["moved"] == [{"zone": 2, "rounds": 7, "of": 10, "spots": [[1510, 10]] * 7}]
     assert card["counter"] == "Do not plan for this spot. It came from Zone 1 in 0/10 newer rounds, Zone 2 in 7/10."
 
 

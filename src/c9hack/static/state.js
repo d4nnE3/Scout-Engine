@@ -35,4 +35,13 @@ export const toggleWhen = (number) => go({ when: when() === number ? "" : String
 export const team = () => state.all.teams.find((t) => (here().us ? t.us : t.id === here().team));
 export const teamName = () => team()?.name ?? "This team";
 export const zoneName = (n) => state.all.names[state.data?.map]?.[n] ?? `Zone ${n}`;
+/** The same for one habit, whose name comes from its own casts. */
+export const tellPlace = (tell) => tell.place ?? zoneName(tell.zone);
+export const wentPlace = (went) => went.place ?? zoneName(went.zone);
+export const namedFor = (tell, words) => words.replace(/[Zz]one (\d+)/g, (_, n) => {
+  const went = tell.moved.find((m) => String(m.zone) === n);
+  return String(tell.zone) === n ? tellPlace(tell) : went ? wentPlace(went) : zoneName(n);
+});
+/** All the map drawing needs to know about one map. */
+export const mapKit = () => { const map = state.data.map, { shapes, places } = state.all; return { map, picture: state.all.pictures[map], shape: shapes[map], places: places[map] }; };
 export const mapName = () => title(state.data.map);

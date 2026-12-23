@@ -1,0 +1,89 @@
+from pathlib import Path
+
+import pytest
+
+from c9hack.analysis import places
+
+
+def strip(x0, x1, number):
+    return {(x, y): number for x in range(x0, x1) for y in range(4)}
+
+
+def label(zones, listed, casts=None):
+    return places.label(zones, listed, places.nearest(set(zones), places.on_floor(listed, set(zones))), casts)
+
+
+def place(name, cell, area="A"):
+    return {"name": name, "area": area, "x": cell[0] * 150 + 75, "y": cell[1] * 150 + 75}
+
+
+def test_a_zone_takes_the_name_of_the_place_that_covers_most_of_it():
+    zones = strip(0, 10, 1) | strip(10, 20, 2)
+    names, area = label(zones, [place("A Long", (4, 1)), place("Mid Top", (15, 1), "Mid")])
+    assert names == {1: "A Long", 2: "Mid Top"} and area == {1: "A", 2: "Mid"}
+
+
+def test_a_zone_split_between_two_places_names_both():
+    names, _ = label(strip(0, 20, 1), [place("A Long", (4, 1)), place("A Site", (15, 1))])
+    assert names == {1: "A Long / A Site"} or names == {1: "A Site / A Long"}
+
+
+def test_two_zones_of_one_place_are_told_apart_by_where_they_look_on_screen():
+    # x goes up the screen, so the zone with the larger x is the upper one
+    names, _ = label(strip(0, 10, 1) | strip(10, 20, 2), [place("A Site", (10, 1))])
+    assert names == {1: "A Site (map bottom)", 2: "A Site (map top)"}
+    assert places.apart([(0, 0), (0, 9)]) == ["map left", "map right"]
+    assert places.apart([(9, 0), (0, 0), (0, 9)]) == ["map top left", "map bottom left", "map bottom right"]
+
+
+def test_names_go_by_walking_so_a_wall_keeps_places_apart():
+    # Two rooms side by side, joined only at the far end. The square beside the wall belongs to its own room.
+    floor = {(x, y) for x in range(20) for y in (0, 1, 3, 4)} | {(19, 2)}
+    owner = places.nearest(floor, {"A Hall": (2, 0), "A Cave": (12, 4)})
+    assert owner[8, 1] == "A Hall" and owner[8, 3] == "A Cave"
+
+
+def test_a_place_that_misses_the_floor_is_left_out_and_a_spawn_uses_the_real_start():
+    floor = set(strip(0, 10, 1))
+    far, spawn = place("A Cave", (40, 1)), place("Attacker Spawn", (90, 1), "Attacker")
+    assert places.on_map([far, spawn], floor, {}) == []
+    assert places.on_map([far, spawn], floor, {"attack": [300, 300]}) == [spawn | {"x": 300, "y": 300}]
+
+
+def test_a_map_without_a_list_keeps_its_zone_numbers():
+    assert label(strip(0, 10, 1), []) == ({}, {})
+
+
+@pytest.mark.parametrize("map_name", sorted(places.listed()))
+def test_every_listed_place_is_complete_and_named_once(map_name):
+    found = places.listed()[map_name]
+    assert len({p["name"] for p in found}) == len(found)
+    assert all(p["area"] in {"A", "B", "C", "Mid", "Attacker", "Defender"} and p["name"].startswith(p["area"]) for p in found)
+
+
+def test_a_sentence_uses_the_place_name_and_keeps_a_number_it_does_not_know():
+    assert places.named("cast from zone 2, not Zone 22", {2: "A Long"}) == "cast from A Long, not Zone 22"
+
+
+def test_a_zone_is_named_for_where_casts_come_from_and_not_for_most_of_its_floor():
+    # Most of the floor is A Ramps, but every cast came from the Mid Vent end.
+    zones, listed = strip(0, 20, 1), [place("A Ramps", (8, 1)), place("Mid Vent", (19, 1), "Mid")]
+    assert label(zones, listed)[0] == {1: "A Ramps"}
+    names, area = label(zones, listed, {(19, 1): 50})
+    assert names == {1: "Mid Vent"} and area == {1: "A"}
+
+
+def test_a_habit_is_named_from_its_own_casts():
+    owner = {(0, 0): "A Ramps", (1, 0): "A Ramps", (2, 0): "Mid Vent"}
+    assert places.of_spots(owner, [[310, 10]] * 3 + [[10, 10]]) == "Mid Vent"
+    assert places.of_spots(owner, [[310, 10]] * 3 + [[10, 10]] * 2) == "Mid Vent / A Ramps"
+    assert places.of_spots(owner, [[900, 10]]) == "Mid Vent"  # just off the floor
+    assert places.of_spots(owner, []) is None
+
+
+def test_every_map_has_its_picture():
+    art = Path(places.__file__).parents[1] / "static" / "riot"
+    assert set(places.pictures()) == set(places.listed())
+    for name, spot in places.pictures().items():
+        assert (art / "maps" / f"{name}.png").read_bytes().startswith(b"\x89PNG")
+        assert spot["width"] > 0 and spot["height"] > 0

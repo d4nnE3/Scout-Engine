@@ -11,7 +11,9 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
 2. Never use `git add -A` or `git add .`. Run `sh scripts/check_no_data.sh` before committing.
 3. The judged build runs locally on the judge's own copy of the data. Never upload match data or
    files derived from it. A hosted demo needs the organizers' OK, a login and aggregates only.
-4. No Riot maps, icons or art, and no team logos. Draw original map outlines.
+4. Riot's minimaps and agent portraits are allowed: the owner says we have the rights (Dec 23, 2026). They are in
+   `src/c9hack/static/riot/`, fetched by `scripts/fetch_riot_art.py`, and are not under our MIT license. No other Riot
+   art, no Riot or VALORANT logo, no team logos, and no drawn scenery: the owner turned that down.
 5. Every number shown to a coach has its count beside it ("14/19 rounds").
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
@@ -43,7 +45,7 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
   which fires mid-teleport). Treat Rendezvous as movement, not as something he placed.
 - Supplement rows with `in_grid: false` are the game resetting abilities between rounds, with players at their
   own spawn. They are not missing setup casts. Leave them out.
-- The feed does not name bomb sites. Do not label them A, B or C from data.
+- The feed does not name places or bomb sites. Names come from `library/places.toml`, matched to zones in `analysis/places.py`.
 - Game bounds for drawing: `games[].map.bounds.min/max`.
 - `!` events undo earlier ones; `series-!started-game` removes an abandoned map.
 - Skip games whose `session_valid` is false in `meta/games.csv`.

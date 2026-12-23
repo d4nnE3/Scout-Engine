@@ -17,20 +17,20 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack.analysis import library, screen, tells
+from c9hack.analysis import library, places, screen, tells
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.operator import operator
-from c9hack.analysis.shapes import map_shapes
+from c9hack.analysis.shapes import areas, cast_squares, ground_of, map_shape
 from c9hack.analysis.utility import utility
 from c9hack.analysis.wording import nice, player_name
-from c9hack.analysis.zones import Zones, load_zones
+from c9hack.analysis.zones import CELL_CM, Zones, load_zones
 from c9hack.config import APP_NAME, DERIVED, DataMissing, data_dir
 from c9hack.pipeline.store import open_store
 
 HOST = "127.0.0.1"
 STATIC = Path(__file__).parent / "static"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain"}
+         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
 
@@ -50,6 +50,7 @@ class Answers:
         self.folder, self.lock = folder, threading.Lock()
         self.db: duckdb.DuckDBPyConnection | None = None
         self.maps: dict = {}
+        self.owner: dict = {}  # the named place each square belongs to
 
     def ready(self) -> duckdb.DuckDBPyConnection:
         """Open the database on first use, so the page can explain a missing one instead of not starting."""
@@ -68,7 +69,7 @@ class Answers:
             db = open_store(path)
             zones = load_zones(db, self.folder / "zones.json")
             tells.prepare(db, zones)
-            self.maps = {"shapes": map_shapes(db, zones), "names": names(zones), "starts": screen.starts(db)}
+            self.maps, self.owner = drawing(db, zones)
         except duckdb.Error as error:
             raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "no database", "The match database could not be opened.",
                           "If a build is running, wait for it. Otherwise delete derived/matches.duckdb and run:\n"
@@ -86,7 +87,9 @@ class Answers:
     def prep(self, asked: dict[str, str]) -> dict:
         db, (team, side, map_name) = self.ready(), self.choice(asked)
         found = screen.prep(db, team, side, map_name, asked.get("check") or None)
-        return found or self.no_rounds(asked)
+        if not found:
+            self.no_rounds(asked)
+        return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}))
 
     def utility(self, asked: dict[str, str]) -> dict:
         return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
@@ -128,6 +131,36 @@ class Answers:
         fix = f"{other['name']} has the most matches on {other['maps'][0]['map'].capitalize()}." if other else ""
         raise Problem(HTTPStatus.NOT_FOUND, "no rounds", "No rounds for this choice.", fix,
                       suggest={"team": team, "map": other["maps"][0]["map"], "side": asked["side"]} if other else None)
+
+
+def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
+    """What the page needs to draw and name every map, and the place each square belongs to."""
+    ground, starts, typed = ground_of(db), screen.starts(db), names(zones)
+    filled = {m: areas(cells, ground[m]) for m, cells in zones.items()}
+    known = {m: places.on_map(found, set(filled[m]), starts.get(m, {})) for m, found in places.listed().items() if m in filled}
+    points = {m: places.on_floor(found, set(filled[m])) for m, found in known.items()}
+    owner = {m: places.nearest(set(cells), points.get(m, {})) for m, cells in filled.items()}
+    casts = cast_squares(db)
+    labels = {m: places.label(cells, known.get(m, []), owner[m], casts.get(m)) for m, cells in filled.items()}
+    return {
+        "shapes": {m: map_shape(cells, ground[m]) for m, cells in zones.items()},
+        "names": {m: found | typed.get(m, {}) for m, (found, _) in labels.items()},
+        "places": {m: [{"name": p["name"], "area": p["area"], "at": [round((c + 0.5) * CELL_CM) for c in points[m][p["name"]]]}
+                       for p in found] for m, found in known.items()},
+        "pictures": places.pictures(),
+        "starts": starts,
+        "typed": typed,
+    }, owner
+
+
+def name_habits(found: dict, owner: dict, typed: dict[int, str]) -> dict:
+    """Name each habit for where its own casts came from. A name a person typed for the zone wins."""
+    for tell in found["tells"]:
+        early = [[x, y] for x, y, later in tell["spots"] if not later]
+        tell["place"] = tell["zone"] and (typed.get(tell["zone"]) or places.of_spots(owner, early))
+        for went in tell["moved"]:
+            went["place"] = typed.get(went["zone"]) or places.of_spots(owner, went.pop("spots"))
+    return found
 
 
 def names(zones: Zones) -> dict[str, dict[int, str]]:

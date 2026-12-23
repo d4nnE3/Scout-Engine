@@ -238,13 +238,23 @@ def evidence_rounds(db: duckdb.DuckDBPyConnection, tell: Tell) -> list[dict]:
     ]
 
 
+def _late_spots(db: duckdb.DuckDBPyConnection, tell: Tell, zone: int) -> list[list[int]]:
+    """Where a habit's ability was cast from in one zone in the newer matches. For naming the place."""
+    s, h = tell.split, tell.habit
+    return [[round(x), round(y)] for x, y in db.execute(
+        PARTS + "SELECT x, y FROM used JOIN part USING (turn) WHERE part = 'late' AND ability = $action AND win = $win "
+        "AND zone = $zone AND agent = $needs ORDER BY turn, seconds",
+        {"team": s.team, "side": s.side, "map": s.map, "cut": s.cut, "late": list(s.late), "needs": h.needs,
+         "action": h.action, "win": h.window, "zone": zone}).fetchall()]
+
+
 def _moved(db: duckdb.DuckDBPyConnection, tell: Tell) -> list[dict]:
     """For a faded map habit: other zones the same ability came from later, in the same time window."""
     s, h = tell.split, tell.habit
     if tell.verdict != "faded" or h.kind != "map" or h.action == "operator":
         return []
     return [
-        {"zone": zone, "rounds": n, "of": tell.late_eligible}
+        {"zone": zone, "rounds": n, "of": tell.late_eligible, "spots": _late_spots(db, tell, zone)}
         for zone, n in db.execute(
             PARTS + "SELECT zone, count(DISTINCT turn) AS n FROM did JOIN part USING (turn) WHERE part = 'late' "
             "AND (kind, needs, action, win) = ('map', $needs, $action, $win) AND zone <> $zone "

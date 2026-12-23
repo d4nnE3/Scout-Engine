@@ -20,7 +20,13 @@ not about. The rest of this page is the detail.
 Player and team tells pool maps, because a team typically has only 2 maps of data on any one map.
 
 **Where.** Zones are drawn from where all players stood, and cut where the floor narrows. They are the
-same for every team. They have numbers, not callouts, until a person names them. Zones use matches from all
+same for every team. Labels use the place names shown in the game. Every spot belongs to the nearest named place, by walking.
+A habit is named for the place most of its own earlier casts came from. A zone, in the Utility and Operator views, is named for the place
+most utility in it was cast from, by any team. Either gets two names when a second place has at least 60% as many casts. When one place
+covers several zones, words such as "map top" say which one, as seen on our map. The points come from a community site
+(valorant-api.com), not from GRID. All are within 9 m of our floor except Summit's
+attacker spawn, where we use the real start. Names were added after all counting was done
+and change no number. Edges between places are our estimate. Zones use matches from all
 dates. Redrawing the example's zones without the later match changed no habit or verdict, and moved
 earlier counts by 2 rounds at most.
 
@@ -70,7 +76,8 @@ rounds were within 2 m of an earlier exact spot, because a zone can hold up whil
 side: when the team attacks, the reader is defending. Beside each one we
 show how often the team did this and still lost the round. That does not show why they lost.
 
-**The map** is our own drawing. Its floor is every 1.5 m square where any player was seen. For drawing only, each zone
+**The map** is Riot's minimap, placed with the game's own scale numbers. As a check, 95% to 99% of the squares where players
+stood fall on each picture's floor. The print sheet uses our own outline instead: every 1.5 m square where any player was seen. For drawing only, each zone
 is stretched to fill the floor around it. Counting uses the zones as first made. "Attackers start" and "Defenders start" are the middle of every team's
 stored start position.
 
@@ -100,11 +107,11 @@ luck and shared trends would give: a tell is about twice as likely to hold for i
 
 **Would it have warned Cloud9?** Partly. We used FlyQuest Red's six Haven matches before Jul 20, 2026, then checked
 the habits in the match against Cloud9.
-- Defense: 4 of the 5 listed habits held up, such as Killjoy's Alarmbot from zone 22 before the round (42/76 rounds,
+- Defense: 4 of the 5 listed habits held up, such as Killjoy's Alarmbot from B Site before the round (42/76 rounds,
   then 8/12).
 - Attack: 2 of 5 held up, one of them on only 2/10 rounds.
-- The strongest habit on defense faded: Viper's Poison cloud from zone 11 went from 47/64 to 0/12. The same player
-  still cast it before the round, but from zone 6 (6/12) and zone 9 (4/12).
+- The strongest habit on defense faded: Viper's Poison cloud from C Link went from 47/64 to 0/12. The same player
+  still cast it before the round, but from C Site (6/12) and C Window (4/12).
 
 **The Utility and Operator views** count every match, including the newest, because they describe and do not test.
 - Filters choose rounds. A player or agent filter keeps rounds with that player or agent. "Usual five agents" is the

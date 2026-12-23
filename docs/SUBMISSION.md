@@ -14,7 +14,8 @@ shows up to five habits: where, when, in how many rounds, and what to try agains
 matches, then checked against the team's newest ones, so the coach can see which held up and which are not tested yet.
 
 **Features**
-- **Prep:** habits numbered on the map, each with its count, whether it held up, and every round behind it
+- **Maps a coach can read:** the minimaps, agent portraits and place names players already know
+- **Prep:** habits marked on the map and on the round clock, each with its count, whether it held up, and every round behind it
 - **Utility:** where and when each ability is cast from, with placed devices first
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and forward or deep over time
 - **Us:** the same check on Cloud9, to see how predictable we are
@@ -22,12 +23,11 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Filters:** player, agent, patch, usual five agents, ability and weapon
 
 **What we found for Cloud9**
-- Before meeting Cloud9 GC, FlyQuest Red cast Killjoy's Alarmbot from the same Haven zone in 42/76 defense rounds. Other
+- Before meeting Cloud9 GC, FlyQuest Red cast Killjoy's Alarmbot from B Site on Haven in 42/76 defense rounds. Other
   teams did in 12/214. Against Cloud9 GC it was 8/12.
 - Would it have warned Cloud9? Partly: 4 of 5 defense habits held up on that map, and 2 of 5 on attack.
-  Their most unusual habit, a Viper smoke, had moved to other zones, and the app shows where.
-- Cloud9 GC has habits too. Attacking Lotus, they cast the same Viper smoke from the same zone in 54/56
-  rounds, then in 20/20.
+  Their most unusual habit, a Viper smoke, had moved from C Link to C Site and C Window, and the app shows it.
+- Cloud9 GC has habits too. Attacking Lotus, they cast Viper's Toxic screen from A Lobby in 54/56 rounds, then in 20/20.
 
 Across Game Changers North America 2026, 358 of the 690 habits we could test held up (52%), against 789/3284 (24%) for the same check
 on teams the habit was not about.
@@ -40,6 +40,9 @@ on teams the habit was not about.
 `docs/METHODOLOGY.md`. In short: a habit is something a team does clearly more often than other teams in the same
 situation. We find it in older matches, then count it in the newest ones. It held up if it still happened more than for
 other teams, and at least 70% as often as before.
+
+**Data sources:** match data from GRID, provided for this hackathon. Place names and points from valorant-api.com, a community site.
+Minimaps and agent portraits belong to Riot Games and are used with permission.
 
 ## Testing instructions
 The README has the steps: two clones and one command. It takes about 30 seconds after the download, runs only on your

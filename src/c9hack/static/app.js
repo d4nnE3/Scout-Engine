@@ -1,5 +1,5 @@
 // The frame around every view: tabs, choices, loading and problems.
-import { h, plural, title } from "./dom.js";
+import { face, h, plural, title } from "./dom.js";
 import * as prep from "./prep.js";
 import * as print from "./print.js";
 import { FILTERS, START, VIEWS, go, here, onChange, screen, state, team } from "./state.js";
@@ -54,9 +54,13 @@ function fillChoices() {
   $("team-label").hidden = us;
   $("team").replaceChildren(...state.all.teams.filter((t) => !t.us).map((t) => option(t.id, t.name, t.id === now.team)));
   const maps = team()?.maps ?? [];
-  $("map").replaceChildren(...[
-    !maps.some((m) => m.map === now.map) && option(now.map, `${title(now.map)}, no matches`, true),
-    ...maps.map((m) => option(m.map, `${title(m.map)}, ${plural(m.matches, "match", "matches")}`, m.map === now.map))].filter(Boolean));
+  const held = document.activeElement?.dataset.map;
+  const all = maps.some((m) => m.map === now.map) ? maps : [{ map: now.map, matches: 0 }, ...maps];
+  $("maps").replaceChildren(...all.toSorted((a, b) => a.map.localeCompare(b.map)).map((m) => h("button", {
+    type: "button", "data-map": m.map, "aria-pressed": String(m.map === now.map), title: plural(m.matches, "match", "matches"),
+    "aria-label": `${title(m.map)}, ${plural(m.matches, "match", "matches")}`, onclick: () => go({ ...CLEAR, map: m.map }),
+  }, title(m.map), h("small", {}, String(m.matches)))));
+  if (held) $("maps").querySelector(`[data-map="${held}"]`)?.focus();
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
@@ -79,11 +83,14 @@ function fillMore() {
     if (now.view === "operator") more.push(pick("weapon", "Weapon", [option("", "Operator", !now.weapon), option("odin", "Odin", now.weapon === "odin")]));
     more.push(
       list("player", now.view === "operator" ? "Holder" : "Player", "Any player", players, (p) => p.name),
-      list("agent", "Agent", "Any agent", agents, (a) => a.name),
       list("patch", "Patch", "Any patch", patches, (p) => p.id),
       h("label", { class: "check", title: five.agents.join(", ") },
         h("input", { type: "checkbox", id: "five", checked: now.five === "1", onchange: (e) => go({ five: e.target.checked ? "1" : "", tell: "", zone: "" }) }),
-        `Usual five agents (${five.games}/${five.of} maps)`));
+        `Usual five agents (${five.games}/${five.of} maps)`),
+      h("div", { class: "agents", role: "group", "aria-label": "Agent" }, h("span", {}, "Agent"), agents.map((a) => h("button", {
+        type: "button", id: `agent-${a.id.replace(/[^a-z]/g, "")}`, "aria-pressed": String(a.id === now.agent), title: `${a.name}, ${plural(a.rounds, "round")}`,
+        "aria-label": `${a.name}, ${plural(a.rounds, "round")}`, onclick: () => go({ agent: a.id === now.agent ? "" : a.id, tell: "", zone: "", ability: "" }),
+      }, face(a.name))), now.agent && !agents.some((a) => a.id === now.agent) && h("span", {}, "Chosen agent not on this map")));
     if (FILTERS.some((f) => now[f])) more.push(h("button", { type: "button", class: "clear", onclick: () => go({ player: "", agent: "", patch: "", five: "" }) }, "Clear filters"));
   }
   const was = document.activeElement?.id;
@@ -127,7 +134,6 @@ $("team").addEventListener("change", (e) => {
   const map = maps.some((m) => m.map === here().map) ? here().map : maps[0].map;
   go({ ...CLEAR, team: e.target.value, map });
 });
-$("map").addEventListener("change", (e) => go({ ...CLEAR, map: e.target.value }));
 for (const radio of document.getElementsByName("side")) {
   radio.addEventListener("change", () => go({ ...CLEAR, side: radio.value }));
 }

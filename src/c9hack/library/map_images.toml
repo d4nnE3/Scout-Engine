@@ -1,0 +1,14 @@
+# Where Riot's minimap pictures sit, in game units. Written by scripts/fetch_riot_art.py; do not edit.
+# The picture's left edge is at y = left, its top edge at x = top, and it covers width by height.
+abyss = { left = -6173, top = 6173, width = 12346, height = 12346 }
+ascent = { left = -11627, top = 8189, width = 14286, height = 14286 }
+bind = { left = -9779, top = 16399, width = 16949, height = 16949 }
+breeze = { left = -6645, top = 11901, width = 14286, height = 14286 }
+corrode = { left = -7517, top = 7143, width = 14286, height = 14286 }
+fracture = { left = -7140, top = 14819, width = 12821, height = 12821 }
+haven = { left = -14579, top = 8570, width = 13333, height = 13333 }
+lotus = { left = -6317, top = 12747, width = 13889, height = 13889 }
+pearl = { left = -6160, top = 11744, width = 12821, height = 12821 }
+split = { left = -10797, top = 8943, width = 12821, height = 12821 }
+summit = { left = -632, top = 13052, width = 13333, height = 13333 }
+sunset = { left = -6410, top = 6611, width = 12821, height = 12821 }

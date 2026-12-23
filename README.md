@@ -4,7 +4,7 @@
 A VALORANT and Game Changers scouting tool for coaches, built for Cloud9 x JetBrains: Sky's The Limit 2026
 (Category 1).
 
-![FlyQuest Red's habits when defending Haven, numbered on the map with their counts](docs/images/prep.png)
+![FlyQuest Red's habits when defending Haven, marked on the map with the agent, and listed with their counts](docs/images/prep.png)
 
 Coaches scrub through hours of footage to learn where a team puts its utility and who holds the Operator.
 Match Prep reads the match data instead. Pick an opponent, a map and a side, and it shows up to five things they
@@ -16,13 +16,15 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
 320/551: the same check on just the lists a coach sees.)
 
 ## What it found
-- **FlyQuest Red, before they met Cloud9.** On Haven defense they cast Killjoy's Alarmbot from the same zone in 42/76
-  rounds. Other teams did in 12/214. Against Cloud9 GC they did it again in 8/12.
+- **FlyQuest Red, before they met Cloud9.** On Haven defense they cast Killjoy's Alarmbot from B Site before the
+  round in 42/76 rounds. Other teams did in 12/214. Against Cloud9 GC they did it again in 8/12.
 - **Would it have warned Cloud9?** Partly. On that map 4 of 5 defense habits held up, but only 2 of 5 on attack.
-  Their most unusual one, a Viper smoke, had moved: 47/64 rounds from its old zone, then 0/12. The app shows where it
-  went, 6/12 from one zone and 4/12 from another.
-- **Cloud9 GC, seen the way an opponent sees them.** Attacking Lotus, they cast Viper's Toxic screen from the same zone
-  in 54/56 rounds with Viper, then in 20/20 in their two newest matches there.
+  Their most unusual one, a Viper smoke, had moved: 47/64 rounds from C Link, then 0/12. The app shows where it went:
+  C Site in 6/12 and C Window in 4/12.
+- **Cloud9 GC, seen the way an opponent sees them.** Attacking Lotus, they cast Viper's Toxic screen from A Lobby in 54/56
+  rounds with Viper, then in 20/20 in their two newest matches there.
+
+![Cloud9 GC attacking Lotus, as an opponent would see them](docs/images/us.png)
 
 ## Run it
 1. Install Git and [uv](https://docs.astral.sh/uv/), then open a new terminal.
@@ -63,8 +65,10 @@ view can be bookmarked.
 - Every number has its count beside it, and thin data says so.
 - About half of all habits show up again. Treat each as a lead to check, not a promise.
 - We know where a player stood when casting, not where the ability ended up. So we say "cast from".
-- The data does not name places on a map, so zones have numbers. A coach can name them in
-  [`zone_names.toml`](src/c9hack/library/zone_names.toml).
+- The match data does not name places. We match our zones to the names shown in the game, using a
+  [list of points](src/c9hack/library/places.toml) from a community site. Edges between places are our estimate. A coach can
+  change any name in [`zone_names.toml`](src/c9hack/library/zone_names.toml).
+- Habits sit on the part of the round clock they belong to, not at an exact second.
 - Suggestions are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
 
 [How we count, and what we got wrong on the way](docs/METHODOLOGY.md) | [What the data sheets hold](docs/DATA_STUDY.md)
@@ -78,11 +82,11 @@ view can be bookmarked.
 [The story of that build-and-critique loop](AI_SHOWCASE.md), including what it got wrong.
 
 The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. DuckDB is the only package it needs.
-We drew the maps ourselves from where players stood.
+Minimaps and agent portraits are Riot's. The print sheet uses our own outline, made from where players stood.
 
 ## Check our work
 ```sh
-uv run pytest                              # 247 tests
+uv run pytest                              # 269 tests
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
@@ -91,5 +95,11 @@ uv run python scripts/check_views.py       # recounts Utility and Operator for e
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 
-Data by GRID, licensed for the hackathon only and not included here. Not endorsed by Riot Games.
-Code is under the [MIT license](LICENSE).
+Data by GRID, licensed for the hackathon only and not included here.
+
+Match Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or
+registered trademarks of Riot Games, Inc. The minimaps and agent portraits in `src/c9hack/static/riot/` belong to Riot Games
+and are used with permission.
+
+Code is under the [MIT license](LICENSE). It does not cover Riot's pictures.

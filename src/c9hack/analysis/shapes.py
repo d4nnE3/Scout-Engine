@@ -5,7 +5,8 @@ from math import dist
 
 import duckdb
 
-from c9hack.analysis.zones import CELL_CM, Cell, Zones
+from c9hack.analysis.abilities import GROUP_OF
+from c9hack.analysis.zones import CELL_CM, Cell
 
 Point = tuple[float, float]
 SMALL_HOLE, SMALL_ISLAND = 6, 8  # squares: smaller gaps and specks are sampling noise, not walls or rooms
@@ -108,20 +109,38 @@ def spread(zones: dict[Cell, int], floor: set[Cell]) -> dict[Cell, int]:
     return out
 
 
-def map_shapes(db: duckdb.DuckDBPyConnection, zones: Zones) -> dict[str, dict]:
+def ground_of(db: duckdb.DuckDBPyConnection) -> dict[str, set[Cell]]:
+    """Every square a player was seen on, by map."""
     ground: dict[str, set[Cell]] = defaultdict(set)
     for map_name, cx, cy in db.execute(
         "SELECT DISTINCT map, cx, cy FROM ground JOIN games USING (series_id, game_id)"
     ).fetchall():
         ground[map_name].add((cx, cy))
-    return {m: map_shape(cells, ground[m]) for m, cells in zones.items()}
+    return ground
+
+
+def cast_squares(db: duckdb.DuckDBPyConnection) -> dict[str, dict[Cell, int]]:
+    """How many times any team cast utility from each square, by map. For naming zones."""
+    found: dict[str, dict[Cell, int]] = defaultdict(dict)
+    for map_name, cx, cy, n in db.execute(
+        "SELECT map, floor(x / $cell)::INT, floor(y / $cell)::INT, count(*) FROM casts "
+        "JOIN games USING (series_id, game_id) WHERE phase <> 'after' AND ability IN (SELECT unnest($known)) GROUP BY ALL",
+        {"cell": CELL_CM, "known": list(GROUP_OF)},
+    ).fetchall():
+        found[map_name][cx, cy] = n
+    return found
+
+
+def areas(zones: dict[Cell, int], ground: set[Cell]) -> dict[Cell, int]:
+    """The zones, grown to fill the floor we draw. For drawing and naming only: counting uses the originals."""
+    return spread(zones, tidy(ground | set(zones))) or zones
 
 
 def map_shape(zones: dict[Cell, int], ground: set[Cell]) -> dict:
     """What the page needs to draw one map: the floor, and each zone with a point well inside it."""
     floor = tidy(ground | set(zones))
     by_zone: dict[int, set[Cell]] = {}
-    for cell, number in (spread(zones, floor) or zones).items():
+    for cell, number in areas(zones, ground).items():
         by_zone.setdefault(number, set()).add(cell)
     return {
         "floor": outline(floor),

@@ -1,7 +1,7 @@
 // Who has the Operator (or Odin), when, and where they were seen with it. Three parts of the round, side by side.
-import { h, of, plural, title } from "./dom.js";
+import { face, h, of, plural, title } from "./dom.js";
 import { depthMark, holdMap } from "./map.js";
-import { go, here, mapName, screen, state, teamName, zoneName } from "./state.js";
+import { go, here, mapKit, mapName, screen, state, teamName, zoneName } from "./state.js";
 
 const WINDOWS = { "0-20s": "First 20 s", "20-40s": "20 to 40 s", "40s+": "After 40 s" };
 const DEPTHS = ["deep", "middle", "forward"];
@@ -20,7 +20,7 @@ export function render() {
   const boards = data.windows.map(() => h("div", { class: "hold-board" }));
   screen.replaceChildren(h("div", { class: "operator" }, strip(data),
     data.held ? [h("div", { class: "holds" }, data.windows.map((w, i) => part(w, boards[i], data))), notes(data)] : nothing(data)));
-  if (data.held) boards.forEach((board, i) => holdMap(board, state.all.shapes[data.map], state.all.starts[data.map], data.windows[i], zoneName));
+  if (data.held) boards.forEach((board, i) => holdMap(board, mapKit(), state.all.starts[data.map], data.windows[i], zoneName));
 }
 
 /** Who the filters mean. An agent alone can be several players. */
@@ -54,7 +54,7 @@ function strip(data) {
       h("p", { class: "muted" }, "Loadout is the gear they carry, not money in the bank.")),
     h("section", {}, list.length
       ? [h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Who held it"), h("th", { scope: "col" }, "Rounds"))),
-        h("tbody", {}, list.map((x) => h("tr", {}, h("th", { scope: "row" }, h("b", {}, x.player), ` ${x.agent}`), cell(x.rounds, data.held))))),
+        h("tbody", {}, list.map((x) => h("tr", {}, h("th", { scope: "row" }, face(x.agent), h("b", {}, x.player), ` ${x.agent}`), cell(x.rounds, data.held))))),
         sum(list, (x) => x.rounds) > data.held && h("p", { class: "muted" }, "Some rounds had two holders.")]
       : [h("h2", {}, "Who held it"), h("p", {}, `Nobody, in ${plural(data.rounds, "round")}.`)]),
     h("section", { class: "by-match", tabindex: 0, "aria-label": "By match, newest first" }, h("table", {},

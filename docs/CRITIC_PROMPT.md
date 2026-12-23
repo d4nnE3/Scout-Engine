@@ -19,7 +19,7 @@ screen? If the answer is "nothing", say so. Is any tell just normal VALORANT?
 counter. Check contrast, keyboard use, long names, thin and missing data. Does any screen look
 copied from a reference, or like a generic dashboard?
 
-**4. Is it allowed?** Run `sh scripts/check_no_data.sh`. Look for Riot art, logos, match data,
+**4. Is it allowed?** Run `sh scripts/check_no_data.sh`. Look for Riot art outside `static/riot/`, logos, match data,
 secrets or personal details in the repo. Is every `AI_SHOWCASE.md` entry backed by a real commit?
 
 **5. Would it win?** Score 1-5 with one reason each: technical implementation and JetBrains use,

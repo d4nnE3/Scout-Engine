@@ -2,7 +2,7 @@
 import { h, of, plural } from "./dom.js";
 import { sheetMap } from "./map.js";
 import { adviceLabel, coverage, known, later, name, setting } from "./prep.js";
-import { here, mapName, screen, state, team, teamName, zoneName } from "./state.js";
+import { here, mapName, screen, state, team, teamName, namedFor, tellPlace } from "./state.js";
 
 const lower = (words) => words[0].toLowerCase() + words.slice(1);
 const list = (label, tells, count) => tells.length > 0 && h("p", { class: "sheet-less" }, h("b", {}, `${label}: `),
@@ -21,7 +21,7 @@ export function render() {
     h("div", {}, h("h3", {}, name(t)), h("p", {}, setting(t)),
       h("p", {}, h("b", {}, of(t.later)), ` ${t.basis} in ${later(t)}. Before that, `, h("b", {}, of(t.earlier)), t.any_map ? ` on all ${team().us ? "our" : "their"} maps.` : "."),
       cautions(t).length > 0 && h("p", { class: "sheet-care" }, `Careful: ${cautions(t).join(". ")}.`),
-      h("p", {}, h("b", {}, `${adviceLabel()}: `), t.counter)));
+      h("p", {}, h("b", {}, `${adviceLabel()}: `), namedFor(t, t.counter))));
   const part = (words, some) => some.length > 0 && [h("h2", {}, words), h("ol", {}, some.map(item))];
   const league = state.all.league, side = here().side === "attack" ? "attack" : "defend";
   screen.replaceChildren(
@@ -29,7 +29,7 @@ export function render() {
       h("p", { class: "muted" }, "One page, A4 or Letter. It holds match data, so keep it within the team.")),
     h("article", { class: "sheet", "aria-label": "Print sheet" },
       h("header", {}, h("h2", {}, teamName()), h("p", {}, `${mapName()}, when ${team().us ? "we" : "they"} ${side}`)),
-      h("div", { class: "sheet-map" }, sheetMap(state.all.shapes[data.map], state.all.starts[data.map], [...plan, ...care], zoneName)),
+      h("div", { class: "sheet-map" }, sheetMap(state.all.shapes[data.map], state.all.starts[data.map], [...plan, ...care], tellPlace)),
       h("section", {},
         part(team().us ? "What opponents can expect" : "Plan for", plan),
         part(plan.length ? "Also held up, but take care" : "Held up, but take care", care),

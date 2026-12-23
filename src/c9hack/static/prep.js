@@ -1,7 +1,7 @@
 // One opponent (or Cloud9): its habits, one habit in detail, and every round behind it.
-import { chip, h, of, plural, title, tone } from "./dom.js";
+import { chip, face, h, look, of, plural, rail, title, tone } from "./dom.js";
 import { drawMap, smallMap } from "./map.js";
-import { go, here, screen, state, team, teamName, toggleWhen, when, zoneName } from "./state.js";
+import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
 
 const WINDOWS = [
   ["setup", "Before the round"], ["start", "At round start"], ["0-20s", "0 to 20 s"], ["20-40s", "20 to 40 s"], ["40s+", "After 40 s"],
@@ -12,11 +12,11 @@ let focusAfter = null; // the part of the round just pressed, for the same reaso
 
 const openTell = (number) => { moved = number || here().tell; return go({ tell: String(number || "") }); };
 export const adviceLabel = () => (team().us ? "Suggestion an opponent could use" : "Suggestion");
-export const place = (tell) => (tell.zone ? `from ${zoneName(tell.zone)}` : "on any map");
+export const place = (tell) => (tell.zone ? `from ${tellPlace(tell)}` : "on any map");
 export const name = (tell) => [tell.player && `${tell.player}:`, tell.agent, tell.action].filter(Boolean).join(" ");
 export const setting = (tell) => `${title(place(tell))}, ${tell.when}${tell.needs ? `, ${tell.needs}` : ""}`;
 const warning = ({ doubt, one_match }) => (doubt || one_match) && h("p", { class: "doubt" }, doubt ?? "Seen in one earlier match only");
-const claim = (tell) => (tell.zone ? tell.claim.replace(`zone ${tell.zone}`, zoneName(tell.zone)) : tell.claim);
+const claim = (tell) => namedFor(tell, tell.claim);
 
 function light(numbers) {
   for (const node of screen.querySelectorAll("[data-n]")) {
@@ -42,9 +42,8 @@ export function render() {
 }
 
 function paint(board, open) {
-  const shape = state.all.shapes[state.data.map];
   const drawn = drawMap({
-    board, shape, starts: state.all.starts[state.data.map], data: state.data, open, when: when(), zoneName, onLight: light,
+    board, ...mapKit(), starts: state.all.starts[state.data.map], data: state.data, open, when: when(), zoneName, tellPlace, wentPlace, onLight: light,
     onOpen: (number) => openTell(number),
   });
   const seen = open?.group === "weapon" ? "Seen at" : "Cast from";
@@ -72,8 +71,8 @@ function timeline(open) {
       return h("button", {
         "data-when": id, class: mine.length > 2 ? "wide" : null, "aria-pressed": number >= 0 ? String(when() === number) : null, disabled: number < 0,
         onclick: () => { focusAfter = id; toggleWhen(number); },
-      }, h("b", {}, label), mine.filter((t) => !open || t === open).map((t) => h("span", lights(t), chip(t))),
-        h("small", {}, number < 0 ? "Weapons held" : state.data.casts.length > 0 && `${casts}/${state.data.casts.length} casts`));
+      }, h("b", {}, label), h("small", {}, number < 0 ? "Weapons held" : state.data.casts.length > 0 && `${casts}/${state.data.casts.length} casts`),
+        rail(number, mine.filter((t) => !open || t === open).map((t) => h("span", lights(t), chip(t)))));
     }));
 }
 
@@ -135,26 +134,27 @@ function caution() {
     league && h("p", {}, `Across the league, ${league.held_up}/${league.tested} did. Treat each as a lead, not a promise.`));
 }
 
+/** Whether it happened again in the newer matches, the thing a coach most needs to know. */
+const repeated = (tell) => h("p", { class: "again" }, tell.later.of ? ["Repeated later: ", h("b", {}, of(tell.later)), " "] : "", result(tell));
+
 function counts(tell) {
   return h("div", { class: "counts" },
-    h("div", {}, h("span", { class: "big" }, of(tell.later)), h("p", { class: `verdict ${tone(tell.verdict)}` }, title(tell.verdict)), h("p", {}, `${tell.basis}, in ${later(tell)}`)),
-    h("div", {}, h("span", { class: "big" }, of(tell.earlier)), h("p", { class: "label" }, "Earlier"), h("p", {}, `${tell.basis}, seen in ${seenIn(tell)}`)));
+    h("p", {}, h("span", { class: "big" }, of(tell.earlier)), ` ${tell.basis}, seen in ${seenIn(tell)}`),
+    h("p", { class: "again" }, "Repeated later: ", h("b", {}, of(tell.later)), ` in ${later(tell)} `, result(tell)));
 }
 
 function top(tell) {
   return h("button", { class: "tell first", ...lights(tell), onclick: () => openTell(tell.number) },
-    chip(tell), h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), warning(tell)), h("span"),
+    chip(tell), h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), warning(tell)), face(tell.agent) ?? h("span"),
     counts(tell),
-    h("div", { class: "advice" }, h("span", { class: "label" }, adviceLabel()), h("br"), tell.counter));
+    h("div", { class: "advice" }, h("b", {}, `${adviceLabel()}: `), namedFor(tell, tell.counter)));
 }
 
 function row(tell) {
-  return h("button", { class: "tell", ...lights(tell), onclick: () => openTell(tell.number) },
-    chip(tell),
-    h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), warning(tell)),
-    h("div", { class: "result" },
-      h("p", {}, result(tell), tell.later.of > 0 && h("span", { class: "big" }, of(tell.later))),
-      h("p", {}, `was ${of(tell.earlier)}`), h("p", {}, tell.basis)));
+  return h("button", { class: `tell ${look(tell)}`, ...lights(tell), onclick: () => openTell(tell.number) },
+    chip(tell), face(tell.agent),
+    h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), repeated(tell), warning(tell)),
+    h("div", { class: "result" }, h("span", { class: "big" }, of(tell.earlier)), h("p", {}, tell.basis)));
 }
 
 function onePanel(tell) {
@@ -174,14 +174,14 @@ function onePanel(tell) {
         onclick: () => openTell(t.number),
       }, chip(t))),
       h("button", { onclick: () => openTell(step(1)), "aria-label": "Next habit" }, "→")),
-    h("h2", { tabindex: -1 }, claim(tell)),
+    h("div", { class: "headline" }, face(tell.agent), h("h2", { tabindex: -1 }, claim(tell))),
     h("div", { class: "halves" },
       half("Earlier", tell.earlier, "earlier", `${tell.basis}, seen in ${seenIn(tell)}`),
       half(`In ${later(tell)}`, tell.later, "later", tell.basis, result(tell))),
     tell.same_spot && h("p", {}, "Newer rounds within 2 m of an earlier spot: ", h("b", {}, of(tell.same_spot)), "."),
     h("p", {}, "Other teams do this in ", h("b", {}, of(tell.others)), ` ${tell.basis.replace(/ on /, " with ")}.`),
     h("div", { class: "advice-box" },
-      h("p", { class: "label" }, adviceLabel()), h("p", {}, tell.counter),
+      h("p", { class: "label" }, adviceLabel()), h("p", {}, namedFor(tell, tell.counter)),
       h("p", { class: "muted" }, `${teamName()} did this and still lost the round ${tell.lost.rounds}/${tell.lost.of} times. That does not show why they lost.`)),
     h("ul", { class: "notes" }, care.map((n) => h("li", { class: "care" }, title(n))), h("li", {}, title(patches))),
     h("p", { class: "foot" }, "Scroll down for every round. Arrow keys change habit."));
@@ -190,7 +190,7 @@ function onePanel(tell) {
 function rounds(tell) {
   const matches = [...Map.groupBy(tell.evidence, (r) => `${r.match} ${r.map}`).values()].reverse();
   const tile = (r) => h("div", { class: r.did ? "tile" : "tile not" },
-    smallMap(state.all.shapes[r.map], r.spots),
+    smallMap(r.map, state.all.pictures[r.map], state.all.shapes[r.map], r.spots),
     h("p", {}, h("b", {}, `Round ${r.round}`), h("span", {}, r.won ? "Won" : "Lost")),
     h("p", { class: "muted" }, r.did ? "Did it" : "Did not"));
   return h("section", { class: "rounds" },

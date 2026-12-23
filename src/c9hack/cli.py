@@ -10,16 +10,17 @@ from pathlib import Path
 import duckdb
 
 from c9hack.analysis import league as whole_league
-from c9hack.analysis import tells
+from c9hack.analysis import places, tells
+from c9hack.analysis.screen import evidence_rounds
 from c9hack.analysis.spot_map import SIDE_WORD, render
 from c9hack.analysis.wording import count, evidence, notes, subject
-from c9hack.analysis.zones import load_zones
+from c9hack.analysis.zones import Zones, load_zones
 from c9hack.config import DERIVED, REPO_ROOT, DataMissing, data_dir
 from c9hack.pipeline.match import read_match
 from c9hack.pipeline.sheets import read_sheet, valid_games
 from c9hack.pipeline.store import build_store, open_store, report
 from c9hack.pipeline.study import run_study, to_markdown
-from c9hack.server import serve
+from c9hack.server import drawing, serve
 
 
 DEMO = "/?view=prep&team=52324&map=haven&side=defense"  # FlyQuest Red on Haven, before they met Cloud9
@@ -56,7 +57,7 @@ def build(_: argparse.Namespace) -> None:
     out.write_text(text, encoding="utf-8")
     print(text)
     if read or not (DERIVED / "held-up.json").is_file():
-        whole_league.save(_open_tells(), DERIVED)
+        whole_league.save(_open_tells()[0], DERIVED)
     print(f"Updated {len(read)} matches in {time.perf_counter() - began:.0f} seconds; the rest had not changed.")
     print(f"Wrote {path} and {out}. They hold match data, so keep them on this computer.")
 
@@ -71,17 +72,18 @@ def run_app(args: argparse.Namespace) -> None:
     serve(args.port, not args.no_open)
 
 
-def _open_tells() -> duckdb.DuckDBPyConnection:
+def _open_tells() -> tuple[duckdb.DuckDBPyConnection, Zones]:
     path = DERIVED / "matches.duckdb"
     if not path.is_file():
         sys.exit("No matches have been read yet. Run this first: uv run c9hack build")
     db = open_store(path)
-    tells.prepare(db, load_zones(db, DERIVED / "zones.json"))
-    return db
+    zones = load_zones(db, DERIVED / "zones.json")
+    tells.prepare(db, zones)
+    return db, zones
 
 
 def show_tells(args: argparse.Namespace) -> None:
-    db = _open_tells()
+    db, zones = _open_tells()
     side = next(raw for raw, word in SIDE_WORD.items() if word == args.side)
     map_name = args.map.lower()
     plan = tells.split(db, args.team, side, map_name, args.check)
@@ -98,8 +100,13 @@ def show_tells(args: argparse.Namespace) -> None:
     else:
         print("These are habits from its other maps. They may use agents a player does not pick here.")
     found = tells.prep(db, args.team, side, map_name, args.check)
+    maps, owner = drawing(db, zones)
+    names, typed = maps["names"].get(map_name, {}), maps["typed"].get(map_name, {})
     for n, tell in enumerate(found, 1):
-        print(f"\n{n}. {subject(db, tell)}\n   {evidence(tell)}: {tell.verdict}\n   {'; '.join(notes(db, tell))}")
+        zone = tell.habit.zone
+        spots = [s for r in evidence_rounds(db, tell) if r["did"] and r["part"] == "earlier" for s in r["spots"]] if zone else []
+        names |= {zone: typed.get(zone) or places.of_spots(owner.get(map_name, {}), spots) or names.get(zone, f"zone {zone}")}
+        print(f"\n{n}. {places.named(subject(db, tell), names)}\n   {evidence(tell)}: {tell.verdict}\n   {'; '.join(notes(db, tell))}")
     if not found:
         print("No habit stands out from what other teams do." if early else "None found, or too few earlier matches.")
 
@@ -125,7 +132,7 @@ def _no_rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, check: s
 
 
 def show_league(_: argparse.Namespace) -> None:
-    print(whole_league.save(_open_tells(), DERIVED))
+    print(whole_league.save(_open_tells()[0], DERIVED))
 
 
 def _valid_match(data: Path, series_id: str):

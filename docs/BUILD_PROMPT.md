@@ -152,11 +152,12 @@ players per round, casts and Operator samples in `derived/`.
 **Round time.** Zero is `round-ended-freezetime`. Earlier casts are "setup". Show elapsed seconds.
 
 **Zones.** Cluster cast positions per map using all teams, so zones are the same for everyone. Keep
-the shapes and coordinates in `src/c9hack/zones/`, with callout names a person can edit. Until a
-person names one, show "Zone 3, near A". Never guess a callout.
+the shapes and coordinates in `src/c9hack/zones/`, with callout names a person can edit.
+Name them from the list of in-game places in `library/places.toml` (changed on Dec 22: numbers were too hard to read).
 
 **Map outlines.** Build our own simplified walkable shapes from player positions across many
-matches. If one looks wrong, simplify it by hand. Never trace or import Riot's minimap.
+matches. If one looks wrong, simplify it by hand. These are now used for counting zones
+and the print sheet; the screen shows Riot's minimap (changed on Dec 23, when the owner said we have the rights).
 
 **A tell** = subject (team or player) + action + zone if it has one + time window + side.
 - *Eligible rounds:* rounds where it could have happened (agent played, or Operator held).
@@ -209,6 +210,15 @@ organizers' written OK, a login, and aggregated results only.
 ---
 
 ## 4. Style
+
+**Changed on Dec 23:** the owner chose a new look from three references. The table and rules below are the first version;
+where they differ, this list wins.
+- Riot's minimap with big site letters, blue heat, and each habit as its agent's portrait in a ring with the habit number
+- Amber is the habit to plan for first, blue held up, gray not tested or faded. The word is always written beside it
+- An amber card with the count first and the suggestion in a solid strip; a round clock line under the map
+- Map buttons in the top bar, agent portraits as filter buttons, red for the chosen button and small accents
+- No aim cones (we do not store aim) and no VALORANT logo
+- `ground #0e1116  panel #17191c  text #e5e7eb  data #38bdf8  first #fbbf24  accent #ef4444`
 
 The reference screenshots are existing VALORANT stat trackers. **Borrow the principles below. Do
 not reproduce any screen, logo, illustration, rank badge, agent portrait, map photo or wording.**
