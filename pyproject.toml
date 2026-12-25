@@ -1,7 +1,7 @@
 [project]
 name = "c9hack"
 version = "0.1.0"
-description = "Match Prep: find a VALORANT opponent's habits and check whether they hold up in later matches"
+description = "SCOUT ENGINE: find a VALORANT opponent's habits and check whether they hold up in later matches"
 readme = "README.md"
 authors = [
     { name = "Dan Doan" }

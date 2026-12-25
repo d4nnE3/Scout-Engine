@@ -1,8 +1,8 @@
-# Tells: rules for coding agents
+# SCOUT ENGINE: rules for coding agents
 
-Tells helps Cloud9 VALORANT and Game Changers coaches prepare for a match. Pick an
+SCOUT ENGINE helps Cloud9 VALORANT and Game Changers coaches prepare for a match. Pick an
 opponent, map and side; see 3-5 habits ("tells"), the evidence, whether each habit held
-up in later matches, and a suggested counter. It is a visual tool, not a chatbot.
+up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 
 ## Hard rules
 1. Never commit match data or anything that contains it (including `meta/` and
@@ -11,12 +11,16 @@ up in later matches, and a suggested counter. It is a visual tool, not a chatbot
 2. Never use `git add -A` or `git add .`. Run `sh scripts/check_no_data.sh` before committing.
 3. The judged build runs locally on the judge's own copy of the data. Never upload match data or
    files derived from it. A hosted demo needs the organizers' OK, a login and aggregates only.
+   One exception, approved by the owner on Dec 24, 2026: with an API key set, the coaching report and What If may send an AI
+   service counts and rates, with map, agent, ability and place names. Never raw events, database rows, coordinates, or player
+   or team names. The app must be fully usable without a key.
 4. Riot's minimaps and agent portraits are allowed: the owner says we have the rights (Dec 23, 2026). They are in
    `src/c9hack/static/riot/`, fetched by `scripts/fetch_riot_art.py`, and are not under our MIT license. No other Riot
    art, no Riot or VALORANT logo, no team logos, and no drawn scenery: the owner turned that down.
 5. Every number shown to a coach has its count beside it ("14/19 rounds").
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
+8. A probability must come from counted rounds, with its count beside it. AI may explain one, never make one up.
 
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.

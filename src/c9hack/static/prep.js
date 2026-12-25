@@ -1,5 +1,5 @@
 // One opponent (or Cloud9): its habits, one habit in detail, and every round behind it.
-import { chip, face, h, look, of, plural, rail, title, tone } from "./dom.js";
+import { chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
 import { drawMap, smallMap } from "./map.js";
 import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
 
@@ -11,7 +11,7 @@ let moved = null; // the habit just opened or closed, so keyboard focus can foll
 let focusAfter = null; // the part of the round just pressed, for the same reason
 
 const openTell = (number) => { moved = number || here().tell; return go({ tell: String(number || "") }); };
-export const adviceLabel = () => (team().us ? "Suggestion an opponent could use" : "Suggestion");
+export const adviceLabel = () => (team().us ? "Counter an opponent could use" : "Counter");
 export const place = (tell) => (tell.zone ? `from ${tellPlace(tell)}` : "on any map");
 export const name = (tell) => [tell.player && `${tell.player}:`, tell.agent, tell.action].filter(Boolean).join(" ");
 export const setting = (tell) => `${title(place(tell))}, ${tell.when}${tell.needs ? `, ${tell.needs}` : ""}`;
@@ -93,7 +93,7 @@ function overview() {
     group("Less often now", by("faded")),
     group("Do not count on yet", by("not tested yet", "thin evidence")),
     !state.data.tells.length && state.data.earlier.rounds > 0 && h("p", {}, nothing()),
-    h("div", { class: "foot" }, coverage())), state.data.tells.length > 0 && caution());
+    h("div", { class: "foot" }, h("h2", { class: "group" }, "Where this comes from"), coverage())), state.data.tells.length > 0 && caution());
 }
 
 /** What we can say about a team with no earlier match on this map. */
@@ -110,8 +110,10 @@ export function known() {
 
 function thin() {
   return h("div", { class: "know" },
-    h("p", {}, h("b", {}, "We know: "), known()),
-    h("p", {}, h("b", {}, "We do not know: "), `where they set up on ${title(state.data.map)}. To find that we need a match here from before ${state.data.checked.from}, and we have none.`));
+    h("h2", { class: "group" }, "Thin data"), points(
+      ["We know", known()],
+      ["We do not know", `where they set up on ${title(state.data.map)}.`],
+      ["Why:", `we have no match here from before ${state.data.checked.from}.`]));
 }
 
 const FEW_ROUNDS = 30;
@@ -120,18 +122,22 @@ const nothing = () => `We found no habit that stands out in ${plural(state.data.
 
 export function coverage() {
   const { earlier, checked } = state.data;
-  return [
-    earlier.rounds > 0 && h("p", {}, `${title(state.data.map)} habits come from ${plural(earlier.matches, "earlier match", "earlier matches")} (${plural(earlier.rounds, "round")}), `
-      + `checked in ${plural(checked.matches, "newer match", "newer matches")} (${plural(checked.rounds, "round")}, from ${checked.from}).`),
-    state.data.tells.some((t) => t.any_map) && h("p", {}, 'Habits marked "on any map" count their matches on every map.'),
-  ];
+  return points(
+    earlier.rounds > 0 && ["Found in", `${plural(earlier.matches, "earlier match", "earlier matches")} on ${title(state.data.map)} (${plural(earlier.rounds, "round")}).`],
+    earlier.rounds > 0 && ["Checked in", `${plural(checked.matches, "newer match", "newer matches")} (${plural(checked.rounds, "round")}, from ${checked.from}).`],
+    state.data.tells.some((t) => t.any_map) && ["On any map", "means it counts their matches on every map."]);
 }
 
 // Always in view, because it is the most important thing to know about the list.
 function caution() {
   const league = state.all.league;
-  return h("footer", { class: "caution" }, h("p", {}, "Held up: kept at least 7/10 of its earlier rate, and beat other teams."),
-    league && h("p", {}, `Across the league, ${league.held_up}/${league.tested} did. Treat each as a lead, not a promise.`));
+  return h("footer", { class: "caution" },
+    h("p", {}, h("b", {}, "A lead, not a promise."), league && ` Across the league, ${league.held_up}/${league.tested} listed habits held up.`),
+    howTo(
+      ["Big count:", "rounds where they did it, in older matches."],
+      ["Repeated later:", "the same count in their newest matches."],
+      ["Held up:", "kept at least 7/10 of its earlier rate, and beat other teams."],
+      ["Faded:", "we could test it, and it did not hold up."]));
 }
 
 /** Whether it happened again in the newer matches, the thing a coach most needs to know. */
@@ -178,11 +184,12 @@ function onePanel(tell) {
     h("div", { class: "halves" },
       half("Earlier", tell.earlier, "earlier", `${tell.basis}, seen in ${seenIn(tell)}`),
       half(`In ${later(tell)}`, tell.later, "later", tell.basis, result(tell))),
-    tell.same_spot && h("p", {}, "Newer rounds within 2 m of an earlier spot: ", h("b", {}, of(tell.same_spot)), "."),
-    h("p", {}, "Other teams do this in ", h("b", {}, of(tell.others)), ` ${tell.basis.replace(/ on /, " with ")}.`),
+    points(
+      ["Other teams", `do this in ${of(tell.others)} ${tell.basis.replace(/ on /, " with ")}.`],
+      tell.same_spot && ["Same spot:", `${of(tell.same_spot)} newer rounds were within 2 m of an earlier one.`]),
     h("div", { class: "advice-box" },
       h("p", { class: "label" }, adviceLabel()), h("p", {}, namedFor(tell, tell.counter)),
-      h("p", { class: "muted" }, `${teamName()} did this and still lost the round ${tell.lost.rounds}/${tell.lost.of} times. That does not show why they lost.`)),
+      points(["Still lost:", `${teamName()} did this and lost the round ${of(tell.lost)} times. That does not show why.`])),
     h("ul", { class: "notes" }, care.map((n) => h("li", { class: "care" }, title(n))), h("li", {}, title(patches))),
     h("p", { class: "foot" }, "Scroll down for every round. Arrow keys change habit."));
 }
@@ -195,7 +202,7 @@ function rounds(tell) {
     h("p", { class: "muted" }, r.did ? "Did it" : "Did not"));
   return h("section", { class: "rounds" },
     h("h2", {}, "Every round behind the count"),
-    h("p", { class: "muted" }, `${teamName()}'s rounds where it could have happened, newest match first. Dots show where it was ${tell.group === "weapon" ? "seen" : "cast from"}.`),
+    points(["Rounds:", `every one where ${teamName()} could have done it, newest match first.`], ["Dots:", `where it was ${tell.group === "weapon" ? "seen" : "cast from"}.`]),
     matches.map((list, i) => {
       const { date, opponent, map, part } = list[0], did = list.filter((r) => r.did).length;
       const more = h("details", { class: "match", open: i < 1 },

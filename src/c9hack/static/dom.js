@@ -35,3 +35,11 @@ export const chip = (tell) => h("span", { class: `chip ${look(tell)}` }, String(
 /** One stretch of the round clock. Habits sit on the stretch they belong to, not at an exact second. */
 const CLOCK = { 1: "1:40", 2: "1:20", 3: "1:00" };
 export const rail = (part, ...marks) => h("span", { class: "rail" }, CLOCK[part] && h("i", { class: "clock" }, CLOCK[part]), h("span", { class: "marks" }, marks), part === 3 && h("i", { class: "clock" }, "0:00"));
+
+/** One idea a line: the key words in bold, then the rest. */
+export const points = (...lines) => h("ul", { class: "points" }, lines.filter(Boolean).map(([key, ...rest]) => h("li", {}, h("b", {}, key), " ", ...rest)));
+
+/** How to read a view, closed until asked for. It stays open while the choices change, because every choice redraws the page. */
+let reading = false;
+export const howTo = (...lines) => h("details", { class: "how-to", open: reading, ontoggle: (e) => { reading = e.target.open; } },
+  h("summary", { class: "lively" }, "How to read this"), points(...lines));

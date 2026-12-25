@@ -1,4 +1,4 @@
-# Suggested answers to each type of habit. Written by us, not found in the data. Edit freely.
+# Counters: what to try against each type of habit. Written by us, not found in the data. Edit freely.
 # The first rule that fits is used, so keep specific rules above general ones.
 # A rule can ask for: action (ability or weapon), group (see analysis/abilities.py), window, kind (map, team, player),
 # and side. `side` is the side the team with the habit is on: when it is "attack", the reader is defending.

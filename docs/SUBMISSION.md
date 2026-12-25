@@ -1,6 +1,6 @@
 # Text for the Devpost form
 
-**Name:** Match Prep
+**Name:** SCOUT ENGINE
 **Tagline:** Find a VALORANT opponent's habits, see the evidence, and know which ones hold up.
 **Category:** 1, VALORANT / Game Changers
 **Bonus:** link to `AI_SHOWCASE.md` in the repo
@@ -9,7 +9,7 @@
 Before a match, coaches scrub through hours of footage to learn where a team puts its utility and who holds the Operator.
 Then they have to guess whether it will happen again.
 
-Match Prep does the first part from the match data and helps with the second. Pick an opponent, a map and a side. It
+SCOUT ENGINE does the first part from the match data and helps with the second. Pick an opponent, a map and a side. It
 shows up to five habits: where, when, in how many rounds, and what to try against each. Habits are found in older
 matches, then checked against the team's newest ones, so the coach can see which held up and which are not tested yet.
 

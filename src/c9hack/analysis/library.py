@@ -1,4 +1,4 @@
-"""The two files people edit: suggested counters and zone names."""
+"""The two files people edit: counters and zone names."""
 
 import tomllib
 from functools import cache

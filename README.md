@@ -1,4 +1,4 @@
-# Match Prep
+# SCOUT ENGINE
 
 **Find an opponent's habits, see the evidence, and know which ones hold up.**
 A VALORANT and Game Changers scouting tool for coaches, built for Cloud9 x JetBrains: Sky's The Limit 2026
@@ -7,7 +7,7 @@ A VALORANT and Game Changers scouting tool for coaches, built for Cloud9 x JetBr
 ![FlyQuest Red's habits when defending Haven, marked on the map with the agent, and listed with their counts](docs/images/prep.png)
 
 Coaches scrub through hours of footage to learn where a team puts its utility and who holds the Operator.
-Match Prep reads the match data instead. Pick an opponent, a map and a side, and it shows up to five things they
+SCOUT ENGINE reads the match data instead. Pick an opponent, a map and a side, and it shows up to five things they
 keep doing: where, when, in how many rounds, and what to try against it.
 
 **What makes it different:** habits are found in older matches, then checked against the team's newest ones. The app
@@ -69,7 +69,7 @@ view can be bookmarked.
   [list of points](src/c9hack/library/places.toml) from a community site. Edges between places are our estimate. A coach can
   change any name in [`zone_names.toml`](src/c9hack/library/zone_names.toml).
 - Habits sit on the part of the round clock they belong to, not at an exact second.
-- Suggestions are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
+- Counters are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
 
 [How we count, and what we got wrong on the way](docs/METHODOLOGY.md) | [What the data sheets hold](docs/DATA_STUDY.md)
 
@@ -97,7 +97,7 @@ Building this further? Run `git config core.hooksPath .githooks` first: it block
 
 Data by GRID, licensed for the hackathon only and not included here.
 
-Match Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
+SCOUT ENGINE isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
 involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or
 registered trademarks of Riot Games, Inc. The minimaps and agent portraits in `src/c9hack/static/riot/` belong to Riot Games
 and are used with permission.

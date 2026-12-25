@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-APP_NAME = "Match Prep"
+APP_NAME = "SCOUT ENGINE"
 OUR_TEAMS = {"79", "3429"}  # Cloud9 and Cloud9 GC, by GRID team id
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DERIVED = REPO_ROOT / "derived"

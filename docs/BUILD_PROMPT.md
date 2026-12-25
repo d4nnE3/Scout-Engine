@@ -11,7 +11,7 @@ result and look at it, run the critic, report what works and what does not, then
 
 ## 0. What we are building
 
-**Match Prep** (working title; keep it in one `APP_NAME` constant) is a desktop web app for
+**SCOUT ENGINE** (called Match Prep until Dec 24, 2026; the name is kept in one `APP_NAME` constant) is a desktop web app for
 Cloud9's VALORANT and Game Changers coaches. The part that finds habits is the **tell engine**.
 
 A coach picks an opponent, a map and a side, and within one minute can say: what this team keeps
@@ -20,8 +20,10 @@ doing, where, when, how sure we are, and what to try against it.
 **The one thing that makes it different:** each habit found in older matches is tested against
 that team's later matches. The app says whether it held up.
 
-**Not in scope:** chatbots, AI calls inside the app, accounts for the public, live match tracking,
-win prediction, League of Legends.
+**Not in scope:** chatbots, accounts for the public, live match tracking, League of Legends.
+
+**Changed on Dec 24, 2026:** the owner added AI (coaching report, What If plan, notes on probabilities), probabilities from
+counted rounds, and a sign-in for this computer. `docs/SCOUT_ENGINE_PROMPT.md` sets out how, and wins where the two differ.
 
 ### Hackathon requirements (Category 1 and bonus)
 
@@ -34,7 +36,7 @@ win prediction, League of Legends.
 | Clear visuals with hard numbers | Heatmap plus "14/19 rounds" beside every claim |
 | Evidence and sample size | Rounds, maps and matches on every tell, plus a round-by-round evidence grid |
 | One useful data-backed insight for Cloud9 | The demo case in Part 1 |
-| Next level: anti-strats | Counter suggestions, with rounds where the habit was beaten |
+| Next level: anti-strats | Counters, with rounds where the habit was beaten |
 | Next level: self-scouting | The same engine pointed at Cloud9 |
 | Working build | One command on a clean machine |
 | Public repo, open-source license | MIT `LICENSE` at the root; no match data in git |
@@ -109,7 +111,7 @@ hero, never a widget among widgets.
 **Shell, on every screen**
 ```
 +--------------------------------------------------------------------------+
-| Match Prep    Prep | Utility | Operator | Us | Print sheet               |
+| SCOUT ENGINE  Prep | Utility | Operator | Us | Print sheet               |
 | [Opponent v] [Map v] [ATTACK|DEFENSE]  [More filters]   7 maps, 83 rounds |
 +--------------------------------------------------------------------------+
 ```
@@ -188,7 +190,7 @@ reviewed file. We know where a player stood and aimed, so say "cast from", never
 - *Shifts:* who held it, on which agent, match by match.
 
 **Counters.** A short library of rules written by us in an editable file, chosen by type of tell and
-always labelled "Suggestion". Below it, show real rounds where the habit happened and the opponent
+always labelled "Counter". Below it, show real rounds where the habit happened and the opponent
 still lost, with the count. Do not claim one caused the other.
 
 **States to build:** loading, no data for this choice (suggest the nearest useful one), thin

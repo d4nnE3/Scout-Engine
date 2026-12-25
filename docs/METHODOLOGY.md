@@ -7,7 +7,7 @@ and hold with the Operator. Then they have to guess whether it will happen again
 1. Read every Game Changers North America 2026 match: 76 of 82 were usable, with 176 maps and 25 teams.
 2. In a team's older matches, find what they do clearly more often than other teams in the same situation.
 3. Check each habit against the team's newest matches, and say whether it held up.
-4. Show it on a map with its counts, every round behind it, and one suggestion.
+4. Show it on a map with its counts, every round behind it, and one counter.
 
 Across the league 358/690 tested habits held up (52%), against 789/3284 (24%) for the same check on teams the habit was
 not about. The rest of this page is the detail.
@@ -72,7 +72,7 @@ part of the round, we name up to two such zones with their counts,
 beside the old zone's own count. For map habits we also count how many newer
 rounds were within 2 m of an earlier exact spot, because a zone can hold up while the spot inside it changes.
 
-**Suggestions** are written by us in `src/c9hack/library/counters.toml`, not found in the data. They depend on the
+**Counters** are written by us in `src/c9hack/library/counters.toml`, not found in the data. They depend on the
 side: when the team attacks, the reader is defending. Beside each one we
 show how often the team did this and still lost the round. That does not show why they lost.
 

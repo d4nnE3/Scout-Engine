@@ -7,7 +7,7 @@ No music unless it is licensed. Speak at a normal pace; the words below take abo
 | Time | On screen | Say |
 |---|---|---|
 | 0:00 | You, or the Prep view | Before a match, coaches scrub through hours of footage, looking for what the other team keeps doing. And they still have to guess whether it will happen again. |
-| 0:12 | Prep: FlyQuest Red, Haven, Defense | This is Match Prep. Pick an opponent, a map and a side. Here are five things FlyQuest Red kept doing on Haven defense, on the map, with the count beside each one. |
+| 0:12 | Prep: FlyQuest Red, Haven, Defense | This is Scout Engine. Pick an opponent, a map and a side. Here are five things FlyQuest Red kept doing on Haven defense, on the map, with the count beside each one. |
 | 0:27 | Click habit 2, Killjoy Alarmbot | Take Killjoy's Alarmbot. Before the round starts, they cast it from B Site in 42 of 76 rounds. Other teams did that in 12 of 214. So this is them, not just how Killjoy is played. |
 | 0:44 | Scroll down to the rounds, then back up | Every count opens up into the real rounds behind it. |
 | 0:52 | Point at "In the Jul 20 match, 8/12, Held up" | Here is what makes it different. We found that habit using only older matches. Then we checked the next one, against Cloud9. Eight of twelve rounds. It held up. |

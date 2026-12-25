@@ -1,12 +1,12 @@
 // One white page to take into the room: a small map, up to three habits, what to try, and the counts.
-import { h, of, plural } from "./dom.js";
+import { h, of, plural, points } from "./dom.js";
 import { sheetMap } from "./map.js";
 import { adviceLabel, coverage, known, later, name, setting } from "./prep.js";
 import { here, mapName, screen, state, team, teamName, namedFor, tellPlace } from "./state.js";
 
 const lower = (words) => words[0].toLowerCase() + words.slice(1);
-const list = (label, tells, count) => tells.length > 0 && h("p", { class: "sheet-less" }, h("b", {}, `${label}: `),
-  tells.map((t) => `${name(t)} ${lower(setting(t))} (${count(t)} ${t.basis})`).join("; "), ".");
+const list = (label, tells, count) => tells.length > 0 && h("div", { class: "sheet-less" }, h("p", {}, h("b", {}, label)),
+  points(...tells.map((t) => [name(t), `${lower(setting(t))} (${count(t)} ${t.basis})`])));
 
 const cautions = (t) => [t.doubt, !t.dependable && !t.doubt && "Seen in under a third of the newer rounds", t.one_match && "Seen in one earlier match only"].filter(Boolean);
 
@@ -38,7 +38,7 @@ export function render() {
         list("Less often now", faded, (t) => `${of(t.later)}, was ${of(t.earlier)}`),
         list("Not enough rounds to judge yet", untested, (t) => of(t.earlier))),
       h("footer", {}, data.earlier.rounds ? null : h("p", {}, `We have no earlier match on ${mapName()}.`), coverage(),
-        h("p", {}, `${league ? `Across the league, ${league.held_up}/${league.tested} listed habits held up. ` : ""}Treat each as a lead, not a promise. Suggestions are ours, not from the data.`))));
+        h("p", {}, `${league ? `Across the league, ${league.held_up}/${league.tested} listed habits held up. ` : ""}Treat each as a lead, not a promise. Counters are ours, not from the data.`))));
 }
 
 /** No habit found, none we could test, and none that passed are three different things. */

@@ -1,5 +1,5 @@
 // Who has the Operator (or Odin), when, and where they were seen with it. Three parts of the round, side by side.
-import { face, h, of, plural, title } from "./dom.js";
+import { face, h, howTo, of, plural, points, title } from "./dom.js";
 import { depthMark, holdMap } from "./map.js";
 import { go, here, mapKit, mapName, screen, state, teamName, zoneName } from "./state.js";
 
@@ -72,9 +72,16 @@ function part(w, board, data) {
 }
 
 function notes(data) {
-  return h("div", { class: "hold-notes" },
-    h("p", {}, "Each mark is one round, at one place they were seen with it. Brighter zones have more marks. An empty zone is not a safe one: players are only seen when something happens."),
-    h("p", {}, `Deep, middle and forward each hold a third of every team's spots on ${mapName()} ${here().side}, so an even split is ordinary. Gone: the holder died, the round ended or the weapon was lost.${data.both_ends ? " Attackers can come from both ends here, so forward and deep mean less." : ""}`));
+  return h("section", { class: "hold-notes", "aria-label": "Notes" },
+    h("div", {}, h("h2", { class: "group" }, "Keep in mind"), points(
+      ["An empty zone is not a safe one.", "Players are only seen when something happens."],
+      data.both_ends && ["Forward and deep mean less here.", "Attackers can come from both ends of this map."])),
+    howTo(
+      ["Each mark", "is one round, at one place they were seen with it."],
+      ["Brighter zones", "have more marks."],
+      ["Deep, middle and forward", `each hold a third of every team's spots on ${mapName()} ${here().side}. An even split is ordinary.`],
+      ["Not seen", "means no event showed where the holder was in that part of the round."],
+      ["Gone", "means the holder died, the round ended or the weapon was lost."]));
 }
 
 /** Nobody had one. Say what that does and does not tell us, rather than draw three empty maps. */
