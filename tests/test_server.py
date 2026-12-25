@@ -20,9 +20,9 @@ def ask(tmp_path, monkeypatch):
     running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path)))
     threading.Thread(target=running.serve_forever, daemon=True).start()
 
-    def get(path, host=None):
+    def get(path, host=None, how="GET", **headers):
         link = http.client.HTTPConnection(server.HOST, running.server_port)
-        link.request("GET", path, headers={"Host": host or f"{server.HOST}:{running.server_port}"})
+        link.request(how, path, headers={"Host": host or f"{server.HOST}:{running.server_port}", **headers})
         answer = link.getresponse()
         return answer.status, answer.read().decode()
 
@@ -44,6 +44,19 @@ def test_other_host_names_are_refused(ask):
     assert ask("/", host="evil.example")[0] == 403
     assert ask("/api/choices", host="evil.example:8765")[0] == 403
     assert ask("/", host="localhost:8765") == (200, "page")
+
+
+@pytest.mark.parametrize("origin", [None, "null", "https://evil.example", "http://127.0.0.1:1"])
+def test_another_website_cannot_make_the_app_ask_the_ai(ask, monkeypatch, origin):
+    monkeypatch.setattr(server.Answers, "ai_report", lambda *_: pytest.fail("it was asked"))
+    assert ask("/api/report", how="POST", **({"Origin": origin} if origin else {}))[0] == 403
+
+
+def test_our_own_page_can_ask_the_ai(ask, monkeypatch):
+    monkeypatch.setattr(server.Answers, "ai_report", lambda self, asked: {"league": self.league.id, **asked})
+    status, body = ask("/api/report?side=attack&league=gc-br-2026", host="localhost:5", how="POST", Origin="http://localhost:5")
+    assert status == 200 and json.loads(body) == {"league": "gc-br-2026", "side": "attack"}
+    assert ask("/api/prep", host="localhost:5", how="POST", Origin="http://localhost:5")[0] == 404
 
 
 @pytest.mark.parametrize("path", ["/../secret.txt", "/%2e%2e/secret.txt", "/..%2fsecret.txt", "//etc/passwd", "/nope.js"])

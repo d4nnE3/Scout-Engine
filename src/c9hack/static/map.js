@@ -234,28 +234,22 @@ function marker(tell, x, y, px, onclick) {
       : s("text", { class: "alone", x, y: y + px(6.5), "font-size": px(19) }, String(tell.number)));
 }
 
-/** Black on white, so it survives any printer: numbers in circles, no color needed. */
-export function sheetMap(shape, starts, tells, tellPlace) {
-  const b = wholeMap(shape, 500), unit = b.height / 300;
+/** The report's small map: numbers in circles, so it needs no color and survives any printer. The list under it names the places. */
+export function sheetMap(shape, starts, tells) {
+  const b = wholeMap(shape, 500), unit = Math.max(b.width / 330, b.height / 290), here = tells.filter((t) => shape.zones[t.zone]);
   const text = (x, y, words, size, more = {}) => s("text", { x, y, "font-size": size * unit, "stroke-width": 4 * unit, "text-anchor": "middle", class: "sheet-text", ...more }, words);
   return s("svg", { viewBox: viewBox(b), role: "img", "aria-label": "Map with the numbered habits" },
     s("path", { class: "sheet-floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": 1.5 * unit }),
-    // Every area first, then the words, so a neighbour never covers a name.
-    tells.filter((t) => shape.zones[t.zone]).map((t) => s("path", { class: "sheet-zone", d: path(shape.zones[t.zone].shape), "stroke-width": 1.5 * unit })),
+    here.map((t) => s("path", { class: "sheet-zone", d: path(shape.zones[t.zone].shape), "stroke-width": 1.5 * unit })),
     Object.entries(starts).map(([side, spot]) => {
-      const [x, y] = at(spot); // step below a zone name rather than print over it
-      const names = tells.filter((t) => shape.zones[t.zone]).map((t) => at(shape.zones[t.zone].at)).map(([a, b]) => [a, b + 23 * unit]);
-      let low = y;
-      for (const [a, b] of names.sort((p, q) => p[1] - q[1])) if (Math.abs(a - x) < 85 * unit && low > b - 38 * unit && low < b + 16 * unit) low = b + 16 * unit;
-      return text(x, low, side === "attack" ? "Attackers start" : "Defenders start", 14.5);
+      const [x, y] = at(spot), half = 50 * unit;
+      const under = here.some((t) => { const [a, c] = at(shape.zones[t.zone].at); return Math.abs(a - x) < half + 12 * unit && Math.abs(c - y) < 16 * unit; });
+      return text(Math.min(Math.max(x, b.left + half), b.left + b.width - half), y + (under ? 26 : 0) * unit, side === "attack" ? "Attackers start" : "Defenders start", 14);
     }),
-    [...Map.groupBy(tells.filter((t) => shape.zones[t.zone]), (t) => t.zone)].map(([zone, list]) => {
-      const [x, y] = at(shape.zones[zone].at);
-      return [...list.flatMap((t, i) => {
-          const cx = x + (i - (list.length - 1) / 2) * 20 * unit;
-          return [s("circle", { class: "sheet-dot", cx, cy: y, r: 9 * unit }), text(cx, y + 4.5 * unit, String(t.number), 13, { class: "sheet-dot-text" })];
-        }), text(x, y + 23 * unit, [...new Set(list.map(tellPlace))].join(" / "), 14.5)];
-    }).flat());
+    [...Map.groupBy(here, (t) => t.zone)].flatMap(([zone, list]) => list.flatMap((t, i) => {
+      const [x, y] = at(shape.zones[zone].at), cx = x + (i - (list.length - 1) / 2) * 22 * unit;
+      return [s("circle", { class: "sheet-dot", cx, cy: y, r: 10 * unit }), text(cx, y + 5 * unit, String(t.number), 14, { class: "sheet-dot-text" })];
+    })));
 }
 
 const SHAPES = { // a shape for each depth, so it never rests on color

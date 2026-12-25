@@ -5,19 +5,19 @@ import * as motion from "./motion.js";
 import * as opponents from "./opponents.js";
 import * as dashboard from "./dashboard.js";
 import * as prep from "./prep.js";
-import * as print from "./print.js";
+import * as report from "./report.js";
 import { CLEAR, FILTERS, START, VIEWS, go, here, league, onChange, screen, state, team } from "./state.js";
 import { HEAT } from "./kills.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, print };
+const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, report };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
 const KILLS = ["team", "map", "of", "who", "half", "rounds"]; // what the heat map counts
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
-  prep: HABITS, us: HABITS, print: HABITS, dashboard: ["dashboard", []],
+  prep: HABITS, us: HABITS, report: ["report", HABITS[1]], dashboard: ["dashboard", []],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
 };
 const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match", ...KILLS]] : now.open ? ["opponent", KILLS] : ["opponents", []]);
@@ -36,9 +36,9 @@ function problem({ problem: kind, title: what, fix, suggest }) {
 
 const option = (value, text, chosen) => h("option", { value, selected: chosen }, text);
 
-/** The print sheet is for whoever is on screen. The other tabs are about the opponent, and Us is about us. */
+/** The report is about whoever is on screen. The other tabs are about the opponent, and Us is about us. */
 function openTab(view) {
-  const now = here(), us = view === "us" || (view === "print" && now.us) ? "1" : "";
+  const now = here(), us = view === "us" || (view === "report" && now.us) ? "1" : "";
   // A match to check against belongs to one team, so it does not cross over.
   return go({ view, us, tell: "", zone: "", open: "", match: "", ...HEAT, ...(us !== now.us && { check: "" }) });
 }

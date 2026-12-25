@@ -19,7 +19,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Utility:** where and when each ability is cast from, with placed devices first
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and forward or deep over time
 - **Us:** the same check on Cloud9, to see how predictable we are
-- **Print sheet:** one page for the room
+- **Report:** what happened, what it could mean and what to try, ready to print for the room
 - **Filters:** player, agent, patch, usual five agents, ability and weapon
 
 **What we found for Cloud9**

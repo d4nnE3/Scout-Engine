@@ -13,7 +13,7 @@ No music unless it is licensed. Speak at a normal pace; the words below take abo
 | 0:52 | Point at "In the Jul 20 match, 8/12, Held up" | Here is what makes it different. We found that habit using only older matches. Then we checked the next one, against Cloud9. Eight of twelve rounds. It held up. |
 | 1:05 | Click 5, Viper Poison cloud. Point at C Link, then C Site and C Window | Would this have warned Cloud9? Partly. On defense, four of five habits held up. On attack, two of five. And this smoke, their most unusual habit, had moved, from C Link to C Site and C Window. |
 | 1:22 | Operator tab | Now the Operator. They started 33 of 88 rounds with one, only when the team carried over 20 thousand in gear, and nearly always edith on Neon. Early, middle and late, you see where. But in that newest match: zero of twelve. |
-| 1:41 | Print sheet tab | And one page to take into the room. |
+| 1:41 | Report tab | And a report to take into the room. |
 | 1:46 | Us tab, then Lotus and Attack | Now turn it around. How predictable is Cloud9? Attacking Lotus, they cast Viper's Toxic screen from A Lobby in 54 of 56 rounds. Then 20 out of 20. An opponent could find that too. |
 | 2:04 | PyCharm, with the project and `AI_SHOWCASE.md` open | We built it in PyCharm with Claude Code. Separate AI agents judged the designs blind, then tried to prove us wrong. One found our advice was written for the wrong side. |
 | 2:20 | Second tab, opened before recording: Prep, FlyQuest Red, Haven, Defense | Across the league, about half of the habits we could test held up. That is twice the rate for teams the habit was not about. So it is a lead, not a promise. And now you know which leads to trust. |

@@ -48,7 +48,12 @@ That covers Game Changers North America 2026. To add the other seven leagues and
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
-Everything runs on your computer and nothing is uploaded.
+Everything runs on your computer, and nothing is uploaded unless you turn on AI.
+
+**AI is optional.** Every page works without it. To let the Report tab also offer a version written by Claude, set your own key before
+starting the app: `export ANTHROPIC_API_KEY=...`. Then, only when you press **Write with AI**, the app sends Anthropic counts with map, agent,
+ability and place names. It never sends team or player names, dates, positions or match files, and the page shows the exact text
+first. Each press is billed to your key. Anthropic keeps requests to this model for 30 days.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -61,7 +66,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
 | **Us** | How predictable are we? The same check on Cloud9. |
-| **Print sheet** | One black and white page for the room, A4 or Letter. |
+| **Report** | What happened, what it could mean, and what to try, each point with the counts it rests on. Prints on one page, or two when there is a lot to say. |
 
 Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
 view can be bookmarked.
@@ -88,20 +93,21 @@ view can be bookmarked.
 
 [The story of that build-and-critique loop](AI_SHOWCASE.md), including what it got wrong.
 
-The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. DuckDB is the only package it needs.
-Minimaps and agent portraits are Riot's. The print sheet uses our own outline, made from where players stood.
+The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs two packages: DuckDB, and Anthropic's for the optional AI report.
+Minimaps and agent portraits are Riot's. The report's small map uses our own outline, made from where players stood.
 
 ## Check our work
 ```sh
-uv run pytest                              # 364 tests
+uv run pytest                              # 485 tests
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
 uv run python scripts/check_views.py       # recounts Utility, Operator and the heat map for every team, map and side
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
+uv run python scripts/check_report.py      # recounts the report's totals, and looks for names in what the AI would be sent
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds
 ```
-`check_build.py`, `check_kills.py` and `check_views.py` also take a league, such as `gc-na-2025`.
+`check_build.py`, `check_kills.py`, `check_views.py` and `check_report.py` also take a league, such as `gc-na-2025`.
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 

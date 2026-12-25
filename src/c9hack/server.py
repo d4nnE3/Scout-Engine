@@ -1,6 +1,7 @@
 """The local web app: a small server from Python's standard library, reachable only from this computer.
 
-It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer.
+It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is the
+coaching report: with an API key set, and only when the coach presses the button, `ai.py` sends counts and rates with no names in them.
 """
 
 import json
@@ -18,7 +19,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack.analysis import library, places, record, screen, tells
+from c9hack import ai
+from c9hack.analysis import library, places, record, report, screen, tells
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import CHOICES, RAW, busiest, heat
@@ -37,7 +39,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
-QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator"}  # what the page may ask
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report"}  # what the page may ask
 
 
 class Problem(Exception):
@@ -114,6 +116,46 @@ class Answers:
         if not found:
             self.no_rounds(asked)
         return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}))
+
+    def brief(self, asked: dict[str, str]) -> tuple[dict, list[dict], dict[str, str]]:
+        """What a report is written from: the Prep answer, the numbered evidence, and the names behind its stand-ins."""
+        found = self.prep(asked)
+        owner, called = self.owner.get(found["map"], {}), self.maps["names"].get(found["map"], {})
+        return found, *report.evidence(self.db, found, asked["side"], (lambda x, y: places.at(owner, x, y)) if owner else None,
+                                       lambda zone: called.get(zone, f"Zone {zone}"))
+
+    def about(self, team: str) -> tuple[str, bool]:
+        found = next(t for t in screen.choices(self.db) if t["id"] == team)
+        return found["name"], found["us"]
+
+    def report(self, asked: dict[str, str]) -> dict:
+        """The report without AI, and what would be sent if the coach asked for one with it."""
+        found, facts, names = self.brief(asked)
+        name, us = self.about(found["team"])
+        words = report.message(facts, found["map"], asked["side"], us)
+        return {**{k: found[k] for k in ("map", "earlier", "checked", "any_map")},
+                "habits": [{k: t[k] for k in ("number", "zone", "place", "any_map")} | {"name": " ".join(filter(None, [t["agent"], t["action"]]))} for t in found["tells"]],
+                "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name),
+                "ai": {"on": bool(ai.key()), "model": ai.MODEL, "sends": sending([words])}}
+
+    def ai_report(self, asked: dict[str, str]) -> dict:
+        """The same report written by AI. The lock is let go before asking, so the rest of the app still works meanwhile."""
+        with self.lock:
+            found, facts, names = self.brief(asked)
+            name, us = self.about(found["team"])
+        words, sent = report.message(facts, found["map"], asked["side"], us), []
+
+        def ask(messages: list[dict]) -> object:
+            sent.append(messages[0]["content"])
+            return ai.ask(report.SYSTEM, messages, report.SCHEMA)
+
+        try:
+            written, _, wrong = report.with_ai(facts, names, words, ask)
+        except ai.NoAnswer as error:
+            return {"sections": None, "why": str(error), "sent": None if isinstance(error, ai.NotSent) else sending(sent)}
+        if not written:
+            return {"sections": None, "why": f"The AI's report did not pass our checks, twice. The last problem: {wrong[0]}", "sent": sending(sent)}
+        return {"sections": report.finish(written, facts, names, name), "why": "", "sent": sending(sent)}
 
     def utility(self, asked: dict[str, str]) -> dict:
         return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
@@ -216,6 +258,12 @@ class Answers:
                       suggest={"team": team, "map": other["maps"][0]["map"], "side": asked["side"]} if other else None)
 
 
+def sending(messages: list[str]) -> dict:
+    """What goes to the AI service, laid out for the coach to read. Each message is one try."""
+    whole = ai.request(report.SYSTEM, [], report.SCHEMA)
+    return {"instructions": whole.pop("system"), "messages": messages, "settings": json.dumps({k: v for k, v in whole.items() if k != "messages"}, indent=1)}
+
+
 def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
     """What the page needs to draw and name every map, and the place each square belongs to."""
     ground, starts, typed = ground_of(db), screen.starts(db), names(zones)
@@ -264,18 +312,43 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             url = urlsplit(self.path)
-            # Another website could point its own name at this computer. Only answer to ours.
-            if self.headers.get("Host", "").rsplit(":", 1)[0] not in (HOST, "localhost"):
-                return self.send(HTTPStatus.FORBIDDEN, b"Open this app at http://127.0.0.1", ".txt")
+            if not self.ours():
+                return
             if not url.path.startswith("/api/"):
                 return self.page(url.path)
-            asked = {name: values[-1] for name, values in parse_qs(url.query).items()}
-            try:
-                if url.path.removeprefix("/api/") not in QUESTIONS:
+
+            def found(asked: dict[str, str]) -> dict:
+                question = url.path.removeprefix("/api/")
+                if question not in QUESTIONS:
                     raise Problem(HTTPStatus.NOT_FOUND, "bad choice", "There is nothing at this address.")
                 league = answers.of(asked.get("league", ""))
                 with league.lock:
-                    status, body = HTTPStatus.OK, getattr(league, url.path.removeprefix("/api/"))(asked)
+                    return getattr(league, question)(asked)
+
+            self.answer(url.query, found)
+
+        def do_POST(self) -> None:
+            """Only for asking the AI. It sends counts out and costs money, so another website must not be able to start it."""
+            url, origin = urlsplit(self.path), self.headers.get("Origin", "")
+            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 16))
+            if not self.ours():
+                return
+            if origin != f"http://{self.headers['Host']}":
+                return self.send(HTTPStatus.FORBIDDEN, b"Only this app's own page may ask for that", ".txt")
+            if url.path != "/api/report":
+                return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
+            self.answer(url.query, lambda asked: answers.of(asked.get("league", "")).ai_report(asked))
+
+        def ours(self) -> bool:
+            """Another website could point its own name at this computer. Only answer to ours."""
+            if self.headers.get("Host", "").rsplit(":", 1)[0] in (HOST, "localhost"):
+                return True
+            self.send(HTTPStatus.FORBIDDEN, b"Open this app at http://127.0.0.1", ".txt")
+            return False
+
+        def answer(self, query: str, find: Callable[[dict[str, str]], dict]) -> None:
+            try:
+                status, body = HTTPStatus.OK, find({name: values[-1] for name, values in parse_qs(query).items()})
             except Problem as problem:
                 status, body = problem.status, problem.body
             except Exception as error:  # say what broke, so the page never blames the wrong thing

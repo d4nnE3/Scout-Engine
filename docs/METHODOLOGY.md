@@ -77,7 +77,7 @@ side: when the team attacks, the reader is defending. Beside each one we
 show how often the team did this and still lost the round. That does not show why they lost.
 
 **The map** is Riot's minimap, placed with the game's own scale numbers. As a check, 95% to 99% of the squares where players
-stood fall on each picture's floor. The print sheet uses our own outline instead: every 1.5 m square where any player was seen. For drawing only, each zone
+stood fall on each picture's floor. The report's small map uses our own outline instead: every 1.5 m square where any player was seen. For drawing only, each zone
 is stretched to fill the floor around it. Counting uses the zones as first made. "Attackers start" and "Defenders start" are the middle of every team's
 stored start position.
 
@@ -145,6 +145,24 @@ second half starts later. We find it by the first switch of sides. Rounds marked
 - K/D is kills divided by deaths. With no deaths it says so, because there is no ratio.
 - GRID names no weapon for some kills. We say "not named" and do not guess.
 - Shading counts what happened within 4.5 m. Full strength needs at least 5, so two or three kills never look like a hot spot.
+
+**The coaching report** is written from a numbered list of evidence: each habit in older matches, in the newest ones and for other
+teams, then rounds won, first kills, Operators at round start, and where the team most often loses its first player.
+- Every sentence points to evidence by its ID and may not hold a number. The app puts the counts in afterwards, so a number on the
+  page can only be one we counted. This is the same for our own version and the AI's.
+- We say a team may be above or below others only when the others' rate is outside the 95% Wilson interval of the team's own rate, with
+  at least 10 rounds each. Rounds in one match are alike, so this is a reason to look, not proof.
+- We advise an early fight at a place only when it has at least 5, and a quarter, of the team's first deaths, and the team is not
+  already better than most at opening fights.
+- "Plan for" uses Prep's own rule: the habit held up, happened in at least a third of the newest rounds, and we have no reason to doubt it. If the player has since changed agent or stopped
+  playing, if most teams do it too, or if it rests on one or two newer rounds, the report gives that reason and says to look for it first.
+- When a faded habit now comes from another place, the report says where, with the count. It does not call the habit gone.
+- "Usual plan here" is only said of a habit counted on this map, when the newest rounds are clearly above other teams. An Operator habit
+  counted on every map is only something to watch for if the team holds one less than most on this map and side.
+- An AI version is rejected if it uses evidence that is not there, writes a digit of its own, leaves a point without evidence, or uses
+  the usual ways to put a count in words ("twice", "nine out of ten", "every round") or to claim what the data cannot show ("landed",
+  "bought", "caused"). It gets one more try, then ours is shown. Digits, sources and IDs are checked fully. Words are checked against a
+  list, so an unusual phrase could slip through, and no check can judge whether the AI's reading is wise. That is why it is labelled as AI's.
 
 **Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them: a Brazilian team
 is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or

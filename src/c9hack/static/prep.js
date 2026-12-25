@@ -99,7 +99,7 @@ function overview() {
 /** What we can say about a team with no earlier match on this map. */
 export function known() {
   const map = title(state.data.map), pooled = state.data.any_map;
-  if (!state.data.tells.length) {
+  if (!(state.data.tells ?? state.data.habits).length) {
     return pooled.matches_elsewhere
       ? `only that we found no habit that stands out in ${plural(pooled.matches_elsewhere, "earlier match", "earlier matches")} on other maps.`
       : `nothing yet. We have no earlier match from ${teamName()} on another map.`;
@@ -125,7 +125,7 @@ export function coverage() {
   return points(
     earlier.rounds > 0 && ["Found in", `${plural(earlier.matches, "earlier match", "earlier matches")} on ${title(state.data.map)} (${plural(earlier.rounds, "round")}).`],
     earlier.rounds > 0 && ["Checked in", `${plural(checked.matches, "newer match", "newer matches")} (${plural(checked.rounds, "round")}, from ${checked.from}).`],
-    state.data.tells.some((t) => t.any_map) && ["On any map", "means it counts their matches on every map."]);
+    (state.data.tells ?? state.data.habits).some((t) => t.any_map) && ["On any map", "means it counts their matches on every map."]);
 }
 
 // Always in view, because it is the most important thing to know about the list.

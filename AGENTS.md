@@ -21,6 +21,8 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
 8. A probability must come from counted rounds, with its count beside it. AI may explain one, never make one up.
+9. All AI calls go through `src/c9hack/ai.py`, only when the coach presses a button. The key comes from `ANTHROPIC_API_KEY` each time: never store,
+   log or send it to the page. AI text names evidence by ID and never holds a number (`analysis/report.py`: `check`, then `finish`).
 
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.
