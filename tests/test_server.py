@@ -50,16 +50,17 @@ def test_other_host_names_are_refused(ask):
 
 
 @pytest.mark.parametrize("origin", [None, "null", "https://evil.example", "http://127.0.0.1:1"])
-def test_another_website_cannot_make_the_app_ask_the_ai(ask, monkeypatch, origin):
-    monkeypatch.setattr(server.Answers, "ai_report", lambda *_: pytest.fail("it was asked"))
+def test_another_website_cannot_post_to_the_app(ask, monkeypatch, origin):
+    monkeypatch.setattr(server.Answers, "of", lambda *_: pytest.fail("it was asked"))
     assert ask("/api/report", how="POST", **({"Origin": origin} if origin else {}))[0] == 403
 
 
-def test_our_own_page_can_ask_the_ai(ask, monkeypatch):
-    monkeypatch.setattr(server.Answers, "ai_report", lambda self, asked: {"league": self.league.id, **asked})
-    status, body = ask("/api/report?side=attack&league=gc-br-2026", host="localhost:5", how="POST", Origin="http://localhost:5")
+def test_a_question_is_asked_with_get_in_its_own_league_and_never_with_post(ask, monkeypatch):
+    monkeypatch.setattr(server.Answers, "report", lambda self, asked: {"league": self.league.id, **asked})
+    status, body = ask("/api/report?side=attack&league=gc-br-2026", host="localhost:5")
     assert status == 200 and json.loads(body) == {"league": "gc-br-2026", "side": "attack"}
-    assert ask("/api/prep", host="localhost:5", how="POST", Origin="http://localhost:5")[0] == 404
+    for path in ("/api/report", "/api/prep"):
+        assert ask(path, host="localhost:5", how="POST", Origin="http://localhost:5")[0] == 404
 
 
 @pytest.mark.parametrize("path", ["/../secret.txt", "/%2e%2e/secret.txt", "/..%2fsecret.txt", "//etc/passwd", "/nope.js"])
@@ -91,21 +92,25 @@ def test_missing_database_says_to_build(ask, own_data):
 
 @pytest.fixture
 def own_library(tmp_path, monkeypatch):
-    """An empty library folder. Rules are kept after the first read, so forget them before and after."""
+    """An empty library folder. Rules and notes are kept after the first read, so forget them before and after."""
     monkeypatch.setattr(server.library, "FOLDER", tmp_path)
-    server.library.rules.cache_clear()
+    for kept in (server.library.rules, server.library.notes):
+        kept.cache_clear()
     yield tmp_path
-    server.library.rules.cache_clear()
+    for kept in (server.library.rules, server.library.notes):
+        kept.cache_clear()
 
 
-@pytest.mark.parametrize(("counters", "names", "told"), [
-    ('[[rule]]\ntext = "Expect {abilty}."', "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
-    ('[[rule]]\nsides = ["attack"]\ntext = "x"', "", "counters.toml, rule 1: unknown word 'sides'"),
-    ('[[rule]]\nside = ["attack"]', "", "counters.toml, rule 1: it has no text"),
-    ("", '[[haven]]\nname = "Garden"\ny = 1', "zone_names.toml: a place on haven has no x"),
+@pytest.mark.parametrize(("counters", "notes", "names", "told"), [
+    ('[[rule]]\ntext = "Expect {abilty}."', "", "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
+    ('[[rule]]\nsides = ["attack"]\ntext = "x"', "", "", "counters.toml, rule 1: unknown word 'sides'"),
+    ('[[rule]]\nside = ["attack"]', "", "", "counters.toml, rule 1: it has no text"),
+    ("", '[ability]\nhuant = "An eye."', "", "no ability called 'huant'"),
+    ("", "", '[[haven]]\nname = "Garden"\ny = 1', "zone_names.toml: a place on haven has no x"),
 ])
-def test_a_mistake_in_a_file_people_edit_is_named(own_library, counters, names, told):
+def test_a_mistake_in_a_file_people_edit_is_named(own_library, counters, notes, names, told):
     (own_library / "counters.toml").write_text(counters)
+    (own_library / "notes.toml").write_text(notes)
     (own_library / "zone_names.toml").write_text(names)
     with pytest.raises(server.Problem) as problem:
         server.names({"haven": {(0, 0): 1}})

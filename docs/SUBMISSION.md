@@ -23,7 +23,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Report:** what happened, what it could mean and what to try, ready to print for the room
 - **Us:** the same check on Cloud9, to see how predictable we are
 - **Eight leagues and seasons:** each compared only with itself. The What If board can add last season, if the coach asks
-- **AI, only if you want it:** with your own key, Claude can write a report or a plan. It may only point at evidence we counted, and our code fills in every number
+- **AI notes:** what each ability does, what to watch for and what to practise. Claude wrote them ahead of time, so nothing is sent out and no key is needed. They are marked as AI and never hold a number
 - **Filters:** player, agent, patch, usual five agents, ability and weapon
 
 **What we found for Cloud9**

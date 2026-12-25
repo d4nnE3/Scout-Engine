@@ -17,6 +17,9 @@ visible as the app grows.
 
 ## Decisions the owner has made
 
+**Changed on Dec 25, 2026:** the owner replaced live AI with AI notes written ahead of time, in `src/c9hack/library/notes.toml`. The app makes
+no AI calls and needs no key. Where this file describes an API key, an AI report or an AI plan, it is history. `AGENTS.md` rule 9 is current.
+
 These replace older text in `docs/BUILD_PROMPT.md`, which ruled out AI calls, accounts and win prediction. Update that
 file and `AGENTS.md` in Phase 1 so the documents agree.
 

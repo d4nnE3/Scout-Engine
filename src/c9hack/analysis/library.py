@@ -1,4 +1,4 @@
-"""The files people edit: counters, zone names, upcoming events and scores."""
+"""The files people edit: counters, AI notes, zone names, upcoming events and scores."""
 
 import tomllib
 from datetime import date, datetime
@@ -12,6 +12,8 @@ from c9hack.analysis.zones import CELL_CM, Zones
 
 ASKS = {"action", "group", "window", "kind", "side"}
 WORDS = {"ability", "zone", "player", "when"}
+WEAPONS = ("operator", "odin")
+LONGEST_NOTE = 160  # characters in each part of an AI note
 OUR_NAMES = ("Cloud9 GC", "Cloud9")
 FOLDER = Path(__file__).parents[1] / "library"
 
@@ -38,6 +40,42 @@ def counter(habit: Habit, side: str, words: dict[str, str]) -> str:
         if all(facts[name] in wanted for name, wanted in rule.items() if name != "text"):
             return rule["text"].format(**words)
     raise LookupError(f"No counter fits {habit}. Add a rule to {FOLDER / 'counters.toml'}")
+
+
+@cache
+def notes() -> dict:
+    """The AI notes that ship with the app, checked when read. They are general, so a number in one can only be a mistake."""
+    if not (file := FOLDER / "notes.toml").is_file():
+        raise ValueError(f"notes.toml is missing. Get it back from the project's own copy, and put it at {file}")
+    found = tomllib.loads(file.read_text(encoding="utf-8"))
+    if wrong := set(found) - {"ability", "when"}:
+        raise ValueError(f"notes.toml: unknown word {sorted(wrong)[0]!r}")
+    parts = [(f"notes.toml, {name}", text) for name, text in found.get("ability", {}).items()]
+    if wrong := set(found.get("ability", {})) - set(GROUP_OF) - set(WEAPONS):
+        raise ValueError(f"notes.toml: there is no ability called {sorted(wrong)[0]!r}")
+    for number, rule in enumerate(found.get("when", []), 1):
+        where = f"notes.toml, when {number}"
+        if wrong := set(rule) - {"action", "group", "window", "side", "watch", "practise"}:
+            raise ValueError(f"{where}: unknown word {sorted(wrong)[0]!r}")
+        if missing := {"watch", "practise"} - set(rule):
+            raise ValueError(f"{where}: it has no {sorted(missing)[0]}")
+        parts += [(where, rule["watch"]), (where, rule["practise"])]
+    for where, text in parts:
+        if not isinstance(text, str) or not text.strip() or len(text) > LONGEST_NOTE:
+            raise ValueError(f"{where}: write one or two sentences, up to {LONGEST_NOTE} characters")
+        if any(c.isnumeric() for c in text):
+            raise ValueError(f"{where}: a note may not hold a number, because it does not come from the data")
+    return found
+
+
+def note(action: str, window: str, side: str) -> dict[str, str]:
+    """The AI note for an ability or weapon: what it does, what to watch for and what to practise. `side` is the side of the team that uses it."""
+    facts = {"action": action, "group": GROUP_OF.get(action), "window": window, "side": side}
+    about = notes()["ability"].get(action)
+    for rule in notes()["when"]:
+        if about and all(facts[name] in wanted for name, wanted in rule.items() if name in facts):
+            return {"about": about, "watch": rule["watch"], "practise": rule["practise"]}
+    raise LookupError(f"No AI note fits {action}, {window}, {side}. Add one to {FOLDER / 'notes.toml'}")
 
 
 def zone_names(zones: Zones) -> dict[str, dict[int, str]]:

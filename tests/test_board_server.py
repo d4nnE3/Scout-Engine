@@ -1,13 +1,11 @@
 """What If through the server: from the address the page asks for, to the answer, on the small made-up league."""
 
-import http.client
 import json
-import threading
 
 import pytest
 
-from c9hack import ai, server, signin
-from c9hack.analysis import tells
+from c9hack import server
+from c9hack.analysis import library, tells
 from c9hack.analysis.board import Piece
 from tests.test_board import WALL, WALL_2, ZONES, Board
 from tests.test_tells import THEM, US
@@ -27,7 +25,6 @@ def answers(tmp_path, monkeypatch):
     monkeypatch.setattr(server.screen, "choices", lambda db: [{"id": THEM, "name": "Quokkas", "us": False, "maps": [{"map": "testmap"}]},
                                                               {"id": US, "name": "Us", "us": True, "maps": [{"map": "testmap"}]}])
     monkeypatch.setattr(out, "habits_for", lambda *_: [])
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     return out
 
 
@@ -63,11 +60,9 @@ def test_a_place_without_a_name_is_still_told_apart(answers):
 
 
 @pytest.mark.parametrize("board", ["t:c:viper:toxic-screen:99:0:0", "x:s:viper::1:0:0", "t:s:nobody::1:0:0", "t:b:Rich", "t:s:viper::1:0:0;t:s:viper::2:0:0", "nonsense"])
-@pytest.mark.parametrize("ask", ["board", "plan", "ai_plan"])
-def test_a_bad_board_is_explained_and_never_sent(answers, monkeypatch, ask, board):
-    monkeypatch.setattr(ai, "ask_with_lookups", lambda *_, **__: pytest.fail("it was sent"))
+def test_a_bad_board_is_explained(answers, board):
     with pytest.raises(server.Problem) as problem:
-        getattr(answers, ask)({**ASKED, "mode": "ours", "board": board})
+        answers.board({**ASKED, "board": board})
     assert problem.value.body["problem"] == "bad board"
 
 
@@ -82,71 +77,15 @@ def test_last_season_is_only_added_when_it_was_read(answers):
     assert found["wide"]["on"] is False and found["wide"]["can"] is False
 
 
-@pytest.mark.parametrize("mode", [None, "", "mine", "SYSTEM"])
-def test_a_plan_needs_one_of_the_two_modes(answers, mode):
-    with pytest.raises(server.Problem) as problem:
-        answers.plan({**ASKED, **({"mode": mode} if mode is not None else {})})
-    assert "plan" in problem.value.body["title"]
+def test_a_note_comes_for_their_abilities_only_and_for_the_part_and_side_asked(answers):
+    wall = lambda **more: answers.board({**ASKED, "board": SCREEN, **more})["notes"]  # noqa: E731
+    [found] = wall()
+    assert found == {"name": "Viper Toxic screen", **library.note("toxic-screen", "setup", "defense")}
+    assert wall(when="3") == [{"name": "Viper Toxic screen", **library.note("toxic-screen", "40s+", "defense")}] != [found]
+    for none in ("", "t:s:viper::1:0:0", "t:b:Eco", SCREEN.replace("t:", "o:", 1)):
+        assert answers.board({**ASKED, "board": none})["notes"] == []
 
 
-def test_what_would_be_sent_names_no_team(answers):
-    sends = json.dumps(answers.plan({**ASKED, "mode": "theirs", "board": SCREEN})["sends"])
-    assert "Toxic screen" in sends and "B Site" in sends
-    assert "Quokkas" not in sends and f"{THEM}-viper" not in sends and f'"{THEM}"' not in sends
-
-
-def test_without_a_key_nothing_is_sent_and_it_says_so(answers):
-    found = answers.ai_plan({**ASKED, "mode": "ours", "board": SCREEN})
-    assert found == {"plan": None, "why": "No API key is set.", "sent": None}
-
-
-def test_the_rest_of_the_app_works_while_the_ai_is_writing(answers, monkeypatch):
-    """The lock is free while we wait for the AI, and held again for each lookup."""
-    free = []
-
-    def slow(system, messages, schema, tools, use, until, lookups):
-        def other():  # a different request, on its own thread
-            if got := answers.lock.acquire(timeout=1):
-                answers.lock.release()
-            free.append(got)
-        thread = threading.Thread(target=other)
-        thread.start()
-        thread.join()
-        free.append(json.loads(use("buy_levels", {}))["buy_levels"] != [])
-        raise ai.NoAnswer("The AI took too long.")
-
-    monkeypatch.setattr(ai, "ask_with_lookups", slow)
-    found = answers.ai_plan({**ASKED, "mode": "ours", "board": SCREEN})
-    assert free == [True, True] and found["plan"] is None and found["why"] == "The AI took too long." and found["sent"]["messages"]
-
-
-def test_a_plan_that_fails_our_checks_is_not_shown(answers, monkeypatch):
-    monkeypatch.setattr(ai, "ask_with_lookups", lambda *_: {"plan": "just win"})
-    found = answers.ai_plan({**ASKED, "mode": "ours", "board": SCREEN})
-    assert found["plan"] is None and "did not pass our checks" in found["why"]
-
-
-@pytest.mark.parametrize("path", ["/api/report", "/api/plan"])
-def test_only_our_own_page_may_ask_the_ai(monkeypatch, tmp_path, path):
-    """Another website, or a page with no address, is refused before anything is counted."""
-    asked = []
-    for name in ("ai_report", "ai_plan"):
-        monkeypatch.setattr(server.Answers, name, lambda self, about, name=name: asked.append(name) or {})
-    gate = signin.Gate(tmp_path)
-    running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path), gate))
-    threading.Thread(target=running.serve_forever, args=(0.01,), daemon=True).start()
-    own = f"http://{server.HOST}:{running.server_port}"
-
-    session = {"Cookie": f"{signin.cookie_name(running.server_port)}={gate.demo()}"}
-
-    def post(origin):
-        link = http.client.HTTPConnection(server.HOST, running.server_port)
-        link.request("POST", path, headers=session | ({"Origin": origin} if origin else {}))
-        return link.getresponse().status
-
-    try:
-        assert [post(o) for o in (None, "null", "https://evil.example", f"{own}0")] == [403] * 4 and asked == []
-        assert post(own) == 200 and asked == [server.WRITES[path]]
-    finally:
-        running.shutdown()
-        running.server_close()
+def test_their_operator_has_one_note_wherever_it_is(answers):
+    pieces = [Piece(True, "operator"), Piece(True, "hold", zone=1), Piece(False, "operator")]
+    assert answers.notes_for(pieces, "setup", "attack") == [{"name": "Operator", **library.note("operator", "start", "attack")}]

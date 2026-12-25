@@ -1,15 +1,12 @@
 // What If: set up a situation on the map and see what happened in past rounds like it. Every move asks the app again.
-import { h, howTo, plural, points, portrait, s, title } from "./dom.js";
+import { AI_NOTE, aiNotes, h, howTo, plural, points, portrait, s, title } from "./dom.js";
 import { at, ground, placeLabels, trim, viewBox, wholeMap } from "./map.js";
-import { chips, rests, sending, text } from "./report.js";
 import { go, here, league, mapKit, namedFor, screen, state, teamName, tellPlace, zoneName } from "./state.js";
 
 const PARTS = ["Before it starts", "First 20 s", "20 to 40 s", "After 40 s"];
 const FIVE = 5, SHORT_LIST = 10; // agents a side, and portraits shown before "More"
 const SMALL_TEST = 10; // under this many matches, the page says the test of the board may be luck
 const SAVED = "scout-engine-boards"; // kept by this browser, on this computer only
-const PLAN = { plan: "Run this", why: "Why", next: "What they may do next", risk: "What could go wrong", alternative: "Or try" };
-const MODES = { ours: "Our plan", theirs: "Counter their setup" };
 
 let open = { t: "", o: "" }; // the agent whose kit is open, for each side
 let hand = null; // the piece being placed: { piece, index } where index is the piece it replaces, or null
@@ -18,7 +15,6 @@ let undo = []; // earlier boards of this page, newest last
 let change = null; // what the last move did: { words, rounds, scope }
 let mine = null; // the board, part and season `undo` and `change` belong to
 let focusAfter = null;
-let plan = null; // the AI's answer: { query, mode, answer } or { ..., waiting: true }
 let saying = ""; // a short message, such as "Saved"
 
 // ---- pieces. In the address: side, kind, agent (or buy level), ability, zone, x, y
@@ -372,10 +368,8 @@ function tested() {
 }
 
 function footer() {
-  const { ai } = state.data, waiting = plan?.waiting;
   return h("footer", { class: "caution plan-buttons" },
-    ai.on ? Object.entries(MODES).map(([mode, words]) => h("button", { type: "button", id: `plan-${mode}`, disabled: waiting, onclick: () => ask(mode) }, waiting && plan.mode === mode ? "Writing…" : words))
-      : h("button", { type: "button", id: "see-habits", onclick: () => jump("habits") }, "Habits and counters"),
+    h("button", { type: "button", id: "see-habits", onclick: () => jump("habits") }, "Habits and AI notes"),
     howTo(
       ["Similar rounds:", "past rounds with the same pieces. Under 20, we drop pieces in a fixed order and say which."],
       ["Our side:", `whoever played ${teamName()} in those rounds, not only Cloud9.`],
@@ -386,7 +380,7 @@ function footer() {
 }
 const jump = (id) => { const node = document.getElementById(id); node?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); node?.focus({ preventScroll: true }); };
 
-// ---- under the board: habits, the plan, and rounds to watch
+// ---- under the board: habits, AI notes, and rounds to watch
 function habits() {
   const VERDICT = { "held up": "Held up", faded: "Less often now" };
   return h("section", { class: "panel" }, h("h2", { class: "group", id: "habits", tabindex: -1 }, "Their habits in this part"),
@@ -413,53 +407,12 @@ function rounds() {
       h("tbody", {}, examples.map((r) => h("tr", {}, h("td", {}, h("b", {}, `${r.them} vs ${r.us}`), h("br"), h("span", { class: "muted" }, `${r.date}, match ${r.match}`)), h("td", {}, String(r.round)), h("td", {}, r.planted ? "Planted" : "No plant"), h("td", {}, r.won ? "No" : "Yes"))))));
 }
 
-async function ask(mode) {
-  const { query } = state.data, address = `${query.replace("/api/board?", "/api/plan?")}&mode=${mode}`;
-  plan = { query, mode, waiting: true };
-  focusAfter = "plan-says";
-  render();
-  jump("plan-says");
-  let answer;
-  try {
-    const got = await fetch(address, { method: "POST" });
-    answer = await got.json();
-    if (!got.ok) answer = { plan: null, why: answer.title };
-  } catch {
-    answer = { plan: null, why: "The app did not answer. Is it still running?" };
-  }
-  plan = { query, mode, answer };
-  if (here().view === "whatif") {
-    if (document.activeElement === document.body || document.activeElement?.id === "plan-says") focusAfter = "plan-says";
-    render();
-  }
-}
-
-function planPanel() {
-  const { ai } = state.data, answer = plan?.answer, written = answer?.plan, old = plan && plan.query !== state.data.query;
-  const says = plan?.waiting ? ["Writing.", "This can take a few minutes. You can keep using the board."]
-    : written ? ["Written by AI from the counts shown.", "The app filled in every count and checked that each point names its evidence."]
-    : answer ? ["No AI plan.", answer.why] : ai.on ? ["No plan yet.", "Choose one. The AI sees this board's counts, and may look up a few more."]
-    : ["AI plans are off.", "Their habits and our counters work without it. To turn it on, set ANTHROPIC_API_KEY before starting the app."];
-  const item = (b) => [h("p", {}, text(b.parts)), h("p", { class: "rests" }, "Rests on ", rests(b.rests_on))];
-  return h("section", { class: `panel plan report-part${old ? " old" : ""}` }, h("h2", { class: "group" }, plan ? MODES[plan.mode] : "Plan"),
-    old && h("p", { class: "out-of-date" }, h("b", {}, "Out of date."), " This was asked for an earlier board. Ask again for this one."),
-    h("p", { id: "plan-says", tabindex: -1, role: "status", class: written ? "ai" : "muted" }, h("b", {}, says[0]), " ", says[1]),
-    ai.on && h("div", { class: "report-buttons" }, Object.entries(MODES).map(([mode, words]) => h("button", { type: "button", disabled: plan?.waiting, onclick: () => ask(mode) }, words))),
-    written && [h("ul", {}, written.items.map((b) => h("li", { class: b.name }, h("h3", {}, `${PLAN[b.name]}: ${b.label}`, " ", chips(b.verdicts)), item(b)))),
-      h("h2", { class: "group" }, "Notes on the numbers"), h("ul", {}, written.notes.map((b) => h("li", {}, h("h3", {}, b.label), item(b))))],
-    answer?.sent ? sending(answer.sent, "See exactly what was sent") : ai.on && !plan && wouldSend());
-}
-
-/** What would be sent, fetched only when the coach opens it. */
-function wouldSend() {
-  const node = h("details", { class: "sent" }, h("summary", { class: "lively" }, "See exactly what would be sent first"));
-  node.addEventListener("toggle", async () => {
-    if (!node.open || node.children.length > 1) return;
-    const got = await fetch(`${state.data.query.replace("/api/board?", "/api/plan?")}&mode=ours`).then((r) => r.json()).catch(() => null);
-    const full = got?.sends && sending(got.sends, "");
-    node.append(...(full ? [...full.children].slice(1) : [h("p", {}, "The app did not answer.")]));
-  });
-  return node;
+/** General advice for what they have on the board. An agent or a buy level on its own has none. */
+function notesPanel() {
+  const { notes: found } = state.data;
+  return h("section", { class: "panel" }, h("h2", { class: "group" }, "AI notes"), h("p", { class: "muted" }, AI_NOTE),
+    found.length ? h("ul", { class: "board-habits" }, aiNotes(found))
+      : h("p", {}, "Put one of their abilities or an Operator on the board to see a note."));
 }
 
 let match_up_was = ""; // the match-up the open kits belong to
@@ -471,7 +424,7 @@ export function render() {
   mine = is;
   const board = h("div", { class: "board" }), held = focusAfter ?? document.activeElement?.id, scrolled = screen.querySelector(".results .scroll")?.scrollTop ?? 0;
   screen.replaceChildren(h("div", { class: "stage three what-if" }, tray(), h("div", { class: "left" }, board, clock()), results()),
-    h("div", { class: "under-board" }, habits(), planPanel(), rounds()));
+    h("div", { class: "under-board" }, habits(), notesPanel(), rounds()));
   drawBoard(board);
   screen.querySelector(".results .scroll").scrollTop = scrolled;
   const to = held && document.getElementById(held); // a piece with no place cannot be moved, so go to its remove button

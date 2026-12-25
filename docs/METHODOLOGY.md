@@ -149,7 +149,7 @@ second half starts later. We find it by the first switch of sides. Rounds marked
 **The coaching report** is written from a numbered list of evidence: each habit in older matches, in the newest ones and for other
 teams, then rounds won, first kills, Operators at round start, and where the team most often loses its first player.
 - Every sentence points to evidence by its ID and may not hold a number. The app puts the counts in afterwards, so a number on the
-  page can only be one we counted. This is the same for our own version and the AI's.
+  page can only be one we counted.
 - We say a team may be above or below others only when the others' rate is outside the 95% Wilson interval of the team's own rate, with
   at least 10 rounds each. Rounds in one match are alike, so this is a reason to look, not proof.
 - We advise an early fight at a place only when it has at least 5, and a quarter, of the team's first deaths, and the team is not
@@ -161,10 +161,13 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
   says to look for it first.
 - "Usual plan here" is only said of a habit counted on this map, when the newest rounds are clearly above other teams. An Operator habit
   counted on every map is only something to watch for if the team holds one less than most on this map and side.
-- An AI version is rejected if it uses evidence that is not there, writes a digit of its own, leaves a point without evidence, or uses
-  the usual ways to put a count in words ("twice", "nine out of ten", "every round") or to claim what the data cannot show ("landed",
-  "bought", "caused"). It gets one more try, then ours is shown. Digits, sources and IDs are checked fully. Words are checked against a
-  list, so an unusual phrase could slip through, and no check can judge whether the AI's reading is wise. That is why it is labelled as AI's.
+- Tests hold these sentences to the same rules: no evidence that is not there, no number of its own in digits or in words ("twice", "every round"), and no claim the data
+  cannot show ("landed", "bought", "caused").
+
+**AI notes** are general advice, not findings. Claude wrote them ahead of time, and nothing in them comes from the matches. A note joins what an ability does with what to
+watch for and what to practise, chosen by the side the team is on and the part of the round. The page marks each one as AI. The app refuses a note with a digit in it, and tests
+keep out counts in words, team names and player names. A habit that faded gets no note, because the advice would be about something they have stopped doing. No test can judge
+whether the advice is wise, so a coach should read [`notes.toml`](../src/c9hack/library/notes.toml) and change what they disagree with.
 
 **The What If board** finds past rounds that look like a situation the coach sets up, and says what happened in them.
 - A piece is a condition on a round: an agent seen in a zone, an ability cast from a zone, an Operator at round start, or a buy level.
@@ -222,9 +225,6 @@ made the estimates and the newest 17 matches scored them, once, against the norm
   warns that it may be luck. A board beat the normal rate for nothing in Korea.
 - Rounds in one match are alike, so the ranges come from redrawing whole matches.
 - These rounds looked alike. That never shows that a setup won or lost them.
-
-**The AI's plan** for a board follows the report's rules: every point names its evidence, and the app puts in the counts. It may look up at most six
-more counts from our own code, never the database. When it uses a count our test could not predict, it must also give the normal rate, or the plan is rejected.
 
 **Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them, unless a coach adds 2025 on the What If board: a Brazilian team
 is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or

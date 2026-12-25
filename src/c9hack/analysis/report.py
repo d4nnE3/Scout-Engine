@@ -1,11 +1,10 @@
 """The Coaching Report: a numbered list of counted evidence, and three short sections that may only point at it.
 
-The app and the AI write in the same form. A sentence names evidence by its ID, such as {e3}, and never holds a number. `check`
+A sentence names evidence by its ID, such as {e3}, and never holds a number. `check`
 says what is wrong with a report, and `finish` puts the counts and the real names in. So no number on the page can come from anywhere
-but the evidence, whoever wrote the words.
+but the evidence. AI notes are kept apart from all of this: they are general, and hold no counts (`library.note`).
 """
 
-import json
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -19,7 +18,6 @@ from c9hack.analysis.screen import FIRST_RATE
 from c9hack.analysis.tells import ENOUGH_ROUNDS, wilson_low
 
 SECTIONS = ("evidence", "insight", "recommendation")
-TRIES = 2  # for the AI, before the page falls back to our own report
 MOST = 5  # bullets in a section
 LONGEST = 340  # characters in a bullet, before the counts go in
 OFTEN = 5, 1 / 4  # first deaths at one place, and their share of all, before we advise anything about it
@@ -31,7 +29,7 @@ NUMBER = (r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twel
           r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)")
 COUNTED = r"(?:rounds?|times?|match(?:es)?|games?|maps?|kills?|deaths?)"
 WHICH = r"(?:(?:more|other|new|newer|newest|latest|last|recent|early|earlier|straight|consecutive|different|separate|single|whole|pistol|gun|full|of the|of their|of our|their|our|the) )*"
-# Counts written as words. Words can hide a count in more ways than any list, so this catches the usual ones and the page still says "AI".
+# Counts written as words. Words can hide a count in more ways than any list, so this catches the usual ones. The AI notes are held to it too.
 SPELLED = re.compile(
     r"%|\bper ?cent\b|\b(?:thrice|dozens?|majority|coin[ -]?(?:flip|toss)|toss[ -]?up|tripled)\b|\bdoubled\b(?! up)|\b(?:double|triple) (?:the|that|what|their)\b"
     r"|(?<!first )(?<!second )(?<!each )\b(?:half|halves)\b(?![ -]?(?:buy|time))|\b(?:thirds|quarters|fifths|sixths|sevenths|eighths|ninths|tenths)\b"
@@ -145,7 +143,7 @@ def _rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, side: str, 
     return out
 
 
-# ---- the version without AI
+# ---- writing it
 
 def compare(ours: dict, others: dict) -> int:
     """1 or -1 when this team is clearly above or below other teams, else 0. Clearly: the usual rate is outside the 95% Wilson interval."""
@@ -156,7 +154,7 @@ def compare(ours: dict, others: dict) -> int:
 
 
 def write(facts: list[dict], side: str, us: bool) -> dict[str, list[dict]]:
-    """The three sections from our own counts, the habits and counters.toml. This is what a judge without a key sees."""
+    """The three sections from our own counts, the habits and counters.toml."""
     habits = [{f["part"]: f for f in facts if f["habit"] == n} for n in dict.fromkeys(f["habit"] for f in facts if f["habit"])]
     kinds = {k: {f["part"]: f for f in facts if f.get("kind") == k} for k in ("won", "first", "operator", "died")}
     held, faded = ([h for h in habits if h["earlier"]["verdict"] == v] for v in ("held up", "faded"))
@@ -338,7 +336,7 @@ def _less_often(h: dict, us: bool) -> dict:
     return bullet(f"Less time on {e['name']}{place}", f"It happens less often{place} now, so spend the time on something else.", later, e)
 
 
-# ---- what every report must pass, whoever wrote it
+# ---- what every report must pass
 
 def check(report: object, facts: list[dict], names: dict[str, str]) -> list[str]:
     """What is wrong with a report. An empty list means it may be shown."""
@@ -419,64 +417,3 @@ def filled(b: dict, facts: list[dict], names: dict[str, str], team: str) -> dict
     return {"label": real(b["label"]), "parts": parts, "verdicts": list(dict.fromkeys(f["verdict"] for f in used if f["verdict"])),
             "habits": list(dict.fromkeys(f["habit"] for f in used if f["habit"])),
             "rests_on": [{"about": real(f["about"]), "says": f["says"], "count": f"{f['n']}/{f['of']}", "basis": f["basis"]} for f in used]}
-
-
-# ---- the version with AI
-
-SYSTEM = f"""You write a one-page scouting report for a professional VALORANT coach. You get a numbered list of evidence that was counted \
-from real matches, and nothing else. Pick what matters most for this map and side, and say it plainly.
-
-Sections:
-- evidence: what happened. Every bullet puts at least one evidence ID in its text.
-- insight: what the evidence could mean. Word it as a reading ("may", "could", "suggests"), not as fact.
-- recommendation: what to practise or try. List the IDs it rests on. Our own counters are ideas you may use or improve.
-
-Rules, which are checked by a program:
-- Point to evidence by its ID in braces, such as {{e3}}. The app replaces it with the count in "shown_as", so write the sentence around that: \
-"They did it in {{e3}}."
-- Never write a number, a percentage or a count of your own, in digits or in words such as "half", "twice", "once", "every round", "most rounds" or "always". \
-In a recommendation, "always" and "every round" are fine for what the reader should do, not for what {OPPONENT} did. \
-Times and names that appear in the evidence, such as "in the first 20 seconds" or "Player 1", are fine as written.
-- Put IDs in the text only, not in labels. "evidence" lists every ID the bullet rests on.
-- Up to {MOST} bullets a section, each with a short label and one or two short sentences. Fewer good bullets beat more weak ones.
-- "result" says how a habit did in the newest matches. Put habits that held up first. Do not build a plan on one that faded or was not tested.
-- The data says where an ability was cast from, not where it went, and which weapon was held, not who paid for it. It cannot show what caused a win. \
-So do not write "landed", "bought", "paid for", "caused" or "proves".
-- "careful" names reasons to doubt a habit. Say the reason in any bullet that rests on that habit, and do not tell the coach to plan around it.
-- If a habit is now "from" another place, say so. It moved, it did not stop.
-- If the evidence is thin, say so.
-- Use the names given: "{OPPONENT}" for the team, or "they"."""
-
-SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": list(SECTIONS),
-    "properties": {s: {"type": "array", "items": {
-        "type": "object", "additionalProperties": False, "required": ["label", "text", "evidence"],
-        "properties": {"label": {"type": "string"}, "text": {"type": "string"}, "evidence": {"type": "array", "items": {"type": "string"}}},
-    }} for s in SECTIONS},
-}
-
-
-def message(facts: list[dict], map_name: str, side: str, us: bool) -> str:
-    """Exactly what is sent: counts, and map, agent, ability and place names. No team or player names, dates, coordinates or rounds."""
-    habits = {f["habit"]: f for f in facts if f["habit"]}
-    return json.dumps({
-        "reader": f"The coach of this team ({OPPONENT}), who wants to be harder to read" if us else f"A coach whose team plays against {OPPONENT}",
-        "team": OPPONENT, "map": map_name.capitalize(), "side_the_team_is_on": side,
-        "evidence": [{"id": f["id"], "what": ", ".join(filter(None, [f["about"], f.get("where"), f.get("when")])) + f" ({f['says']})",
-                      "shown_as": f"{f['n']}/{f['of']} {f['basis']}"}
-                     | ({"result": {"held up": "held up", "faded": "faded"}.get(f["verdict"], "not tested yet")} if f["verdict"] else {}) for f in facts],
-        "careful": [f"{f['name']}: {f['doubt']}" for f in habits.values() if f["doubt"]],
-        "our_counters": [f"{f['name']}: {f['counter']}" for f in habits.values() if f["counter"]],
-    }, ensure_ascii=False, indent=1)
-
-
-def with_ai(facts: list[dict], names: dict[str, str], first: str, ask: Callable[[list[dict]], object]) -> tuple[dict | None, list[str], list[str]]:
-    """The AI's report if it passes the check within its tries, every message sent, and what was wrong with the last try."""
-    sent: list[str] = []
-    wrong: list[str] = []
-    for _ in range(TRIES):
-        sent.append(first if not wrong else f"{first}\n\nAn earlier try was rejected. Write the report again without these mistakes:\n- " + "\n- ".join(wrong))
-        found = ask([{"role": "user", "content": sent[-1]}])
-        if not (wrong := check(found, facts, names)):
-            return found, sent, []
-    return None, sent, wrong

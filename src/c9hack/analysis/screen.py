@@ -6,7 +6,7 @@ import duckdb
 
 from c9hack.analysis import tells
 from c9hack.analysis.abilities import GROUP_OF
-from c9hack.analysis.library import counter
+from c9hack.analysis.library import counter, note
 from c9hack.analysis.tells import PARTS, Tell, player_has_left, wilson_low
 from c9hack.analysis.wording import COMMON, SIDE, WHEN, basis, nice, notes, player_name, subject
 from c9hack.config import OUR_TEAMS
@@ -175,6 +175,7 @@ def tell_card(db: duckdb.DuckDBPyConnection, tell: Tell, plan: tells.Split) -> d
                   "from": f"{tell.split.cut:%b %d}"},
         "verdict": tell.verdict, "notes": notes(db, tell) + ([other] if other else []), "same_spot": same_spot(tell, rounds), "moved": moved,
         "counter": _less_often(tell, moved) if tell.verdict == "faded" else counter(h, SIDE[tell.split.side], words),
+        "note": None if tell.verdict == "faded" else note(h.action, h.window, SIDE[tell.split.side]),
         "lost": {"rounds": sum(not r["won"] for r in done), "of": len(done)},
         "evidence": rounds,
         "spots": [[*spot, r["part"] == "later"] for r in done if r["map"] == plan.map for spot in r["spots"]],

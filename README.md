@@ -54,16 +54,14 @@ That covers Game Changers North America 2026. To add the other seven leagues and
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
-Everything runs on your computer, and nothing is uploaded unless you turn on AI.
+Everything runs on your computer, and nothing is uploaded.
 
 **Signing in.** A coach can make one account on the first run. It keeps a scrypt hash of the password in `derived/account.json`, never the password, and a session ends
 when the app stops. Forgot the password? Delete that file and reload the page. **Signing in does not make the app safe to host.** The demo button lets anyone in,
 the account does not protect the files on disk, and there is no encryption between browser and app. It answers this computer only. Keep it that way.
 
-**AI is optional.** Every page works without it. To let Claude also write a report, or a plan for a What If board, set your own key before
-starting the app: `export ANTHROPIC_API_KEY=...`. Then, only when you press **Write with AI**, **Our plan** or **Counter their setup**, the app sends Anthropic counts with map, agent,
-ability and place names. For a plan, it may ask our code for up to six more counts. It never sends team or player names, dates, positions or match files, and the page shows the exact text:
-the report's and a plan's first message before you ask, and any extra counts a plan looked up after it. Each press is billed to your key. Anthropic keeps requests to this model for 30 days.
+**AI notes.** Prep, What If and the Report show short notes marked **AI note**: what an ability does, what to watch for and what to practise. Claude wrote them ahead of time
+and they ship with the app. They are general, so they never speak about one team or hold a number. The app has no live AI: it needs no API key and sends nothing out.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -72,7 +70,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 |---|---|
 | **Dashboard** | How is Cloud9 doing? Every match, maps and sides won, and who beat us. Pick Cloud9 GC (2026) or the VCT team (2025). Add coming matches in [`events.toml`](src/c9hack/library/events.toml), and scores from after the data ends in [`results.toml`](src/c9hack/library/results.toml). |
 | **Opponents** | Who are they? Every team, its record and matches, then one match round by round, with kills, deaths and K/D. A heat map shows where a team or player gets kills and dies. |
-| **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it. |
+| **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it and an AI note about that ability. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
 | **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. Where our test found a board does not help predict something, it shows the normal rate and says so. |
@@ -93,6 +91,7 @@ view can be bookmarked.
   change any name in [`zone_names.toml`](src/c9hack/library/zone_names.toml).
 - Habits sit on the part of the round clock they belong to, not at an exact second.
 - Counters are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
+- AI notes are general advice too, in [`notes.toml`](src/c9hack/library/notes.toml). They say what an ability does, not what a team did, and hold no numbers.
 
 [How we count, and what we got wrong on the way](docs/METHODOLOGY.md) | [What the data sheets hold](docs/DATA_STUDY.md)
 
@@ -104,18 +103,18 @@ view can be bookmarked.
 
 [The story of that build-and-critique loop](AI_SHOWCASE.md), including what it got wrong.
 
-The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs two packages: DuckDB, and Anthropic's for the optional AI.
+The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs one package, DuckDB.
 Minimaps and agent portraits are Riot's. The report's small map uses our own outline, made from where players stood.
 
 ## Check our work
 ```sh
-uv run pytest                              # 676 tests; 15 are skipped without the match data
+uv run pytest                              # 805 tests; 16 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
 uv run python scripts/check_views.py       # recounts Utility, Operator and the heat map for every team, map and side
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
-uv run python scripts/check_report.py      # recounts the report's totals, and looks for names in what the AI would be sent
+uv run python scripts/check_report.py      # recounts the report's totals, and checks that every AI note fits its side and time
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
 uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds

@@ -11,18 +11,16 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 2. Never use `git add -A` or `git add .`. Run `sh scripts/check_no_data.sh` before committing.
 3. The judged build runs locally on the judge's own copy of the data. Never upload match data or
    files derived from it. A hosted demo needs the organizers' OK, a login and aggregates only.
-   One exception, approved by the owner on Dec 24, 2026: with an API key set, the coaching report and What If may send an AI
-   service counts and rates, with map, agent, ability and place names. Never raw events, database rows, coordinates, or player
-   or team names. The app must be fully usable without a key.
 4. Riot's minimaps and agent portraits are allowed: the owner says we have the rights (Dec 23, 2026). They are in
    `src/c9hack/static/riot/`, fetched by `scripts/fetch_riot_art.py`, and are not under our MIT license. No other Riot
    art, no Riot or VALORANT logo, no team logos, and no drawn scenery: the owner turned that down.
 5. Every number shown to a coach has its count beside it ("14/19 rounds").
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
-8. A probability must come from counted rounds, with its count beside it. AI may explain one, never make one up.
-9. All AI calls go through `src/c9hack/ai.py`, only when the coach presses a button. The key comes from `ANTHROPIC_API_KEY` each time: never store,
-   log or send it to the page. AI text names evidence by ID and never holds a number (`analysis/report.py`: `check`, then `finish`).
+8. A probability must come from counted rounds, with its count beside it.
+9. The app makes no AI calls: the owner replaced live AI with built-in notes on Dec 25, 2026. AI notes live in `src/c9hack/library/notes.toml`, are marked "AI note" wherever
+   they show, and hold no number, team or player name (`library.note`, `tests/test_notes.py`). `side` there is the side of the team with the habit; the reader plays against it.
+   A faded habit gets no note. The report's sentences name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`).
 
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.
@@ -82,5 +80,5 @@ when you normally would, and keep working if the user asked you to.
 Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.py` (standard library only, reachable
 from this computer only) and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
 Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
-may edit are in `src/c9hack/library/` (counters, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
+may edit are in `src/c9hack/library/` (counters, AI notes, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

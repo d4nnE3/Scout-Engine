@@ -24,6 +24,7 @@ that team's later matches. The app says whether it held up.
 
 **Changed on Dec 24, 2026:** the owner added AI (coaching report, What If plan, notes on probabilities), probabilities from
 counted rounds, and a sign-in for this computer. `docs/SCOUT_ENGINE_PROMPT.md` sets out how, and wins where the two differ.
+**Changed again on Dec 25, 2026:** the owner took live AI out. The app now ships with AI notes written ahead of time (`src/c9hack/library/notes.toml`).
 
 ### Hackathon requirements (Category 1 and bonus)
 

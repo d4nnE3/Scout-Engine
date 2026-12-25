@@ -1,5 +1,5 @@
 // One opponent (or Cloud9): its habits, one habit in detail, and every round behind it.
-import { chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
+import { AI_NOTE, aiNote, chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
 import { drawMap, smallMap } from "./map.js";
 import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
 import { boardOf } from "./whatif.js";
@@ -192,6 +192,7 @@ function onePanel(tell) {
       h("p", { class: "label" }, adviceLabel()), h("p", {}, namedFor(tell, tell.counter)),
       tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try this in What If?"),
       points(["Still lost:", `${teamName()} did this and lost the round ${of(tell.lost)} times. That does not show why.`])),
+    tell.note && h("section", { class: "ai-note" }, h("h3", {}, team().us ? "AI note, as an opponent would read it" : "AI note"), aiNote(tell.note), h("p", { class: "muted" }, AI_NOTE)),
     h("ul", { class: "notes" }, care.map((n) => h("li", { class: "care" }, title(n))), h("li", {}, title(patches))),
     h("p", { class: "foot" }, "Scroll down for every round. Arrow keys change habit."));
 }

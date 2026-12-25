@@ -1,8 +1,7 @@
 """The local web app: a small server from Python's standard library, reachable only from this computer.
 
-It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is AI for
-the coaching report and the What If board: with an API key set, and only when the coach presses the button, `ai.py` sends counts and
-rates with no team or player names in them.
+It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer: nothing here
+sends anything out. The AI notes were written ahead of time and ship with the app (`library/notes.toml`).
 """
 
 import json
@@ -16,15 +15,14 @@ from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from time import monotonic
 from types import SimpleNamespace
 from typing import NoReturn
 from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack import ai, signin
-from c9hack.analysis import board, board_test, library, places, plan, record, report, screen, tells, whatif
+from c9hack import signin
+from c9hack.analysis import board, board_test, library, places, record, report, screen, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import CHOICES, RAW, busiest, heat
@@ -43,9 +41,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
-QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "plan"}  # what the page may ask
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board"}  # what the page may ask
 SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
-WRITES = {"/api/report": "ai_report", "/api/plan": "ai_plan"}  # what it may ask the AI for
+NOTED = 3  # habits a report gives an AI note for
 
 
 class Problem(Exception):
@@ -139,33 +137,15 @@ class Answers:
         return found["name"], found["us"]
 
     def report(self, asked: dict[str, str]) -> dict:
-        """The report without AI, and what would be sent if the coach asked for one with it."""
+        """The coaching report from our own counts, and the AI notes for the habits that held up."""
         found, facts, names = self.brief(asked)
         name, us = self.about(found["team"])
-        words = report.message(facts, found["map"], asked["side"], us)
+        noted = [t for t in found["tells"] if t["verdict"] == "held up"][:NOTED]
+        notes = [{"name": " ".join(filter(None, [t["agent"], t["action"]])), **t["note"]} for t in noted]
         return {**{k: found[k] for k in ("map", "earlier", "checked", "any_map")},
                 "habits": [{k: t[k] for k in ("number", "zone", "place", "any_map")} | {"name": " ".join(filter(None, [t["agent"], t["action"]]))} for t in found["tells"]],
                 "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name),
-                "ai": {"on": bool(ai.key()), "model": ai.MODEL, "sends": sending([words])}}
-
-    def ai_report(self, asked: dict[str, str]) -> dict:
-        """The same report written by AI. The lock is let go before asking, so the rest of the app still works meanwhile."""
-        with self.lock:
-            found, facts, names = self.brief(asked)
-            name, us = self.about(found["team"])
-        words, sent = report.message(facts, found["map"], asked["side"], us), []
-
-        def ask(messages: list[dict]) -> object:
-            sent.append(messages[0]["content"])
-            return ai.ask(report.SYSTEM, messages, report.SCHEMA)
-
-        try:
-            written, _, wrong = report.with_ai(facts, names, words, ask)
-        except ai.NoAnswer as error:
-            return {"sections": None, "why": str(error), "sent": None if isinstance(error, ai.NotSent) else sending(sent)}
-        if not written:
-            return {"sections": None, "why": f"The AI's report did not pass our checks, twice. The last problem: {wrong[0]}", "sent": sending(sent)}
-        return {"sections": report.finish(written, facts, names, name), "why": "", "sent": sending(sent)}
+                "notes": [n for i, n in enumerate(notes) if n not in notes[:i]]}
 
     def area(self, map_name: str) -> Callable[[float, float], str] | None:
         return places.site_of(places.listed().get(map_name, []))
@@ -228,7 +208,13 @@ class Answers:
                 "agents": self.keep(("agents", on.map, on.team, on.side), lambda: board.agents(on.db, on.map, on.team, on.side)),
                 "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found,
                 "examples": whatif.examples(on.rounds, some.rounds, on.side, called), "habits": self.habits_for(asked, on.part, on.pieces),
-                "ai": {"on": bool(ai.key()), "model": ai.MODEL}}
+                "notes": self.notes_for(on.pieces, on.part, asked["side"])}
+
+    @staticmethod
+    def notes_for(pieces: list[board.Piece], part: str, side: str) -> list[dict]:
+        """The AI note for each ability or Operator of theirs on the board. An agent or a buy level on its own has none."""
+        used = dict.fromkeys((p.agent, p.ability if p.kind == "cast" else "operator") for p in pieces if p.theirs and p.kind in ("cast", "operator", "hold"))
+        return [{"name": " ".join(nice(x) for x in (agent, action) if x), **library.note(action, part, side)} for agent, action in used]
 
     def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
         """The opponent's habits in this part of the round, those on the board first."""
@@ -241,45 +227,6 @@ class Answers:
         rows = [t | {"on_board": (whatif.CODES[t["piece"]["kind"]], t["piece"]["agent"], t["piece"]["ability"], t["piece"]["zone"]) in on}
                 for t in found["tells"] if t["piece"] and board.PARTS[t["piece"]["part"]] == part]
         return sorted(({k: v for k, v in t.items() if k not in ("evidence", "spots", "notes")} for t in rows), key=lambda t: (not t["on_board"], t["number"]))
-
-    def desk(self, asked: dict[str, str]) -> tuple[plan.Desk, str, SimpleNamespace]:
-        """What the AI may use for this board, and the first message to it."""
-        on, mode = self.set_up(asked), asked.get("mode")
-        if mode not in plan.MODES:
-            raise Problem(HTTPStatus.BAD_REQUEST, "bad choice", "Choose our plan, or a counter to theirs.")
-        desk = plan.Desk(on.rounds, on.side, on.team, on.called, on.kits, lambda pieces, part: on.answer(pieces, part)[0], lambda part: self.habits_for(asked, part),
-                         [p["name"] for p in places.listed().get(on.map, [])])
-        return desk, plan.message(desk, on.pieces, on.part, mode, on.map), on
-
-    def plan(self, asked: dict[str, str]) -> dict:
-        """Exactly what would be sent first, for the coach to read before asking."""
-        with_board = self.desk(asked)[1]
-        return {"sends": plan_sending([with_board])}
-
-    def ai_plan(self, asked: dict[str, str]) -> dict:
-        """The AI's plan. The lock is only held while we count, so the rest of the app still works meanwhile."""
-        with self.lock:
-            desk, first, on = self.desk(asked)
-        until = monotonic() + plan.SECONDS
-
-        def use(name: str, about: dict) -> str:
-            with self.lock:
-                return desk.use(name, about)
-
-        messages: list[dict] = []
-
-        def ask(now: list[dict]) -> object:
-            nonlocal messages
-            messages = now
-            return ai.ask_with_lookups(plan.SYSTEM, now, plan.SCHEMA, list(plan.LOOKUP.values()), use, until, plan.LOOKUPS)
-
-        try:
-            written, _, wrong = plan.with_ai(desk, first, ask)
-        except ai.NoAnswer as error:
-            return {"plan": None, "why": str(error), "sent": None if isinstance(error, ai.NotSent) else plan_sending(plan.as_sent(messages))}
-        if not written:
-            return {"plan": None, "why": f"The AI's plan did not pass our checks, twice. The last problem: {wrong[0]}", "sent": plan_sending(plan.as_sent(messages))}
-        return {"plan": plan.finish(written, desk, on.name), "why": "", "sent": plan_sending(plan.as_sent(messages))}
 
     def utility(self, asked: dict[str, str]) -> dict:
         return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
@@ -382,20 +329,6 @@ class Answers:
                       suggest={"team": team, "map": other["maps"][0]["map"], "side": asked["side"]} if other else None)
 
 
-def sending(messages: list[str]) -> dict:
-    """What goes to the AI service, laid out for the coach to read. Each message is one try."""
-    return laid_out(ai.request(report.SYSTEM, [], report.SCHEMA), messages)
-
-
-def plan_sending(messages: list[str]) -> dict:
-    """The same for a plan. After the first message come the answers to what the AI looked up."""
-    return laid_out(ai.request(plan.SYSTEM, [], plan.SCHEMA, list(plan.LOOKUP.values())), messages)
-
-
-def laid_out(whole: dict, messages: list[str]) -> dict:
-    return {"instructions": whole.pop("system"), "messages": messages, "settings": json.dumps({k: v for k, v in whole.items() if k != "messages"}, indent=1)}
-
-
 def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
     """What the page needs to draw and name every map, and the place each square belongs to."""
     ground, starts, typed = ground_of(db), screen.starts(db), names(zones)
@@ -435,9 +368,10 @@ def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[in
 
 
 def names(zones: Zones) -> dict[str, dict[int, str]]:
-    """Reads both files people edit by hand, so a mistake in either gets its own message."""
+    """Reads the files people edit by hand, so a mistake in any of them gets its own message."""
     try:
         library.rules()
+        library.notes()
         return library.zone_names(zones)
     except (ValueError, KeyError, TypeError) as error:
         raise bad_file(error) from error
@@ -472,7 +406,7 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
             self.answer(url.query, found)
 
         def do_POST(self) -> None:
-            """Signing in and out, and asking the AI, which sends counts out and costs money. Another website must not be able to start either."""
+            """Signing in and out. Another website must not be able to start either."""
             url, origin, size = urlsplit(self.path), self.headers.get("Origin", ""), self.headers.get("Content-Length") or "0"
             body = self.rfile.read(min(int(size), 1 << 16)) if size.isdecimal() else b""
             if not self.ours():
@@ -481,11 +415,7 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 return self.send(HTTPStatus.FORBIDDEN, b"Only this app's own page may ask for that", ".txt")
             if url.path in ("/sign-in", "/sign-up", "/demo", "/sign-out"):
                 return self.sign(url.path, body)
-            if url.path.startswith("/api/") and self.who() is None:
-                return self.tell(HTTPStatus.UNAUTHORIZED, SIGNED_OUT)
-            if url.path not in WRITES:
-                return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
-            self.answer(url.query, lambda asked: getattr(answers.of(asked.get("league", "")), WRITES[url.path])(asked))
+            self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
 
         def token(self) -> str:
             return signin.token_in(self.headers.get("Cookie", ""), self.server.server_port)
