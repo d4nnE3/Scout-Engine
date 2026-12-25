@@ -35,7 +35,7 @@ class Season:
             for t in (a, b):
                 self.add("teams", series, game, t, names[t], wins[t], wins[t] == max(wins.values()))
             for n, (winner, attacker) in enumerate(rounds, 1):
-                self.add("rounds", series, game, n, winner, "opponentEliminated", False, None, None)
+                self.add("rounds", series, game, n, winner, "opponentEliminated", False, None, None, 60.0)
                 for t in (a, b):
                     self.add("round_teams", series, game, n, t, "attacker" if t == attacker else "defender", 20000 if t == a else 4000, 0, 0)
                     self.add("round_players", series, game, n, t, f"{t}-1", f"{t} one", "jett", [])

@@ -9,6 +9,7 @@ These are labels only: which rounds count, and every number, still come from the
 import re
 import tomllib
 from collections import Counter
+from collections.abc import Callable
 from heapq import heappop, heappush
 from math import atan2, degrees, dist
 from pathlib import Path
@@ -52,6 +53,15 @@ def of_spots(owner: dict[Cell, str], spots: list[list[int]]) -> str | None:
     if not owner or not spots:
         return None
     return most(Counter(at(owner, *spot) for spot in spots))
+
+
+def site_of(places: list[dict]) -> Callable[[float, float], str] | None:
+    """The site (A, B or C) a plant belongs to: the nearest one, since a spike can only be planted on a site. None when the map lists no sites.
+
+    The nearest named place of any kind will not do. On Lotus, one corner of B Site is nearer to C Link.
+    """
+    sites = {p["area"]: (p["x"], p["y"]) for p in places if p["name"] == f"{p['area']} Site"}
+    return (lambda x, y: min(sites, key=lambda s: (dist(sites[s], (x, y)), s))) if sites else None
 
 
 def at(owner: dict[Cell, str], x: float, y: float) -> str:

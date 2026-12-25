@@ -14,8 +14,8 @@ const answers = new Map(); // question -> the AI's answer, or "waiting", kept un
 let focusAfter = null;
 
 const sum = (counted) => h("mark", { title: `${counted.about}: ${counted.count} ${counted.basis}`.trim() }, counted.count);
-const text = (parts) => parts.map((p) => (typeof p === "string" ? p : [sum(p), p.basis && ` ${p.basis}`]));
-const chips = (verdicts) => [...new Map(verdicts.map((v) => VERDICT[v] ?? ["unsure", "Not tested yet"])).entries()].map(([tone, words]) => h("span", { class: `verdict ${tone}` }, words));
+export const text = (parts) => parts.map((p) => (typeof p === "string" ? p : [sum(p), p.basis && ` ${p.basis}`]));
+export const chips = (verdicts) => [...new Map(verdicts.map((v) => VERDICT[v] ?? ["unsure", "Not tested yet"])).entries()].map(([tone, words]) => h("span", { class: `verdict ${tone}` }, words));
 
 function item(b, name) {
   return h("li", {},
@@ -25,7 +25,7 @@ function item(b, name) {
 }
 
 /** Each habit or total once, with its counts after it. */
-const rests = (used) => [...Map.groupBy(used, (r) => r.about)].map(([about, counts], i) => [i > 0 && "; ", `${about}: `,
+export const rests = (used) => [...Map.groupBy(used, (r) => r.about)].map(([about, counts], i) => [i > 0 && "; ", `${about}: `,
   counts.map((r, n) => [n > 0 && ", ", h("b", {}, r.count), ` ${n > 0 && r.basis === counts[0].basis ? "" : `${r.basis} `}${r.says}`])]);
 
 async function write() {
@@ -49,7 +49,7 @@ async function write() {
 }
 
 /** Everything that leaves this computer, word for word. */
-function sending(sent, words) {
+export function sending(sent, words) {
   return h("details", { class: "sent" }, h("summary", { class: "lively" }, words),
     points(["Not in it:", "team names, player names, dates, coordinates or single rounds."], ["Goes to:", `Anthropic, for the model ${state.data.ai.model}.`]),
     sent.messages.map((m, i) => [h("h4", {}, sent.messages.length > 1 ? `Evidence, try ${i + 1}` : "Evidence"), h("pre", { tabindex: 0 }, m)]),

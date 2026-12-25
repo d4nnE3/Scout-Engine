@@ -164,6 +164,49 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
   "bought", "caused"). It gets one more try, then ours is shown. Digits, sources and IDs are checked fully. Words are checked against a
   list, so an unusual phrase could slip through, and no check can judge whether the AI's reading is wise. That is why it is labelled as AI's.
 
+**The What If board** finds past rounds that look like a situation the coach sets up, and says what happened in them.
+- A piece is a condition on a round: an agent seen in a zone, an ability cast from a zone, an Operator at round start, or a buy level.
+  "Seen" means the zone a player stood in when the round went live, or, later on, every zone they were in at any event while alive. A player
+  must be alive to be seen, so later parts of the round lean toward whoever is still up.
+- A round can match a part only if it was still being played when that part began.
+- We want 20 rounds. We try this opponent, then the whole league. With too few, we drop one condition at a time and try both again, in this order: where an agent was
+  seen, buy level, Operator, where an ability was cast from, that it was cast, that the agent was played. Within a kind, the piece placed last goes
+  first. The page lists what was matched and what was ignored.
+- Each result shows its count, its matches, a 95% range, and the normal rate: every team's rounds on that map and side that got that far. A site is counted out of
+  plants, and a next cast out of rounds with that agent. With fewer than 10 rounds there is no rate, only the count.
+- A plant counts for the nearest of the map's sites, and only if it came before the round was won. Plants are counted over the whole round, so after 40 s the
+  spike is often down already. The page says so.
+- Small samples are pulled toward the normal rate: (count + m x normal) / (rounds + m). Older matches chose m for each result.
+- "Our side" is whoever played this opponent in those rounds, mostly not Cloud9.
+
+**Does the board predict anything?** Mostly not, and the page says so. We fixed the method first. Then the oldest 80% of Game Changers NA 2026 matches
+made the estimates and the newest 17 matches scored them, once, against the normal rate. Lower Brier scores are better:
+
+| Result | Part of the round | Board | Normal rate | Difference (95% range) |
+|---|---|---|---|---|
+| What they cast next | Before it starts | 0.5499 | 0.5633 | -0.0134 (-0.0230 to -0.0041) |
+| Who wins | 20 to 40 s | 0.2474 | 0.2480 | -0.0006 (-0.0011 to -0.0002) |
+
+- For everything else (who wins in the other parts, plants, site, next kill, later casts) the board did no better. There the page shows the normal rate
+  and says the board did not help. From a 20 to 40 s board, it was slightly worse at predicting the next casts.
+- The second row passes our rule but is too small to matter. With 19 results tested, one that small could also be luck.
+- **What the test did not try.** Its boards were small: one ability of theirs, alone or with one of their agents, or one or two of their pieces with one of our agents, all in a
+  place. It never tried our abilities, only our pieces, one of their agents alone, more pieces, buy levels, any kind of Operator, a piece with no place, or an empty board. For those the page says "not tested" and shows both counts. A critic's quick look
+  suggests that buy levels do say something about who wins. That look used the newest matches, so it needs a proper test before the page may rely on it.
+- The strength for next casts was chosen on each strength's own five casts, which is a weakness. The final score is fair: board and normal rate are scored on the same casts.
+- Zones are drawn from all matches, the newest 17 included. No result is in them, but they are not blind to where players stood.
+- As a check on the test itself, we planted a real effect in made-up rounds and it was found in all four parts. Coin flips were never "found".
+- A coach may add 2025 matches. They only ever join the whole league, never this opponent. With them on, the board beats the normal rate for one result: the site,
+  after 40 s (0.5362 against 0.5793). It no longer does for next casts. We first wrote that 2025 improved those too. That was wrong: each version had been scored on
+  its own five casts, and on the same casts 2025 makes them slightly worse.
+- Every other league has its own test, and the page shows what helped there. Japan and Korea were tested on only 3 matches each, so the page
+  warns that it may be luck. A board beat the normal rate for nothing in Korea.
+- Rounds in one match are alike, so the ranges come from redrawing whole matches.
+- These rounds looked alike. That never shows that a setup won or lost them.
+
+**The AI's plan** for a board follows the report's rules: every point names its evidence, and the app puts in the counts. It may look up at most six
+more counts from our own code, never the database. When it uses a count our test could not predict, it must also give the normal rate, or the plan is rejected.
+
 **Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them: a Brazilian team
 is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or
 without the others. VCT Americas 2025 positions were recorded once a second, so its places are less precise.

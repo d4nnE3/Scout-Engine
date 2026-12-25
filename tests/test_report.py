@@ -225,7 +225,7 @@ def test_a_move_inside_one_place_says_so():
     tell = {"number": 1, "player": None, "agent": "Chamber", "action": "Trademark", "zone": 3, "place": "A Garden", "group": "trap", "when": "before the round starts",
             "needs": None, "verdict": "faded", "counter": "", "dependable": False, "moved": [{"zone": 4, "place": "A Garden", "rounds": 13, "of": 16}],
             "basis": "rounds with Chamber", "doubt": None, "earlier": {"rounds": 20, "of": 30}, "later": {"rounds": 0, "of": 16}, "others": {"rounds": 1, "of": 80}}
-    [found] = advice([{"id": f"e{n}", **f} for n, f in enumerate(report._habit(tell, {}, str), 1)])
+    [found] = advice([{"id": f"e{n}", **f} for n, f in enumerate(report.of_habit(tell, {}, str), 1)])
     assert found["text"] == "It came from another part of A Garden in {e4} lately, and from the old spot in {e2}. Check all of A Garden, not only the old spot."
 
 
@@ -263,7 +263,7 @@ def test_what_is_sent_has_no_names_and_no_dates():
             "needs": None, "verdict": "held up", "counter": "Shoot it.", "dependable": False, "moved": [], "basis": "rounds on Fade",
             "doubt": "Played Sova on Haven since Jul 20, not Fade", "earlier": {"rounds": 5, "of": 9}, "later": {"rounds": 3, "of": 4}, "others": {"rounds": 1, "of": 8}}
     names = {}
-    facts = [{"id": f"e{n}", **f} for n, f in enumerate(report._habit(tell, names, str), 1)]
+    facts = [{"id": f"e{n}", **f} for n, f in enumerate(report.of_habit(tell, names, str), 1)]
     said = report.message(facts, "haven", "attack", False)
     assert names == {"Player 1": "leelee"} and "leelee" not in said and "Jul" not in said
     assert json.loads(said)["careful"] == ["Player 1: Fade Prowler: Played Sova on Haven lately, not Fade"]

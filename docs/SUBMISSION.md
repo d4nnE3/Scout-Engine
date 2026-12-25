@@ -18,6 +18,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Prep:** habits marked on the map and on the round clock, each with its count, whether it held up, and every round behind it
 - **Utility:** where and when each ability is cast from, with placed devices first
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and forward or deep over time
+- **What If?:** set up a situation on the map and see what happened in past rounds like it, with a tested rule for when that says more than the normal rate
 - **Us:** the same check on Cloud9, to see how predictable we are
 - **Report:** what happened, what it could mean and what to try, ready to print for the room
 - **Filters:** player, agent, patch, usual five agents, ability and weapon

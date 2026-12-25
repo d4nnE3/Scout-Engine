@@ -106,3 +106,32 @@ def test_a_swap_after_the_win_changes_nothing():
     feed.seen(50, 4.0), feed.won(1, RED, 60), feed.seen(62, 5.0, worth=3900)
     feed.seen(63, 6.0, items=["vandal"], kind=ROUND_END, worth=3900)
     assert follow(feed) == ("round won", 30, [(0, 1.0), (20, 4.0)])
+
+
+# ---- where everyone was seen, for the What If board
+
+def squares(feed, who="1"):
+    [rnd] = build("s", feed.lines, {}, with_holds=True).rounds
+    return rnd.ended, sorted((part, x) for player, part, x, _ in rnd.seen if player == who)
+
+
+def test_where_players_were_seen_by_part_of_the_round():
+    feed = Feed()
+    feed.start(1, 0), feed.live(1, 30)
+    feed.seen(49.9, -5.0), feed.seen(50, -5.0), feed.seen(70, -5.0), feed.won(1, RED, 80), feed.seen(81, 5.0)
+    # Setup is where they stood as it went live. After the win nothing counts.
+    assert squares(feed) == (50, [("0-20s", -1), ("0-20s", 0), ("20-40s", -1), ("40s+", -1), ("setup", 0)])
+
+
+def test_a_dead_player_is_not_seen():
+    feed = Feed()
+    feed.start(1, 0), feed.live(1, 30)
+    feed.seen(40, -5.0), feed.kill("1", 45), feed.seen(55, -5.0), feed.won(1, BLUE, 60)
+    assert squares(feed)[1] == [("0-20s", -1), ("0-20s", 0), ("setup", 0)]
+    assert ("20-40s", 0) in squares(feed, "2")[1]
+
+
+def test_a_parked_player_is_not_seen_anywhere():
+    feed = Feed()
+    feed.start(1, 0), feed.live(1, 30), feed.seen(40, -50000.0), feed.won(1, RED, 60)
+    assert all(x == 0 for _, x in squares(feed)[1])

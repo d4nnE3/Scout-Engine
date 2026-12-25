@@ -38,6 +38,7 @@ GROUND_CM = 150
 NEAR_FRAME_MS = 500  # the supplement's own limit for a usable movement sample
 JUMP_CM_PER_S = 1500  # faster than any player runs, so a teleport or dash happened between the samples
 FOLLOWED_WEAPONS = ("operator", "odin")
+PARTS = ((20, "0-20s"), (40, "20-40s"), (inf, "40s+"))  # seconds into the live round. "setup" comes before them
 PRIMARIES = {
     "ares", "bucky", "bulldog", "guardian", "judge", "marshal", "odin", "operator", "outlaw", "phantom",
     "spectre", "stinger", "vandal",
@@ -111,9 +112,12 @@ class Round:
     winner: str | None = None
     win_type: str | None = None
     start_spots: dict[str, list[tuple[float, float]]] = field(default_factory=dict)  # by side
+    ended: float = 0.0  # seconds from going live to the win
     planted: bool = False
     planted_at: tuple[float, float] | None = None  # None with planted=True: GRID gave no position
     holds: list[Hold] = field(default_factory=list)  # only filled when asked for
+    # Squares (GROUND_CM wide) each living player was seen in, by part of the round. "setup" is where they stood as it went live.
+    seen: set[tuple[str, str, int, int]] = field(default_factory=set)
     kills: list[Kill] = field(default_factory=list)
     other_deaths: list[tuple[str, str]] = field(default_factory=list)  # who died, and "self" or "team"
 
@@ -426,6 +430,21 @@ def _follow_one(
     return Hold(player.id, player.team_id, weapon, (group[end].at - rnd.live_at).total_seconds(), ended, on)
 
 
+def _squares(group: list[_Record], live: int, won: int, rnd: Round) -> set[tuple[str, str, int, int]]:
+    """Where each player was at any event while alive, up to the one that won the round. No event nearby means no square, not that nobody was there."""
+    out = {(p.id, "setup", p.x, p.y) for p in rnd.players.values() if p.x is not None}
+    gone: set[str] = set()
+    for r in group[max(live - 1, 0) : won]:
+        if r.type in DEATHS:
+            gone.add(r.event["player"])
+        if r.type != SEEN or r.at < rnd.live_at:
+            continue
+        seconds = (r.at - rnd.live_at).total_seconds()
+        part = next(name for end, name in PARTS if seconds < end)
+        out |= {(who, part, x, y) for who, (x, y) in r.event["where"].items() if who in rnd.players and who not in gone and who != r.event["died"]}
+    return {(who, part, int(x // GROUND_CM), int(y // GROUND_CM)) for who, part, x, y in out if on_map(x, y, rnd.bounds)}
+
+
 def _add_deaths(group: list[_Record], won: int, rnd: Round, match: Match) -> None:
     """Kills and other deaths in one round, in the order they happened."""
     for i, record in enumerate(group):
@@ -478,6 +497,8 @@ def build(
         for i, record in enumerate(group):
             if record.type == ROUND_WON:
                 rnd.winner, rnd.win_type, won_at = record.event["team"], record.event["how"], i
+            if i > won_at:
+                continue  # a plant after the round was won decides nothing, so it is not counted
             if record.type in (PLANT, TEAM_PLANT):
                 rnd.planted = True
             if record.type == PLANT and record.event["position"]:
@@ -490,8 +511,10 @@ def build(
             continue
         match.rounds.append(rnd)
         live_index = group.index(live)
+        rnd.ended = (group[won_at].at - rnd.live_at).total_seconds()
         if with_holds:
             rnd.holds = _follow(group, live_index, won_at, rnd)
+            rnd.seen = _squares(group, live_index, won_at, rnd)
         _add_deaths(group, won_at, rnd, match)
         for i, record in enumerate(group):
             if record.type != CAST:

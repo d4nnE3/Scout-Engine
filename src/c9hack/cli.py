@@ -11,6 +11,7 @@ import duckdb
 
 from c9hack.analysis import league as whole_league
 from c9hack.analysis import places, tells
+from c9hack.analysis.board_test import saved
 from c9hack.analysis.screen import evidence_rounds
 from c9hack.analysis.spot_map import SIDE_WORD, render
 from c9hack.analysis.wording import count, evidence, notes, subject
@@ -22,7 +23,7 @@ from c9hack.pipeline.sheets import read_sheet, valid_games
 from c9hack.pipeline.store import build_store, open_store, report
 from c9hack.pipeline.study import run_study, to_markdown
 from c9hack.pipeline.update import CannotUpdate, look, size, take
-from c9hack.server import drawing, serve
+from c9hack.server import Answers, drawing, serve
 
 
 DEMO = "/?view=prep&team=52324&map=haven&side=defense"  # FlyQuest Red on Haven, before they met Cloud9
@@ -67,6 +68,9 @@ def read_league(data: Path, league: League) -> list[str]:
     print(text)
     if read or not (folder / "held-up.json").is_file():
         whole_league.save(_open_tells(league)[0], folder)
+    for each in LEAGUES:  # a season that another league can add to its board changes that league's test too
+        if (each.folder(DERIVED) / "matches.duckdb").is_file() and (each is league or each.wider == league.id) and (read or not saved(each.folder(DERIVED))):
+            Answers(league=each).test_board()
     print(f"Updated {len(read)} matches in {time.perf_counter() - began:.0f} seconds; the rest had not changed.")
     print(f"Wrote {path} and {out}. They hold match data, so keep them on this computer.")
     return read

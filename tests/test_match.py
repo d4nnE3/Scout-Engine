@@ -178,6 +178,13 @@ def test_a_teleport_uses_the_position_before_it():
     assert cast_position(row, None) == (600, 0, "interpolated")
 
 
+def test_a_plant_after_the_round_was_won_is_not_counted():
+    feed = Feed()
+    feed.start(1, 0), feed.live(1, 30), feed.won(1, RED, 60), feed.add("player-completed-plantBomb", "1", "bomb", 61, {"game": {"position": {"x": 5, "y": 5}}})
+    feed.add("team-completed-plantBomb", RED, "bomb", 61)
+    assert [(r.planted, r.planted_at) for r in build("s", feed.lines, {}).rounds] == [(False, None)]
+
+
 def test_a_plant_by_an_unnamed_player_still_counts_as_a_plant():
     feed = Feed()
     feed.start(1, 0), feed.live(1, 30), feed.add("team-completed-plantBomb", RED, "bomb", 50), feed.won(1, RED, 60)

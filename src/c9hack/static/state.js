@@ -3,10 +3,10 @@ import { title } from "./dom.js";
 
 export const screen = document.getElementById("screen");
 export const state = { leagues: null, all: null, data: null };
-export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", utility: "Utility", operator: "Operator", report: "Report", us: "Us" };
+export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", utility: "Utility", operator: "Operator", whatif: "What If?", report: "Report", us: "Us" };
 export const START = { view: "dashboard", league: "gc-na-2026", team: "52324", map: "haven", side: "defense" };
 /** Choices that belong to one team and map. */
-export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "" };
+export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "", board: "", wide: "" };
 export const FILTERS = ["player", "agent", "patch", "five"];
 
 export const league = (id = here().league) => state.leagues?.find((x) => x.id === id);
@@ -22,7 +22,7 @@ function first() {
 export function here() {
   const start = first();
   const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "",
-    of: "", who: "", half: "", rounds: "", tab: "", show: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
+    of: "", who: "", half: "", rounds: "", tab: "", show: "", board: "", wide: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
   if (now.view === "print") now.view = "report"; // its old name, in saved addresses
   if (!VIEWS[now.view]) now.view = "dashboard";
   // The Dashboard is about Cloud9, so it only opens on a league a Cloud9 team played in.

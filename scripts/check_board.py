@@ -1,0 +1,260 @@
+"""Answer varied What If boards again from the raw feeds, and compare every number with what the app says.
+
+Reads the feeds with check_build.py and check_kills.py, and keeps each round as plain sets, so none of the app's queries or matching is used.
+It shares three things with the app: the zone shapes, the names and points of places, and the list of abilities that count.
+The site of a plant is worked out another way: the app takes the nearest site in a straight line, and this one by walking.
+Also times the answers. Run after `c9hack build`: uv run python scripts/check_board.py [league] [boards]
+"""
+
+import json
+import sys
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from random import Random
+from time import perf_counter
+
+from check_build import folder_of, raw
+from check_kills import recount
+from check_tells import low_end, sheet, window
+
+from c9hack.analysis import places
+from c9hack.analysis.abilities import GROUP_OF
+from c9hack.pipeline.leagues import BY_ID
+from c9hack.server import Answers
+
+PARTS = ["setup", "0-20s", "20-40s", "40s+"]
+STARTS = {"setup": 0, "0-20s": 0, "20-40s": 20, "40s+": 40}
+FLIP = {"attacker": "defender", "defender": "attacker"}
+EARLIER = {"gc-na-2026": "gc-na-2025"}
+NAMES = {"kay/o": "KAY/O", "frag-ment": "FRAG/ment", "flash-drive": "FLASH/drive", "zero-point": "ZERO/point"}
+
+
+def call(raw_id: str) -> str:
+    return NAMES.get(raw_id) or raw_id.replace("-", " ").capitalize()
+
+
+def read(league: str, zones: dict, area: dict) -> dict[str, list[dict]]:
+    """Every round by map, oldest first: for each side, sets of what was true."""
+    ids = {r["series_id"]: r["scheduled_start"] for r in sheet("val/series.csv") if r["event"].startswith(f"{BY_ID[league].region} - ") and r["event"].endswith(BY_ID[league].year)}
+    games = {g["game_id"]: g for g in sheet("meta/games.csv") if g["series_id"] in ids and g["session_valid"] == "True"}
+    used = sorted({g["series_id"] for g in games.values()})
+    with ProcessPoolExecutor() as pool:
+        feeds, killed = list(pool.map(raw, used)), dict(pool.map(recount, used))
+    rounds = {}
+    for feed, series in zip(feeds, used, strict=True):
+        for game, n, winner, _, planted, x, y, ended in feed["rounds"]:
+            m = games[game]["map"].lower()
+            rounds[game, n] = {"map": m, "start": ids[series], "series": series, "game": game, "order": int(games[game]["game_number"]), "n": n, "winner": winner, "ended": ended,
+                               "planted": planted, "site": area[m](x, y) if planted and x is not None and m in area else None, "sides": {}, "kills": []}
+        side_of = {}
+        for game, n, team, side, worth, *_ in feed["teams"]:
+            rounds[game, n]["sides"][side] = {"team": team, "worth": worth / 5, "played": set(), "gun": set(), "cast": set(), "held": set(), "seen": set()}
+            side_of[game, n, team] = side
+        who = {}
+        for game, n, team, player, _, agent, items in feed["players"]:
+            r = who[game, n, player] = rounds[game, n]["sides"][side_of[game, n, team]], agent, side_of[game, n, team]
+            r[0]["played"].add(agent)
+            if "operator" in items.split():
+                r[0]["gun"].add(agent)
+
+        def zone(game: str, cell: tuple) -> int:
+            return zones.get(games[game]["map"].lower(), {}).get(cell, 0)
+
+        for _, game, n, _, player, _, agent, ability, seconds, phase, x, y, _ in feed["casts"]:
+            if phase != "after" and ability in GROUP_OF:
+                who[game, n, player][0]["cast"].add((agent, ability, "setup" if phase == "setup" else window(seconds), zone(game, (int(x // 150), int(y // 150)))))
+        for game, n, player, gun, seconds, x, y in feed["positions"]:
+            if gun == "operator":
+                who[game, n, player][0]["held"].add((window(seconds), zone(game, (int(x // 150), int(y // 150)))))
+        for game, n, player, part, cx, cy in feed["seen"]:
+            who[game, n, player][0]["seen"].add((who[game, n, player][1], part, zone(game, (cx, cy))))
+        for game, n, seconds, killer, *_ in killed[series]["kills"].values():
+            if (game, n) in rounds and seconds <= rounds[game, n]["ended"]:
+                rounds[game, n]["kills"].append((seconds, who[game, n, killer][2]))
+    out = defaultdict(list)
+    for r in sorted((r for r in rounds.values() if r["game"] in games), key=lambda r: (r["start"], r["series"], r["order"], r["n"])):
+        same = [x for x in out[r["map"]] if x["game"] == r["game"]]
+        swapped = same and {s: t["team"] for s, t in same[0]["sides"].items()} != {s: t["team"] for s, t in r["sides"].items()}
+        r["swapped"] = swapped
+        pistol = not same or (swapped and not same[-1]["swapped"] and not any(x["swapped"] for x in same))
+        for t in r["sides"].values():
+            w = t["worth"]
+            t["buy"] = "Pistol round" if pistol else "Full buy" if w >= 3900 else "Half buy" if w >= 2600 else "Eco" if w >= 1500 else "Save"
+        out[r["map"]].append(r)
+    return out
+
+
+def holds(r: dict, piece: dict, level: int, part: str, side: str) -> bool:
+    """Whether a round meets a piece, loosened this far."""
+    t = r["sides"][side if piece["theirs"] else FLIP[side]]
+    kind, agent, zone = piece["kind"], piece["agent"], piece["zone"]
+    if kind == "b":
+        return level > 0 or t["buy"] == agent
+    if kind == "h":
+        return [(part, zone) in t["held"], bool(t["gun"]), True][level]
+    if kind == "o" and not agent:
+        return level > 0 or bool(t["gun"])
+    strict = {"a": [], "s": [(agent, part, zone) in t["seen"]], "o": [agent in t["gun"]],
+              "c": [(agent, piece["ability"], part, zone) in t["cast"], any(c[:3] == (agent, piece["ability"], part) for c in t["cast"])]}[kind]
+    return [*strict, agent in t["played"], True][level]
+
+
+# When each piece gives something up, as the method says: 1 seen, 2 buy, 3 Operator, 4 where it was cast, 5 that it was cast, 6 the agent.
+GIVES = {"s": (1, 6), "b": (2,), "o": (3, 6), "h": (1, 3), "c": (4, 5, 6), "a": (6,)}
+
+
+def matching(rounds: list[dict], team: str, side: str, pieces: list[dict], part: str, now: set[str]) -> tuple:
+    league = [r for r in rounds if STARTS[part] == 0 or r["ended"] > STARTS[part]]
+    theirs = [r for r in league if r["sides"][side]["team"] == team and r["series"] in now]
+    levels = [int(p["kind"] == "c" and not p["zone"]) for p in pieces]
+    drops = sorted((order, -i) for i, p in enumerate(pieces) for order in ((3,) if p["kind"] == "o" and not p["agent"] else GIVES[p["kind"]][levels[i]:]))
+    exact = None
+    for drop in [None, *drops]:
+        if drop:
+            levels[-drop[1]] += 1
+        found = [[r for r in pool if all(holds(r, p, n, part, side) for p, n in zip(pieces, levels, strict=True))] for pool in (theirs, league)]
+        exact = exact or tuple(map(len, found))
+        for scope, some in zip(("opponent", "league"), found, strict=True):
+            if len(some) >= 20:
+                return some, league, scope, levels, exact
+    return found[1], league, "league", levels, exact
+
+
+def given_up(pieces: list[dict], levels: list[int], names: dict[int, str]) -> list[str]:
+    out, last = [], {"s": 2, "o": 2, "c": 3, "a": 1}
+    asked_for = {(p["theirs"], p["agent"]) for p, level in zip(pieces, levels, strict=True) if p["kind"] in last and p["agent"] and level < last[p["kind"]]}
+    for p, level in zip(pieces, levels, strict=True):
+        if p["kind"] in last and p["agent"] and level == last[p["kind"]] and (p["theirs"], p["agent"]) in asked_for:
+            level -= 1  # another piece still asks for this agent, so only what this piece added was dropped
+            if not level:
+                continue
+        whose = "their" if p["theirs"] else "our"
+        thing, start = f"{whose} {call(p['agent'])}", int(p["kind"] == "c" and not p["zone"])
+        said = {"b": [f"{whose} buy level: {p['agent'].lower()}"], "s": [f"where {thing} was seen", thing], "o": [f"{thing}'s Operator", thing] if p["agent"] else [f"{whose} Operator"],
+                "a": [thing], "h": [f"where {whose} Operator was seen", f"{whose} Operator"], "c": [f"where {thing} {call(p['ability'])} came from", f"{thing} {call(p['ability'])}", thing]}[p["kind"]]
+        if level > start:
+            out.append(said[level - 1])
+    return list(dict.fromkeys(out))
+
+
+def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part: str, now: set[str], test: dict, names: dict[int, str]) -> dict:
+    some, league, scope, levels, exact = matching(rounds, team, side, pieces, part, now)
+    ours = FLIP[side]
+    # The shapes of board the test tried: their pieces, then ours. A piece with no place was never in it.
+    shape = "".join(sorted(p["kind"] for p in pieces if p["theirs"])) + "/" + "".join(sorted(p["kind"] for p in pieces if not p["theirs"]))
+    in_test = shape in {"c/", "cs/", "c/s", "s/s", "cc/s", "cs/s", "ss/s"} and all(p["zone"] for p in pieces)
+
+    def row(event: str, could, did) -> dict:
+        a, b = [r for r in some if could(r)], [r for r in league if could(r)]
+        k, n, nk, nn = sum(map(did, a)), len(a), sum(map(did, b)), len(b)
+        out = {"k": k, "n": n, "matches": len({r["series"] for r in a}), "normal": {"k": nk, "n": nn}}
+        if nn:
+            out["normal"] |= {"rate": round(100 * nk / nn), "low": round(100 * low_end(nk, nn)), "high": round(100 * (1 - low_end(nn - nk, nn))),
+                              "matches": len({r["series"] for r in b})}
+        if n < 10 or not nn:
+            return out | {"uses": "too few"}
+        if not in_test:
+            return out | {"uses": "untested"}
+        if not test["events"].get(event, {}).get(part, {}).get("helped"):
+            return out | {"uses": "normal"}
+        m = test["strength"][event]
+        k2, n2 = k + m * nk / nn, n + m
+        return out | {"uses": "board", "rate": round(100 * k2 / n2), "low": round(100 * low_end(k2, n2)), "high": round(100 * (1 - low_end(n2 - k2, n2)))}
+
+    def first(r: dict) -> str | None:
+        late = [k for k in r["kills"] if STARTS[part] == 0 or k[0] >= STARTS[part]]
+        return min(late, key=lambda k: k[0])[1] if late else None  # the feed's order settles a tie
+
+    casts = []
+    if part != PARTS[-1]:
+        after = PARTS[PARTS.index(part) + 1]
+        got_there = lambda r: STARTS[after] == 0 or r["ended"] > STARTS[after]  # noqa: E731
+        m = test["strength"]["casts"]
+        for agent, ability, zone in {(c[0], c[1], c[3]) for r in league for c in r["sides"][side]["cast"] if c[2] == after and c[3]}:
+            x = row("casts", lambda r: got_there(r) and agent in r["sides"][side]["played"], lambda r: (agent, ability, after, zone) in r["sides"][side]["cast"])
+            if x["normal"]["k"] >= 5 and x["n"] >= 10:
+                share = (x["k"] + m * x["normal"]["k"] / x["normal"]["n"]) / (x["n"] + m)
+                casts.append((-share, (agent, ability, zone), {"agent": call(agent), "ability": call(ability), "zone": zone, "place": names[zone]} | x))
+    return {"scope": scope, "rounds": len(some), "matches": len({r["series"] for r in some}), "exact": {"opponent": exact[0], "league": exact[1]},
+            "ignored": given_up(pieces, levels, names), "events": {
+                "win": row("win", lambda r: True, lambda r: r["winner"] == r["sides"][ours]["team"]), "plant": row("plant", lambda r: True, lambda r: r["planted"]),
+                "kill": row("kill", lambda r: first(r) is not None, lambda r: first(r) == ours),
+                "site": [{"site": s} | row("site", lambda r: r["site"] in ("A", "B", "C"), lambda r, s=s: r["site"] == s) for s in "ABC" if any(r["site"] == s for r in rounds)],
+                "casts": [x for *_, x in sorted(casts, key=lambda c: (round(c[0], 12), c[1]))[:5]]}}
+
+
+def make(rounds: list[dict], pick: Random, zones: list[int], size: int) -> tuple[str, str, str, list[dict]]:
+    """A board: mostly things that really happened together in one round, sometimes a stray place."""
+    part = pick.choice(PARTS)
+    r = pick.choice([r for r in rounds if r["ended"] > STARTS[part]])
+    side = pick.choice(list(FLIP))
+    pieces, placed = [], set()
+    for _ in range(size):
+        theirs = pick.random() < 0.65
+        t, kind = r["sides"][side if theirs else FLIP[side]], pick.choices("scohba", (4, 5, 1, 1, 1, 1))[0]
+        p = {"theirs": theirs, "kind": kind, "agent": "", "ability": "", "zone": 0}
+        if kind == "b":
+            p["agent"] = t["buy"]
+        elif kind == "a":
+            p["agent"] = pick.choice(sorted(t["played"]))
+        elif kind == "h":
+            p["zone"] = pick.choice(zones)
+        elif kind == "o":
+            p["agent"] = pick.choice(["", *sorted(t["gun"] or t["played"])])
+        else:
+            found = sorted(x for x in t["seen" if kind == "s" else "cast"] if x[-2] == part and x[-1])
+            if not found:
+                continue
+            agent, *ability, _, zone = pick.choice(found)
+            p |= {"agent": agent, "ability": ability[0] if ability else "", "zone": pick.choice([zone] * 5 + [pick.choice(zones)] + ([0] if ability else []))}
+        once = (theirs, kind, p["agent"] if kind == "s" else "") if kind in "sb" else tuple(p.values())
+        if once not in placed:
+            placed.add(once)
+            pieces.append(p)
+    return r["sides"][side]["team"], side, part, pieces
+
+
+def main() -> None:
+    league, count = sys.argv[1] if len(sys.argv) > 1 else "gc-na-2026", int(sys.argv[2]) if len(sys.argv) > 2 else 200
+    app = Answers(league=BY_ID[league])
+    app.ready()
+    zones = {m: {tuple(c): z for c, z in cells.items()} for m, cells in app.zones.items()}
+    walks = {m: places.nearest(set(zones[m]), places.on_floor([p for p in found if p["name"] == f"{p['area']} Site"], set(zones[m]))) for m, found in places.listed().items() if m in zones}
+    area = {m: (lambda x, y, walk=walk: places.at(walk, x, y)[0]) for m, walk in walks.items()}
+    rounds = read(league, zones, area)
+    now = {r["series"] for found in rounds.values() for r in found}
+    older = read(EARLIER[league], zones, area) if league in EARLIER and app.last_season() else {}
+    tests = json.loads((folder_of(league) / "board-test.json").read_text())
+    pick, wrong, kinds, slow = Random(11), [], Counter(), []
+    maps = sorted(rounds, key=lambda m: -len(rounds[m]))
+    for i in range(count):
+        m, wide = maps[i % len(maps)], bool(older) and i % 4 == 3
+        names = {z: app.maps["names"].get(m, {}).get(z, f"Zone {z}") for z in zones[m].values()}
+        team, side, part, pieces = make(rounds[m], pick, sorted(names), i % 7)
+        text = ";".join(":".join(("t" if p["theirs"] else "o", p["kind"], p["agent"], p["ability"], str(p["zone"]) if p["kind"] in "sch" else "")) for p in pieces)
+        asked = {"team": team, "map": m, "side": {"attacker": "attack", "defender": "defense"}[side], "when": str(PARTS.index(part)), "board": text, "wide": "1" if wide else ""}
+        app.board(asked)  # the first look at a map reads it
+        began = perf_counter()
+        got = app.board(asked)
+        json.dumps(got)
+        slow.append(1000 * (perf_counter() - began))
+        pool = rounds[m] + (older.get(m, []) if wide else [])
+        want = expected(pool, team, side, pieces, part, now, tests["wider" if wide else "usual"], names)
+        for key, value in want.items():
+            if got[key] != value:
+                wrong.append((asked, key, "app", got[key], "recount", value))
+        kinds[f"{len(pieces)} pieces"] += 1
+        kinds["like those tested"] += got["covered"]
+        kinds["loosened"] += bool(want["ignored"])
+        kinds["whole league"] += want["scope"] == "league"
+        kinds["with last season"] += wide
+        kinds["under 20 rounds"] += want["rounds"] < 20
+    print(f"{'ok  ' if not wrong else 'WRONG'} {count} boards on {len(maps)} maps recounted from the raw feeds: {dict(kinds)}")
+    print(f"      answers took {sorted(slow)[len(slow) * 95 // 100]:.1f} ms (95th percentile)")
+    for line in wrong[:6]:
+        print("    ", str(line)[:900])
+    sys.exit(bool(wrong))
+
+
+if __name__ == "__main__":
+    main()

@@ -165,6 +165,7 @@ def tell_card(db: duckdb.DuckDBPyConnection, tell: Tell, plan: tells.Split) -> d
         "group": "weapon" if weapon else GROUP_OF[h.action], "agent": None if h.kind == "team" or
         (weapon and h.kind == "map") else nice(h.needs), "player": who, "zone": h.zone or None, "window": h.window,
         "when": WHEN[h.window], "any_map": h.kind != "map",
+        "piece": piece(h),
         "needs": f"with a team loadout {h.needs}" if h.kind == "team" else None, "basis": basis(tell),
         "doubt": doubt(db, tell, plan), "one_match": tell.matches == 1,
         "earlier": {"rounds": tell.rounds, "of": tell.eligible, "matches": tell.matches,
@@ -178,6 +179,16 @@ def tell_card(db: duckdb.DuckDBPyConnection, tell: Tell, plan: tells.Split) -> d
         "evidence": rounds,
         "spots": [[*spot, r["part"] == "later"] for r in done if r["map"] == plan.map for spot in r["spots"]],
     }
+
+
+def piece(h: tells.Habit) -> dict | None:
+    """The habit as a What If piece. None when the board has no piece for it, such as an Odin."""
+    part = WINDOWS.index(h.window) if h.window in WINDOWS else 0  # weapons at round start belong to the part before it
+    if h.action == "operator":
+        return {"kind": "h" if h.zone else "o", "agent": h.needs if h.kind == "player" else "", "ability": "", "zone": h.zone, "part": part}
+    if h.action == "odin":
+        return None
+    return {"kind": "c", "agent": h.needs, "ability": h.action, "zone": h.zone, "part": part}  # zone 0: from anywhere
 
 
 def same_spot(tell: Tell, rounds: list[dict]) -> dict | None:

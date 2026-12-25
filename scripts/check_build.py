@@ -1,6 +1,7 @@
 """Check the whole database against the sheets and raw feeds. Shares no reading code with `c9hack`.
 
-Compares every match, map, score, round, team, player, cast, weapon holder and holder position in all matches used.
+Compares every match, map, score, round, team, player, cast, weapon holder, holder position and square a player was
+seen in, for all matches used.
 The `ground` table is not checked: it only draws the map and is never counted.
 Run after `c9hack build`: uv run python scripts/check_build.py [league]
 """
@@ -12,7 +13,7 @@ from collections import Counter
 from compression import zstd
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
-from math import dist
+from math import dist, floor
 from pathlib import Path
 from statistics import median
 
@@ -37,12 +38,13 @@ OTHER_PRIMARIES = {"ares", "bucky", "bulldog", "guardian", "judge", "marshal", "
                    "stinger", "vandal"} | GUNS
 DEATH = ("player-killed-player", "player-selfkilled-player", "player-teamkilled-player")
 QUERIES = {
-    "rounds": "SELECT game_id, round, winner, win_type, planted, plant_x, plant_y FROM rounds",
+    "rounds": "SELECT game_id, round, winner, win_type, planted, plant_x, plant_y, round(ended, 3) FROM rounds",
     "teams": "SELECT game_id, round, team_id, side, loadout, start_x, start_y FROM round_teams",
     "players": "SELECT game_id, round, team_id, player_id, player, agent, array_to_string(items, ' ') FROM round_players",
     "casts": "SELECT event_id, game_id, round, team_id, player_id, side, agent, ability, round(seconds, 3), phase, "
              "x, y, position_from FROM casts",
     "holds": "SELECT game_id, round, team_id, player_id, weapon, round(until, 3), ended FROM holds",
+    "seen": "SELECT game_id, round, player_id, win, cx, cy FROM seen",
     "positions": "SELECT game_id, round, player_id, weapon, round(seconds, 3), x, y FROM hold_positions",
 }
 
@@ -173,10 +175,10 @@ def raw(series: str) -> dict[str, list]:
         def after(i: int) -> float:
             return round((block[i][0] - t0).total_seconds(), 3)
 
-        plants = [e for _, e in block if e["type"] == "player-completed-plantBomb"]
+        plants = [e for _, e in block[:won] if e["type"] == "player-completed-plantBomb"]
         plant = plants[-1]["raw"]["actor"]["state"]["game"].get("position") if plants else None
         win = block[won][1]
-        out["rounds"].append((*key, win["who"], win["raw"]["actor"]["state"]["round"]["winType"], any(k.endswith("completed-plantBomb") for k in kinds), *xy(plant)))
+        out["rounds"].append((*key, win["who"], win["raw"]["actor"]["state"]["round"]["winType"], any(k.endswith("completed-plantBomb") for k in kinds[:won]), *xy(plant), after(won)))
         people = {}
         for team in start["raw"]["teams"]:
             begin = next(t for t in block[0][1]["raw"]["teams"] if t["side"] == team["side"])
@@ -188,6 +190,14 @@ def raw(series: str) -> dict[str, list]:
                     items = sorted({i["id"] for i in p["inventory"]["items"]})
                     people[p["id"]] = team["id"], team["side"], p["character"]["id"], items
                     out["players"].append((*key, team["id"], p["id"], p["name"], p["character"]["id"], " ".join(items)))
+        # Squares each player was seen in: walk each player on their own, up to their death or the win. The pipeline goes event by event.
+        for who in people:
+            dies = next((i for i in range(live, won) if block[i][1]["type"] in DEATH and block[i][1]["to"] == who), won + 1)  # the win itself still counts
+            spots = {("setup", *start["spots"][who])} if who in start["spots"] else set()
+            for i in range(live, dies):
+                if who in block[i][1]["spots"]:
+                    spots.add(("0-20s" if after(i) < 20 else "20-40s" if after(i) < 40 else "40s+", *block[i][1]["spots"][who]))
+            out["seen"] += {(*key, who, part, floor(x / 150), floor(y / 150)) for part, x, y in spots if abs(x) < 40_000}
         for i, (_, e) in enumerate(block):
             if e["type"] == "player-used-ability":
                 phase = "setup" if i < live else "live" if i < won else "after"

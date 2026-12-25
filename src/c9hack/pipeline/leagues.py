@@ -15,6 +15,7 @@ class League:
     year: str
     us: str | None = None  # the Cloud9 team that played in it, by GRID team id
     low_rate: bool = False  # positions recorded once a second instead of several times
+    wider: str | None = None  # an earlier season a coach may add on the What If board. Only offered because our test found that it helps
 
     @property
     def name(self) -> str:
@@ -29,7 +30,7 @@ class League:
 
 
 LEAGUES = (
-    League("gc-na-2026", "Game Changers NA", "2026", us="3429"),
+    League("gc-na-2026", "Game Changers NA", "2026", us="3429", wider="gc-na-2025"),
     League("gc-br-2026", "Game Changers BR", "2026"),
     League("gc-emea-2026", "Game Changers EMEA", "2026"),
     League("gc-jpn-2026", "Game Changers JPN", "2026"),

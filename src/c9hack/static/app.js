@@ -10,15 +10,17 @@ import { CLEAR, FILTERS, START, VIEWS, go, here, league, onChange, screen, state
 import { HEAT } from "./kills.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
+import * as whatif from "./whatif.js";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, report };
+const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
 const KILLS = ["team", "map", "of", "who", "half", "rounds"]; // what the heat map counts
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
   prep: HABITS, us: HABITS, report: ["report", HABITS[1]], dashboard: ["dashboard", []],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
+  whatif: ["board", [...MATCHUP, "board", "when", "wide"]],
 };
 const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match", ...KILLS]] : now.open ? ["opponent", KILLS] : ["opponents", []]);
 let asked = 0;
@@ -77,6 +79,10 @@ function fillMore() {
     more.push(pick("check", "Check against", [
       option("", now.check ? "Newest (default)" : data.checked.matches > 1 ? `Newest ${data.checked.matches} matches` : "Newest match", !now.check),
       ...data.matches.toReversed().map((m) => option(m.id, `${m.date} vs ${m.opponent}`, m.id === now.check))]));
+  }
+  if (data.wide?.can) {
+    more.push(h("label", { class: "check", title: "Adds last season to the whole league's rounds, never to this opponent's own. It has its own test, so what the board can predict changes." },
+      h("input", { type: "checkbox", id: "wide", checked: now.wide === "1", onchange: (e) => go({ wide: e.target.checked ? "1" : "" }, true) }), `Add ${data.wide.name}`));
   }
   if (data.options) {
     const { players, agents, patches, five } = data.options;

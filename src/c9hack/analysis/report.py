@@ -33,8 +33,8 @@ COUNTED = r"(?:rounds?|times?|match(?:es)?|games?|maps?|kills?|deaths?)"
 WHICH = r"(?:(?:more|other|new|newer|newest|latest|last|recent|early|earlier|straight|consecutive|different|separate|single|whole|pistol|gun|full|of the|of their|of our|their|our|the) )*"
 # Counts written as words. Words can hide a count in more ways than any list, so this catches the usual ones and the page still says "AI".
 SPELLED = re.compile(
-    r"%|\bper ?cent\b|\b(?:thrice|dozens?|majority|coin[ -]?flip|tripled)\b|\bdoubled\b(?! up)|\b(?:double|triple) (?:the|that|what|their)\b"
-    r"|(?<!first )(?<!second )(?<!each )\b(?:half|halves)\b(?![ -]?(?:buy|time))|\b(?:thirds|quarters)\b"
+    r"%|\bper ?cent\b|\b(?:thrice|dozens?|majority|coin[ -]?(?:flip|toss)|toss[ -]?up|tripled)\b|\bdoubled\b(?! up)|\b(?:double|triple) (?:the|that|what|their)\b"
+    r"|(?<!first )(?<!second )(?<!each )\b(?:half|halves)\b(?![ -]?(?:buy|time))|\b(?:thirds|quarters|fifths|sixths|sevenths|eighths|ninths|tenths)\b"
     r"|\b(?:a|one) (?:third|quarter)\b(?=\s*(?:[.,;]|$)| (?:of|the|as)\b)"
     rf"|\b{NUMBER}(?:[ -]{NUMBER})*[ -](?:out of|in (?:every )?{NUMBER}|in a row|to[ -]{NUMBER}|of (?:a )?{NUMBER})\b"
     rf"|\b(?!one\b){NUMBER}(?:[ -]{NUMBER})* (?:{WHICH}{COUNTED}|of (?:the|their|our|those|every))\b", re.I)
@@ -46,7 +46,7 @@ THEM = re.compile(rf"\b(?:they|{OPPONENT}|player \d+)\b|^\W*(?:(?:and|but|becaus
 # Claims the data cannot support: where utility went, who paid for a weapon, and what caused a result.
 UNFOUNDED = re.compile(
     r"\b(?:land(?:s|ed|ing)?|(?:drop|fall)(?:s|ped|ing)? on(?:to)?|fell on(?:to)?|bought|purchas\w+|paid|pa(?:y|ys|ying) for|buy(?:s|ing)? (?:(?:an?|the|their|that|another|one) )?(?:operator|odin|gun|weapon|rifle(?! round))s?"
-    r"|guarantee[ds]?|never fails?|proves?|proven|certainly|(?:is|for) certain|will win|caus(?:es|ed|ing)|(?:why|reason) they (?:win|won|lose|lost)|(?:wins?|won|lose|lost)\b[^.!?]{0,20}\bbecause|leads? to (?:wins?|losses))\b", re.I)
+    r"|guarantee[ds]?|never fails?|proves?|proven|certainly|(?:is|for) certain|will win|win (?:us|you)\b|wins (?:us|you|it|this)\b|caus(?:es|ed|ing)|(?:why|reason) they (?:win|won|lose|lost)|(?:wins?|won|lose|lost)\b[^.!?]{0,20}\bbecause|leads? to (?:wins?|losses))\b", re.I)
 WEAPON = re.compile(r"\b(Operator|Odin)\b", re.I)
 
 
@@ -77,12 +77,12 @@ def evidence(db: duckdb.DuckDBPyConnection, prep: dict, side: str, place_of: Cal
     names: dict[str, str] = {}
     facts: list[dict] = []
     for tell in prep["tells"]:
-        facts += _habit(tell, names, zone_name)
+        facts += of_habit(tell, names, zone_name)
     facts += _rounds(db, prep["team"], prep["map"], side, place_of)
     return [{"id": f"e{n}", **f} for n, f in enumerate(facts, 1)], names
 
 
-def _habit(tell: dict, names: dict[str, str], zone_name: Callable[[int], str]) -> list[dict]:
+def of_habit(tell: dict, names: dict[str, str], zone_name: Callable[[int], str]) -> list[dict]:
     who = ""
     if tell["player"]:
         who = next((s for s, real in names.items() if real == tell["player"]), f"Player {len(names) + 1}")
@@ -329,73 +329,81 @@ def check(report: object, facts: list[dict], names: dict[str, str]) -> list[str]
     """What is wrong with a report. An empty list means it may be shown."""
     if not isinstance(report, dict) or set(report) != set(SECTIONS):
         return [f"The report needs exactly these sections: {', '.join(SECTIONS)}."]
-    known, wrong = {f["id"] for f in facts}, []
-    # Digits it was given: stand-ins, times such as "first 20 seconds", and places we have no name for.
-    given = {*names, *(f[k] for f in facts for k in ("when", "where", "now", "place") if f.get(k) and re.search(r"\d", f[k]))}
-    given |= {part for f in facts if f.get("when") for part in re.findall(r"first \d+ seconds|\d+ to \d+ seconds", f["when"])}
+    wrong, given = [], allowed(facts, names)
     for section in SECTIONS:
         bullets = report[section]
         if not isinstance(bullets, list) or not 1 <= len(bullets) <= MOST:
             wrong.append(f"{section}: write 1 to {MOST} bullets.")
             continue
         for number, b in enumerate(bullets, 1):
-            where = f"{section}, bullet {number}"
-            if not isinstance(b, dict) or set(b) != {"label", "text", "evidence"} or not all(isinstance(b[k], str) and b[k].strip() for k in ("label", "text")) \
-                    or not isinstance(b["evidence"], list) or not all(isinstance(e, str) for e in b["evidence"]):
-                wrong.append(f"{where}: it needs a label, a text and a list of evidence IDs.")
-                continue
-            used = [*b["evidence"], *TOKEN.findall(b["text"])]
-            words = TOKEN.sub(" ", b["text"])
-            if unknown := sorted(set(used) - known):
-                wrong.append(f"{where}: there is no evidence called {', '.join(unknown)}.")
-            if not used:
-                wrong.append(f"{where}: it names no evidence.")
-            if section == "evidence" and not TOKEN.search(b["text"]):
-                wrong.append(f"{where}: put the evidence ID in the text, like {{e1}}, so its count is shown.")
-            for text in (b["label"], words):
-                plain = text
-                for phrase in sorted(given, key=len, reverse=True):
-                    plain = re.sub(rf"(?<!\w){re.escape(phrase)}(?!\w)", " ", plain, flags=re.I)
-                wrong += [f"{where}: {claim}" for claim in claims(section, plain)]
-                if "{" in plain or "}" in plain:
-                    wrong.append(f"{where}: braces are only for evidence IDs in the text, like {{e1}}.")
-                about = " ".join(f["about"] for f in facts if f["id"] in used).lower()
-                if section != "recommendation" and (gun := WEAPON.search(plain)) and gun[0].lower() not in about:
-                    wrong.append(f"{where}: it speaks of the {gun[0]} but names no evidence about it.")
-            if len(b["label"]) > 60 or len(b["text"]) > LONGEST or len(re.findall(r"[.!?](?=\s|$)", b["text"])) > 2:
-                wrong.append(f"{where}: keep the label short and the text to one or two sentences.")
+            wrong += check_bullet(f"{section}, bullet {number}", section, b, facts, given)
+    return wrong
+
+
+def allowed(facts: list[dict], names: dict[str, str]) -> list[str]:
+    """Digits it was given: stand-ins, times such as "first 20 seconds", and places we have no name for. Longest first."""
+    given = {*names, *(f[k] for f in facts for k in ("when", "where", "now", "place") if f.get(k) and re.search(r"\d", f[k]))}
+    given |= {part for f in facts if f.get("when") for part in re.findall(r"first \d+ seconds|\d+ to \d+ seconds|after \d+ seconds", f["when"])}
+    return sorted(given, key=len, reverse=True)
+
+
+def check_bullet(where: str, section: str, b: object, facts: list[dict], given: list[str]) -> list[str]:
+    """What is wrong with one bullet. `section` sets the rules: only a recommendation may say "always"."""
+    if not isinstance(b, dict) or set(b) != {"label", "text", "evidence"} or not all(isinstance(b[k], str) and b[k].strip() for k in ("label", "text")) \
+            or not isinstance(b["evidence"], list) or not all(isinstance(e, str) for e in b["evidence"]):
+        return [f"{where}: it needs a label, a text and a list of evidence IDs."]
+    used, wrong = [*b["evidence"], *TOKEN.findall(b["text"])], []
+    if unknown := sorted(set(used) - {f["id"] for f in facts}):
+        wrong.append(f"{where}: there is no evidence called {', '.join(unknown)}.")
+    if not used:
+        wrong.append(f"{where}: it names no evidence.")
+    if section == "evidence" and not TOKEN.search(b["text"]):
+        wrong.append(f"{where}: put the evidence ID in the text, like {{e1}}, so its count is shown.")
+    about = " ".join(f["about"] for f in facts if f["id"] in used).lower()
+    for plain in (b["label"], TOKEN.sub(" ", b["text"])):
+        for phrase in given:
+            plain = re.sub(rf"(?<!\w){re.escape(phrase)}(?!\w)", " ", plain, flags=re.I)
+        wrong += [f"{where}: {claim}" for claim in claims(section, plain)]
+        if "{" in plain or "}" in plain:
+            wrong.append(f"{where}: braces are only for evidence IDs in the text, like {{e1}}.")
+        if section != "recommendation" and (gun := WEAPON.search(plain)) and gun[0].lower() not in about:
+            wrong.append(f"{where}: it speaks of the {gun[0]} but names no evidence about it.")
+    if len(b["label"]) > 60 or len(b["text"]) > LONGEST or len(re.findall(r"[.!?](?=\s|$)", b["text"])) > 2:
+        wrong.append(f"{where}: keep the label short and the text to one or two sentences.")
     return wrong
 
 
 def finish(report: dict, facts: list[dict], names: dict[str, str], team: str) -> list[dict]:
-    """The sections as the page shows them: counts and real names filled in, habits that held up first, the rest labelled."""
+    """The sections as the page shows them: habits that held up first, the rest labelled."""
+    out = []
+    for section in SECTIONS:
+        bullets = [filled(b, facts, names, team) for b in report[section]]
+        bullets.sort(key=lambda b: min((RANK.get(v, 3) for v in b["verdicts"]), default=RANK[None]))
+        out.append({"name": section, "bullets": bullets})
+    return out
+
+
+def filled(b: dict, facts: list[dict], names: dict[str, str], team: str) -> dict:
+    """One bullet with its counts and the real names put in."""
     by_id = {f["id"]: f for f in facts}
 
     def real(words: str) -> str:
         words = re.sub(rf"\b([Tt]he )?{OPPONENT}\b", lambda _: team, words)
         return re.sub(r"\bplayer (\d+)\b", lambda m: names.get(f"Player {m[1]}", m[0]), words, flags=re.I)
 
-    def shown(b: dict) -> dict:
-        parts, basis = [], None
-        spaced = re.sub(r"(?<=\})\s*(?=\{)", ", ", re.sub(r"(?<=\w)(?=\{)|(?<=\})(?=\w)", " ", b["text"]))  # counts must not run into words or each other
-        for n, piece in enumerate(TOKEN.split(spaced)):
-            if n % 2 == 0:
-                parts += [real(piece)] if piece else []
-                continue
-            f = by_id[piece]
-            parts.append({"count": f"{f['n']}/{f['of']}", "basis": "" if f["basis"] == basis else f["basis"], "about": f"{real(f['about'])}, {f['says']}"})
-            basis = f["basis"]
-        used = [by_id[e] for e in dict.fromkeys([*TOKEN.findall(b["text"]), *b["evidence"]])]
-        return {"label": real(b["label"]), "parts": parts, "verdicts": list(dict.fromkeys(f["verdict"] for f in used if f["verdict"])),
-                "habits": list(dict.fromkeys(f["habit"] for f in used if f["habit"])),
-                "rests_on": [{"about": real(f["about"]), "says": f["says"], "count": f"{f['n']}/{f['of']}", "basis": f["basis"]} for f in used]}
-
-    out = []
-    for section in SECTIONS:
-        bullets = [shown(b) for b in report[section]]
-        bullets.sort(key=lambda b: min((RANK.get(v, 3) for v in b["verdicts"]), default=RANK[None]))
-        out.append({"name": section, "bullets": bullets})
-    return out
+    parts, basis = [], None
+    spaced = re.sub(r"(?<=\})\s*(?=\{)", ", ", re.sub(r"(?<=\w)(?=\{)|(?<=\})(?=\w)", " ", b["text"]))  # counts must not run into words or each other
+    for n, piece in enumerate(TOKEN.split(spaced)):
+        if n % 2 == 0:
+            parts += [real(piece)] if piece else []
+            continue
+        f = by_id[piece]
+        parts.append({"count": f"{f['n']}/{f['of']}", "basis": "" if f["basis"] == basis else f["basis"], "about": f"{real(f['about'])}, {f['says']}"})
+        basis = f["basis"]
+    used = [by_id[e] for e in dict.fromkeys([*TOKEN.findall(b["text"]), *b["evidence"]])]
+    return {"label": real(b["label"]), "parts": parts, "verdicts": list(dict.fromkeys(f["verdict"] for f in used if f["verdict"])),
+            "habits": list(dict.fromkeys(f["habit"] for f in used if f["habit"])),
+            "rests_on": [{"about": real(f["about"]), "says": f["says"], "count": f"{f['n']}/{f['of']}", "basis": f["basis"]} for f in used]}
 
 
 # ---- the version with AI

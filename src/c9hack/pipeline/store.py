@@ -27,7 +27,7 @@ TABLES = {
     "games": "series_id TEXT, game_id TEXT, number INTEGER, map TEXT, patch TEXT, started_at TIMESTAMPTZ, "
     "min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE",
     "rounds": "series_id TEXT, game_id TEXT, round INTEGER, winner TEXT, win_type TEXT, "
-    "planted BOOLEAN, plant_x DOUBLE, plant_y DOUBLE",
+    "planted BOOLEAN, plant_x DOUBLE, plant_y DOUBLE, ended DOUBLE",
     "round_teams": "series_id TEXT, game_id TEXT, round INTEGER, team_id TEXT, side TEXT, loadout INTEGER, "
     "start_x DOUBLE, start_y DOUBLE",
     "round_players": "series_id TEXT, game_id TEXT, round INTEGER, team_id TEXT, player_id TEXT, player TEXT, "
@@ -39,6 +39,8 @@ TABLES = {
     "until DOUBLE, ended TEXT",
     "hold_positions": "series_id TEXT, game_id TEXT, round INTEGER, player_id TEXT, weapon TEXT, "
     "seconds DOUBLE, x DOUBLE, y DOUBLE",
+    # 1.5 m squares where a living player was seen at any event, by part of the round. "setup" is where they stood as it went live.
+    "seen": "series_id TEXT, game_id TEXT, round INTEGER, player_id TEXT, win TEXT, cx SMALLINT, cy SMALLINT",
     # Kills of an opponent only. Team kills and self kills go in other_deaths, so they are counted but never mixed in.
     "kills": "series_id TEXT, game_id TEXT, round INTEGER, event_id TEXT, seconds DOUBLE, phase TEXT, killer_id TEXT, killer_team TEXT, "
     "victim_id TEXT, victim_team TEXT, weapon TEXT, first BOOLEAN, kx DOUBLE, ky DOUBLE, vx DOUBLE, vy DOUBLE",
@@ -113,7 +115,8 @@ def match_rows(match: Match, games: list[Row]) -> Rows:
         rows["ground"] += [(sid, gid, *square) for square in sorted(match.ground[gid])]
         for r in rounds:
             key = (sid, gid, r.number)
-            rows["rounds"].append((*key, r.winner, r.win_type, r.planted, *(r.planted_at or (None, None))))
+            rows["rounds"].append((*key, r.winner, r.win_type, r.planted, *(r.planted_at or (None, None)), r.ended))
+            rows["seen"] += [(*key, *square) for square in sorted(r.seen)]
             for team, side in r.sides.items():
                 spots = r.start_spots.get(side) or []
                 start = [median(axis) for axis in zip(*spots)] if spots else [None, None]

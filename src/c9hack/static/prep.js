@@ -2,6 +2,7 @@
 import { chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
 import { drawMap, smallMap } from "./map.js";
 import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
+import { boardOf } from "./whatif.js";
 
 const WINDOWS = [
   ["setup", "Before the round"], ["start", "At round start"], ["0-20s", "0 to 20 s"], ["20-40s", "20 to 40 s"], ["40s+", "After 40 s"],
@@ -189,6 +190,7 @@ function onePanel(tell) {
       tell.same_spot && ["Same spot:", `${of(tell.same_spot)} newer rounds were within 2 m of an earlier one.`]),
     h("div", { class: "advice-box" },
       h("p", { class: "label" }, adviceLabel()), h("p", {}, namedFor(tell, tell.counter)),
+      tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try this in What If?"),
       points(["Still lost:", `${teamName()} did this and lost the round ${of(tell.lost)} times. That does not show why.`])),
     h("ul", { class: "notes" }, care.map((n) => h("li", { class: "care" }, title(n))), h("li", {}, title(patches))),
     h("p", { class: "foot" }, "Scroll down for every round. Arrow keys change habit."));

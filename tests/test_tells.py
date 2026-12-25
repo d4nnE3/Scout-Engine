@@ -37,7 +37,7 @@ class League:
         self.add("games", series, series, 1, map_name, "1", at, 0, 0, 3000, 3000)
         for number, casts in enumerate(rounds, 1):
             key = series, series, number
-            self.add("rounds", *key, team, "x", False, None, None)
+            self.add("rounds", *key, team, "x", False, None, None, 60.0)
             self.add("round_teams", *key, team, side, loadout, 0, 0)
             self.add("round_players", *key, team, player, player, agent, list(items))
             for ability, seconds, (x, y) in casts:

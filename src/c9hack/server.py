@@ -1,7 +1,8 @@
 """The local web app: a small server from Python's standard library, reachable only from this computer.
 
-It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is the
-coaching report: with an API key set, and only when the coach presses the button, `ai.py` sends counts and rates with no names in them.
+It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is AI for
+the coaching report and the What If board: with an API key set, and only when the coach presses the button, `ai.py` sends counts and
+rates with no team or player names in them.
 """
 
 import json
@@ -9,18 +10,21 @@ import sys
 import threading
 import traceback
 import webbrowser
+from collections import Counter
 from collections.abc import Callable
 from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from time import monotonic
+from types import SimpleNamespace
 from typing import NoReturn
 from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
 from c9hack import ai
-from c9hack.analysis import library, places, record, report, screen, tells
+from c9hack.analysis import board, board_test, library, places, plan, record, report, screen, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import CHOICES, RAW, busiest, heat
@@ -39,7 +43,8 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
-QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report"}  # what the page may ask
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "plan"}  # what the page may ask
+WRITES = {"/api/report": "ai_report", "/api/plan": "ai_plan"}  # what it may ask the AI for
 
 
 class Problem(Exception):
@@ -60,6 +65,9 @@ class Answers:
         self.db: duckdb.DuckDBPyConnection | None = None
         self.maps: dict = {}
         self.owner: dict = {}  # the named place each square belongs to
+        self.zones: Zones = {}
+        self.older: duckdb.DuckDBPyConnection | None = None  # last season, for the What If board's wider choice
+        self.kept: dict = {}  # answers What If asks for on every move
 
     def of(self, league: str) -> Answers:
         """The same answers for another league. Each has its own database, so nothing is ever added across them."""
@@ -93,6 +101,7 @@ class Answers:
             zones = load_zones(db, self.folder / "zones.json")
             tells.prepare(db, zones)
             self.maps, self.owner = drawing(db, zones)
+            self.zones = zones
         except duckdb.Error as error:
             raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "no database", "The match database could not be opened.",
                           f"If a build is running, wait for it. Otherwise delete {path} and run:\n  {self.command}") from error
@@ -115,7 +124,7 @@ class Answers:
         found = screen.prep(db, team, side, map_name, asked.get("check") or None)
         if not found:
             self.no_rounds(asked)
-        return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}))
+        return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}), self.maps["names"].get(map_name, {}))
 
     def brief(self, asked: dict[str, str]) -> tuple[dict, list[dict], dict[str, str]]:
         """What a report is written from: the Prep answer, the numbered evidence, and the names behind its stand-ins."""
@@ -156,6 +165,120 @@ class Answers:
         if not written:
             return {"sections": None, "why": f"The AI's report did not pass our checks, twice. The last problem: {wrong[0]}", "sent": sending(sent)}
         return {"sections": report.finish(written, facts, names, name), "why": "", "sent": sending(sent)}
+
+    def area(self, map_name: str) -> Callable[[float, float], str] | None:
+        return places.site_of(places.listed().get(map_name, []))
+
+    def last_season(self) -> duckdb.DuckDBPyConnection | None:
+        """The league's earlier season, cut into this season's zones, when both have been read."""
+        wider = BY_ID.get(self.league.wider or "")
+        path = wider and wider.folder(self.derived) / "matches.duckdb"
+        if not self.older and path and path.is_file():
+            older = open_store(path)
+            tells.prepare(older, self.zones)
+            self.older = older
+        return self.older
+
+    def test_board(self) -> None:
+        """Test the What If board on the newest matches, with and without last season. Run after matches are read."""
+        db, older = self.ready(), self.last_season()
+        cuts = board_test.cuts(db)
+
+        def tested(extra: duckdb.DuckDBPyConnection | None) -> dict:
+            return board_test.run(board_test.every_map(db, self.area, extra), *cuts)
+
+        board_test.save(self.folder, tested(None), tested(older) if older else None)
+
+    def keep(self, key: tuple, find: Callable[[], object]) -> object:
+        if key not in self.kept:
+            self.kept[key] = find()
+        return self.kept[key]
+
+    def set_up(self, asked: dict[str, str]) -> SimpleNamespace:
+        """What every What If question needs. A board is asked about on every move, so all but the counting is kept."""
+        db, (team, side, map_name) = self.ready(), self.choice(asked)
+        name = self.keep(("teams",), lambda: {t["id"]: t["name"] for t in screen.choices(db)}).get(team)
+        if not name or map_name not in self.zones:
+            self.no_rounds(asked)
+        wide = asked.get("wide") == "1" and self.last_season() is not None
+        older, area = self.older if wide else None, self.area(map_name)
+        rounds = self.keep(("rounds", map_name, wide), lambda: board_test.with_older(board.load(db, map_name, area), older, map_name, area))
+        kits = self.keep(("kits",), lambda: board.kits(db))
+        zones = sorted(set(self.zones[map_name].values()))
+        called = {zone: self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}") for zone in zones}
+        tested = whatif.Tested(self.keep(("tested",), lambda: board_test.saved(self.folder)).get("wider" if wide else "usual"))
+        try:
+            pieces = whatif.read(asked.get("board", ""), set(zones), kits)
+        except whatif.BadBoard as wrong:
+            raise Problem(HTTPStatus.BAD_REQUEST, "bad board", "This board could not be read.", f"The address may be mistyped: {wrong}.") from wrong
+
+        def answer(pieces: list[board.Piece], part: str) -> tuple[dict, board.Similar]:
+            return whatif.answer(rounds, side, team, pieces, part, tested, called.__getitem__)
+
+        return SimpleNamespace(db=db, team=team, name=name, side=side, map=map_name, wide=wide, older=older, rounds=rounds, kits=kits, called=called,
+                               pieces=pieces, part=board.PARTS[int(asked["when"]) if asked.get("when") in ("0", "1", "2", "3") else 0], answer=answer)
+
+    def board(self, asked: dict[str, str]) -> dict:
+        """One What If board. `side` is the opponent's, as everywhere else."""
+        on = self.set_up(asked)
+        found, some = on.answer(on.pieces, on.part)
+        called = self.keep(("names", on.wide), lambda: board.team_names(on.db, on.older))
+        return {"map": on.map, "wide": {"on": on.wide, "can": bool(self.last_season()), "name": BY_ID[self.league.wider].name if self.league.wider else None},
+                "agents": self.keep(("agents", on.map, on.team, on.side), lambda: board.agents(on.db, on.map, on.team, on.side)),
+                "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found,
+                "examples": whatif.examples(on.rounds, some.rounds, on.side, called), "habits": self.habits_for(asked, on.part, on.pieces),
+                "ai": {"on": bool(ai.key()), "model": ai.MODEL}}
+
+    def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
+        """The opponent's habits in this part of the round, those on the board first."""
+        asked = {k: asked[k] for k in ("team", "side", "map")}
+        try:
+            found = self.keep(("prep", *asked.values()), lambda: self.prep(asked))
+        except Problem:
+            return []  # the opponent never played this side here
+        on = {(p.kind, p.agent, p.ability, p.zone) for p in pieces if p.theirs}
+        rows = [t | {"on_board": (whatif.CODES[t["piece"]["kind"]], t["piece"]["agent"], t["piece"]["ability"], t["piece"]["zone"]) in on}
+                for t in found["tells"] if t["piece"] and board.PARTS[t["piece"]["part"]] == part]
+        return sorted(({k: v for k, v in t.items() if k not in ("evidence", "spots", "notes")} for t in rows), key=lambda t: (not t["on_board"], t["number"]))
+
+    def desk(self, asked: dict[str, str]) -> tuple[plan.Desk, str, SimpleNamespace]:
+        """What the AI may use for this board, and the first message to it."""
+        on, mode = self.set_up(asked), asked.get("mode")
+        if mode not in plan.MODES:
+            raise Problem(HTTPStatus.BAD_REQUEST, "bad choice", "Choose our plan, or a counter to theirs.")
+        desk = plan.Desk(on.rounds, on.side, on.team, on.called, on.kits, lambda pieces, part: on.answer(pieces, part)[0], lambda part: self.habits_for(asked, part),
+                         [p["name"] for p in places.listed().get(on.map, [])])
+        return desk, plan.message(desk, on.pieces, on.part, mode, on.map), on
+
+    def plan(self, asked: dict[str, str]) -> dict:
+        """Exactly what would be sent first, for the coach to read before asking."""
+        with_board = self.desk(asked)[1]
+        return {"sends": plan_sending([with_board])}
+
+    def ai_plan(self, asked: dict[str, str]) -> dict:
+        """The AI's plan. The lock is only held while we count, so the rest of the app still works meanwhile."""
+        with self.lock:
+            desk, first, on = self.desk(asked)
+        until = monotonic() + plan.SECONDS
+
+        def use(name: str, about: dict) -> str:
+            with self.lock:
+                return desk.use(name, about)
+
+        messages: list[dict] = []
+
+        def ask(now: list[dict]) -> object:
+            nonlocal messages
+            messages = now
+            return ai.ask_with_lookups(plan.SYSTEM, now, plan.SCHEMA, list(plan.LOOKUP.values()), use, until, plan.LOOKUPS)
+
+        try:
+            written, _, wrong = plan.with_ai(desk, first, ask)
+        except ai.NoAnswer as error:
+            return {"plan": None, "why": str(error), "sent": None if isinstance(error, ai.NotSent) else plan_sending(plan.as_sent(messages))}
+        if not written:
+            return {"plan": None, "why": f"The AI's plan did not pass our checks, twice. The last problem: {wrong[0]}", "sent": plan_sending(plan.as_sent(messages))}
+        return {"plan": plan.finish(written, desk, on.name), "why": "", "sent": plan_sending(plan.as_sent(messages))}
 
     def utility(self, asked: dict[str, str]) -> dict:
         return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
@@ -260,7 +383,15 @@ class Answers:
 
 def sending(messages: list[str]) -> dict:
     """What goes to the AI service, laid out for the coach to read. Each message is one try."""
-    whole = ai.request(report.SYSTEM, [], report.SCHEMA)
+    return laid_out(ai.request(report.SYSTEM, [], report.SCHEMA), messages)
+
+
+def plan_sending(messages: list[str]) -> dict:
+    """The same for a plan. After the first message come the answers to what the AI looked up."""
+    return laid_out(ai.request(plan.SYSTEM, [], plan.SCHEMA, list(plan.LOOKUP.values())), messages)
+
+
+def laid_out(whole: dict, messages: list[str]) -> dict:
     return {"instructions": whole.pop("system"), "messages": messages, "settings": json.dumps({k: v for k, v in whole.items() if k != "messages"}, indent=1)}
 
 
@@ -284,13 +415,21 @@ def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
     }, owner
 
 
-def name_habits(found: dict, owner: dict, typed: dict[int, str]) -> dict:
-    """Name each habit for where its own casts came from. A name a person typed for the zone wins."""
+def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[int, str]) -> dict:
+    """Name each habit for where its own casts came from. A name a person typed for the zone wins.
+
+    Two zones can lie in one named place. If one habit would then have the same name twice, each gets its zone's own name from `unique`.
+    """
     for tell in found["tells"]:
         early = [[x, y] for x, y, later in tell["spots"] if not later]
         tell["place"] = tell["zone"] and (typed.get(tell["zone"]) or places.of_spots(owner, early))
         for went in tell["moved"]:
             went["place"] = typed.get(went["zone"]) or places.of_spots(owner, went.pop("spots"))
+        spots = [tell, *tell["moved"]]
+        shared = Counter(s["place"] for s in spots)
+        for spot in spots:
+            if spot["place"] and shared[spot["place"]] > 1:
+                spot["place"] = unique.get(spot["zone"], spot["place"])
     return found
 
 
@@ -335,9 +474,9 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
                 return
             if origin != f"http://{self.headers['Host']}":
                 return self.send(HTTPStatus.FORBIDDEN, b"Only this app's own page may ask for that", ".txt")
-            if url.path != "/api/report":
+            if url.path not in WRITES:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
-            self.answer(url.query, lambda asked: answers.of(asked.get("league", "")).ai_report(asked))
+            self.answer(url.query, lambda asked: getattr(answers.of(asked.get("league", "")), WRITES[url.path])(asked))
 
         def ours(self) -> bool:
             """Another website could point its own name at this computer. Only answer to ours."""
