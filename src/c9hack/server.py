@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack import ai
+from c9hack import ai, signin
 from c9hack.analysis import board, board_test, library, places, plan, record, report, screen, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
@@ -44,6 +44,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
 QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "plan"}  # what the page may ask
+SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
 WRITES = {"/api/report": "ai_report", "/api/plan": "ai_plan"}  # what it may ask the AI for
 
 
@@ -447,14 +448,18 @@ def bad_file(error: Exception) -> Problem:
                    f"Fix this, then reload the page:\n  {error}")
 
 
-def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
+def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             url = urlsplit(self.path)
             if not self.ours():
                 return
+            if url.path == "/session":
+                return self.session()
             if not url.path.startswith("/api/"):
                 return self.page(url.path)
+            if self.who() is None:
+                return self.tell(HTTPStatus.UNAUTHORIZED, SIGNED_OUT)
 
             def found(asked: dict[str, str]) -> dict:
                 question = url.path.removeprefix("/api/")
@@ -467,16 +472,55 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
             self.answer(url.query, found)
 
         def do_POST(self) -> None:
-            """Only for asking the AI. It sends counts out and costs money, so another website must not be able to start it."""
-            url, origin = urlsplit(self.path), self.headers.get("Origin", "")
-            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 16))
+            """Signing in and out, and asking the AI, which sends counts out and costs money. Another website must not be able to start either."""
+            url, origin, size = urlsplit(self.path), self.headers.get("Origin", ""), self.headers.get("Content-Length") or "0"
+            body = self.rfile.read(min(int(size), 1 << 16)) if size.isdecimal() else b""
             if not self.ours():
                 return
             if origin != f"http://{self.headers['Host']}":
                 return self.send(HTTPStatus.FORBIDDEN, b"Only this app's own page may ask for that", ".txt")
+            if url.path in ("/sign-in", "/sign-up", "/demo", "/sign-out"):
+                return self.sign(url.path, body)
+            if url.path.startswith("/api/") and self.who() is None:
+                return self.tell(HTTPStatus.UNAUTHORIZED, SIGNED_OUT)
             if url.path not in WRITES:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
             self.answer(url.query, lambda asked: getattr(answers.of(asked.get("league", "")), WRITES[url.path])(asked))
+
+        def token(self) -> str:
+            return signin.token_in(self.headers.get("Cookie", ""), self.server.server_port)
+
+        def who(self) -> str | None:
+            return gate.who(self.token())
+
+        def session(self) -> None:
+            """What the sign-in page needs to know. It holds no match data and no account name unless signed in."""
+            who = self.who()
+            try:
+                found = {"signed_in": who is not None, "name": who or "", "account": gate.account() is not None, "damaged": ""}
+            except signin.Damaged as damaged:
+                found = {"signed_in": who is not None, "name": who or "", "account": True, "damaged": str(damaged)}
+            self.tell(HTTPStatus.OK, found)
+
+        def sign(self, path: str, body: bytes) -> None:
+            if path == "/sign-out":
+                gate.sign_out(self.token())
+                return self.tell(HTTPStatus.OK, {}, signin.set_cookie("", self.server.server_port))
+            try:
+                asked = json.loads(body or b"{}")
+                name, password = (asked.get(k, "") for k in ("name", "password"))
+                if not isinstance(name, str) or not isinstance(password, str):
+                    raise TypeError
+            except (ValueError, AttributeError, TypeError):
+                return self.tell(HTTPStatus.BAD_REQUEST, {"title": "This could not be read. Reload the page and try again."})
+            try:
+                token = gate.demo() if path == "/demo" else (gate.create if path == "/sign-up" else gate.sign_in)(name, password)
+            except signin.Refused as refused:
+                return self.tell(HTTPStatus.TOO_MANY_REQUESTS if refused.wait else HTTPStatus.FORBIDDEN, {"title": str(refused), "wait": refused.wait})
+            except signin.Damaged as damaged:
+                return self.tell(HTTPStatus.SERVICE_UNAVAILABLE, {"title": "The account file is damaged.", "damaged": str(damaged)})
+            gate.sign_out(self.token())  # a new session replaces the old one
+            self.tell(HTTPStatus.OK, {}, signin.set_cookie(token, self.server.server_port))
 
         def ours(self) -> bool:
             """Another website could point its own name at this computer. Only answer to ours."""
@@ -494,7 +538,10 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
                 traceback.print_exc()
                 status = HTTPStatus.INTERNAL_SERVER_ERROR
                 body = {"problem": "bug", "title": "The app hit an error.", "fix": f"{type(error).__name__}: {error}"}
-            self.send(status, json.dumps(body, ensure_ascii=False).encode(), ".json")
+            self.tell(status, body)
+
+        def tell(self, status: HTTPStatus, body: dict, cookie: str = "") -> None:
+            self.send(status, json.dumps(body, ensure_ascii=False).encode(), ".json", cookie)
 
         def page(self, path: str) -> None:
             file = (STATIC / (path.lstrip("/") or "index.html")).resolve()
@@ -502,11 +549,13 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
             self.send(HTTPStatus.OK, file.read_bytes(), file.suffix)
 
-        def send(self, status: HTTPStatus, body: bytes, kind: str) -> None:
+        def send(self, status: HTTPStatus, body: bytes, kind: str, cookie: str = "") -> None:
             self.send_response(status)
             self.send_header("Content-Type", TYPES.get(kind, "application/json; charset=utf-8"))
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if cookie:
+                self.send_header("Set-Cookie", cookie)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")
             self.end_headers()
@@ -522,15 +571,15 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128  # the page asks for many files at once; the usual 5 drops some and leaves it half loaded
 
 
-def serve(port: int, open_page: bool = True, start_at: str = "") -> None:
+def serve(port: int, open_page: bool = True) -> None:
     try:
-        server = Server((HOST, port), make_handler(Answers()))
+        server = Server((HOST, port), make_handler(Answers(), signin.Gate(DERIVED)))
     except OSError:
         sys.exit(f"Port {port} is in use. Is the app already open? To use another one: uv run c9hack app --port {port + 1}")
     address = f"http://{HOST}:{server.server_port}"
     print(f"{APP_NAME} is running at {address}\nIt can only be reached from this computer. Press Ctrl+C to stop.")
     if open_page:
-        webbrowser.open(address + start_at)
+        webbrowser.open(address)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

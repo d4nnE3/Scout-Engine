@@ -63,6 +63,7 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 - Skip games whose `session_valid` is false in `meta/games.csv`.
 - VCT Americas 2025 positions are sampled at 1 Hz, so they are less precise.
 - `seen` holds the squares each living player was in, by part of the round, up to and including the event that won it. `rounds.ended` is when that was.
+- Every `/api/` address needs a session (`signin.py`). Sign-in is on `/session`, `/sign-in`, `/sign-up`, `/demo` and `/sign-out`, which must never answer with match data.
 - What If shows a board's own rate only where `board-test.json` (made by `build`) says it beat the normal rate. Do not loosen that rule or tune on the newest matches.
 - Buy levels in NA 2026 are the one exception: its newest matches had been seen, so `BUYS_BY_VOTE` holds what the seven other leagues decided. `scripts/check_buys.py` works it out again.
 - IDs are strings. Join on IDs, never on names.

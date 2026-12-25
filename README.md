@@ -41,14 +41,18 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
    ```
 
 If the data is somewhere else, set `STL_DATA_DIR` to its folder. The last command installs what it needs
-(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 30 seconds on our laptop, and opens the app at
-FlyQuest Red on Haven. Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
+(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 30 seconds on our laptop, and opens the app.
+**Press Open the demo: no account needed.** Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
 
 That covers Game Changers North America 2026. To add the other seven leagues and seasons, about 4 minutes, run
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
 Everything runs on your computer, and nothing is uploaded unless you turn on AI.
+
+**Signing in.** A coach can make one account on the first run. It keeps a scrypt hash of the password in `derived/account.json`, never the password, and a session ends
+when the app stops. Forgot the password? Delete that file and reload the page. **Signing in does not make the app safe to host.** The demo button lets anyone in,
+the account does not protect the files on disk, and there is no encryption between browser and app. It answers this computer only. Keep it that way.
 
 **AI is optional.** Every page works without it. To let Claude also write a report, or a plan for a What If board, set your own key before
 starting the app: `export ANTHROPIC_API_KEY=...`. Then, only when you press **Write with AI**, **Our plan** or **Counter their setup**, the app sends Anthropic counts with map, agent,
@@ -99,7 +103,7 @@ Minimaps and agent portraits are Riot's. The report's small map uses our own out
 
 ## Check our work
 ```sh
-uv run pytest                              # 614 tests
+uv run pytest                              # 667 tests
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute

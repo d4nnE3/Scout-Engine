@@ -34,6 +34,26 @@ h1::before { content: ""; align-self: stretch; width: 34px; margin-left: -16px; 
 #league-label[hidden] { display: none; }
 #league { padding: 6px 10px; max-width: 250px; font-size: 15px; }
 #league-note { color: var(--muted); font-size: 15px; padding-top: 6px; }
+#sign-out { align-self: center; background: none; border: 1px solid var(--line); border-radius: 6px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
+#sign-out:hover { color: var(--text); border-color: var(--muted); }
+#league-label[hidden] + #sign-out { margin-left: auto; }
+
+/* Sign-in: nothing else is on screen */
+.signed-out header { display: none; }
+.sign-in { width: min(400px, 100%); margin: 9vh auto 40px; padding: 32px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; position: relative; overflow: hidden; }
+.sign-in::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--red) 0 22%, transparent 22% 25%, var(--red) 25% 32%, transparent 32%); }
+.sign-in .name { font-size: 32px; font-weight: 600; line-height: 1.12; margin-bottom: 6px; }
+.sign-in form { display: grid; gap: 6px; } .sign-in h2 { font-size: 20px; margin-bottom: 6px; }
+.sign-in form > label:not(.check) { font-size: 14px; color: var(--muted); font-weight: 500; }
+.sign-in form > input { font: inherit; color: inherit; background: var(--raised); border: 1px solid #6b7686; border-radius: 6px; min-height: 44px; padding: 0 12px; margin-bottom: 6px; width: 100%; }
+.sign-in .check { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 2px 0 8px; width: fit-content; }
+.sign-in button { width: 100%; min-height: 46px; border-radius: 6px; font-weight: 600; background: var(--raised); border: 1px solid #6b7686; }
+.sign-in > :nth-child(4) button { background: var(--text); color: var(--ground); border-color: var(--text); } /* the first way in is the bright one */
+.sign-in button:disabled { opacity: .55; cursor: default; }
+.sign-in .demo p, .sign-in form p, .sign-in summary { font-size: 14px; } .sign-in .demo p { margin-top: 8px; text-align: center; }
+.sign-in details { margin-top: 8px; } .sign-in summary { color: var(--muted); cursor: pointer; width: fit-content; }
+.sign-in .says { color: var(--care); font-weight: 500; margin-top: 12px; min-height: 24px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.sign-in .or { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--muted); font-size: 14px; } .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .home-team { width: fit-content; margin-top: 8px; } .home-team b { color: inherit; }
 .home-team + .page-head { padding-top: 0; }
 .agents { display: flex; align-items: center; gap: 6px; }

@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from c9hack import ai, server
+from c9hack import ai, server, signin
 from c9hack.analysis import tells
 from c9hack.analysis.board import Piece
 from tests.test_board import WALL, WALL_2, ZONES, Board
@@ -132,13 +132,16 @@ def test_only_our_own_page_may_ask_the_ai(monkeypatch, tmp_path, path):
     asked = []
     for name in ("ai_report", "ai_plan"):
         monkeypatch.setattr(server.Answers, name, lambda self, about, name=name: asked.append(name) or {})
-    running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path)))
-    threading.Thread(target=running.serve_forever, daemon=True).start()
+    gate = signin.Gate(tmp_path)
+    running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path), gate))
+    threading.Thread(target=running.serve_forever, args=(0.01,), daemon=True).start()
     own = f"http://{server.HOST}:{running.server_port}"
+
+    session = {"Cookie": f"{signin.cookie_name(running.server_port)}={gate.demo()}"}
 
     def post(origin):
         link = http.client.HTTPConnection(server.HOST, running.server_port)
-        link.request("POST", path, headers={"Origin": origin} if origin else {})
+        link.request("POST", path, headers=session | ({"Origin": origin} if origin else {}))
         return link.getresponse().status
 
     try:

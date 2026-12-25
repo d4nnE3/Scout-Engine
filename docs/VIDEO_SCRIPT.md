@@ -1,6 +1,6 @@
 # Video script (2:40, limit 3:00)
 
-Before recording: run `uv run c9hack demo`, make the browser window 1440x900, hide bookmarks, and turn off notifications.
+Before recording: run `uv run c9hack demo`, press Open the demo, open Prep on Haven, make the browser window 1440x900, hide bookmarks, and turn off notifications.
 Open the same Haven page in a second tab for the last shot: going back from Lotus would show the wrong map.
 No music unless it is licensed. Speak at a normal pace; the words below take about 2:25.
 

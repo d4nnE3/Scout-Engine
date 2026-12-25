@@ -46,5 +46,5 @@ other teams, and at least 70% as often as before.
 Minimaps and agent portraits belong to Riot Games and are used with permission.
 
 ## Testing instructions
-The README has the steps: two clones and one command. It takes about 30 seconds after the download, runs only on your
-computer, and needs no account or key.
+The README has the steps: two clones and one command. It takes about 30 seconds after the download, and runs only on your
+computer. Press **Open the demo** to get in: it needs no account or key.

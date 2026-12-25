@@ -26,9 +26,6 @@ from c9hack.pipeline.update import CannotUpdate, look, size, take
 from c9hack.server import Answers, drawing, serve
 
 
-DEMO = "/?view=prep&team=52324&map=haven&side=defense"  # FlyQuest Red on Haven, before they met Cloud9
-
-
 def safe_name(*parts: str) -> str:
     """File name from IDs. Some IDs hold a slash (kay/o), so keep only plain characters."""
     return "-".join(re.sub(r"[^a-z0-9]+", "_", p.lower()).strip("_") for p in parts)
@@ -123,7 +120,7 @@ def held(path: Path) -> tuple[set[str], str]:
 def run_demo(args: argparse.Namespace) -> None:
     """Every habit is compared with all other teams, so the demo needs every match, not only its own."""
     build(args)
-    serve(args.port, not args.no_open, DEMO)
+    serve(args.port, not args.no_open)
 
 
 def run_app(args: argparse.Namespace) -> None:

@@ -11,6 +11,7 @@ import { HEAT } from "./kills.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
 import * as whatif from "./whatif.js";
+import * as signin from "./signin.js";
 
 const $ = (id) => document.getElementById(id);
 const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report };
@@ -116,6 +117,11 @@ function focusTop() {
 async function show() {
   const mine = ++asked;
   try {
+    state.me ??= await get("/session");
+    if (mine !== asked) return;
+    if (!state.me.signed_in) return signin.render(enter);
+    document.body.classList.remove("signed-out");
+    $("sign-out").title = state.me.name ? `Signed in as ${state.me.name}` : "You are in the demo";
     state.leagues ??= (await get("/api/leagues")).leagues;
     if (state.all?.league_id !== here().league) {
       state.all = null;
@@ -148,12 +154,22 @@ async function show() {
     if (error instanceof Error) console.error(error);
     state.data = null;
     $("more").replaceChildren();
+    if (error.problem === "signed out" && state.me) return enter(); // the app was restarted, and its sessions ended
     problem(error);
   } finally {
     if (mine === asked) screen.setAttribute("aria-busy", "false");
   }
 }
 onChange(show);
+
+/** Ask again who is signed in, then show the view in the address, or the sign-in page. */
+async function enter() {
+  Object.assign(state, { me: null, leagues: null, all: null, data: null });
+  screen.replaceChildren(h("p", { class: "loading", role: "status" }, "Loading matches…"));
+  await show();
+  if (document.activeElement === document.body) focusTop(); // the button that was pressed is gone
+}
+$("sign-out").addEventListener("click", signin.leave);
 
 $("team").addEventListener("change", (e) => {
   const maps = state.all.teams.find((t) => t.id === e.target.value).maps;

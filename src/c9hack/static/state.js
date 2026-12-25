@@ -2,7 +2,7 @@
 import { title } from "./dom.js";
 
 export const screen = document.getElementById("screen");
-export const state = { leagues: null, all: null, data: null };
+export const state = { me: null, leagues: null, all: null, data: null };
 export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", utility: "Utility", operator: "Operator", whatif: "What If?", report: "Report", us: "Us" };
 export const START = { view: "dashboard", league: "gc-na-2026", team: "52324", map: "haven", side: "defense" };
 /** Choices that belong to one team and map. */

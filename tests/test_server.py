@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from c9hack import server
+from c9hack import server, signin
 
 
 @pytest.fixture
@@ -17,12 +17,15 @@ def ask(tmp_path, monkeypatch):
     (static / "index.html").write_text("page")
     (tmp_path / "secret.txt").write_text("secret")
     monkeypatch.setattr(server, "STATIC", static)
-    running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path)))
-    threading.Thread(target=running.serve_forever, daemon=True).start()
+    gate = signin.Gate(tmp_path)
+    token = gate.demo()
+    running = server.Server((server.HOST, 0), server.make_handler(server.Answers(tmp_path), gate))
+    threading.Thread(target=running.serve_forever, args=(0.01,), daemon=True).start()  # stops quickly
 
     def get(path, host=None, how="GET", **headers):
+        """Signed in to the demo, as every test here but the ones in test_signin.py needs."""
         link = http.client.HTTPConnection(server.HOST, running.server_port)
-        link.request(how, path, headers={"Host": host or f"{server.HOST}:{running.server_port}", **headers})
+        link.request(how, path, headers={"Host": host or f"{server.HOST}:{running.server_port}", "Cookie": f"{signin.cookie_name(running.server_port)}={token}", **headers})
         answer = link.getresponse()
         return answer.status, answer.read().decode()
 
