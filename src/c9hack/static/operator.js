@@ -1,4 +1,5 @@
 // Who has the Operator (or Odin), when, and where they were seen with it. Three parts of the round, side by side.
+import * as economy from "./economy.js";
 import { face, h, howTo, of, plural, points, title } from "./dom.js";
 import { depthMark, holdMap } from "./map.js";
 import { go, here, mapKit, mapName, screen, state, teamName, zoneName } from "./state.js";
@@ -18,8 +19,14 @@ export function render() {
     return;
   }
   const boards = data.windows.map(() => h("div", { class: "hold-board" }));
-  screen.replaceChildren(h("div", { class: "operator" }, strip(data),
+  const chart = economy.panel(data, here().player || here().agent ? holder(data) : teamName());
+  const picked = document.activeElement?.dataset.match; // the row just pressed is about to be replaced
+  screen.replaceChildren(h("div", { class: "operator" }, strip(data), chart,
     data.held ? [h("div", { class: "holds" }, data.windows.map((w, i) => part(w, boards[i], data))), notes(data)] : nothing(data)));
+  economy.draw(chart, data);
+  const list = screen.querySelector(".by-match"), row = list.querySelector("tr.chosen"); // a long list scrolls inside its own box
+  if (row.offsetTop + row.offsetHeight > list.clientHeight) list.scrollTop = row.offsetTop - list.clientHeight / 2;
+  if (picked) screen.querySelector(`[data-match="${picked}"]`)?.focus({ preventScroll: true });
   if (data.held) boards.forEach((board, i) => holdMap(board, mapKit(), state.all.starts[data.map], data.windows[i], zoneName));
 }
 
@@ -56,11 +63,13 @@ function strip(data) {
       ? [h("table", {}, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Who held it"), h("th", { scope: "col" }, "Rounds"))),
         h("tbody", {}, list.map((x) => h("tr", {}, h("th", { scope: "row" }, face(x.agent), h("b", {}, x.player), ` ${x.agent}`), cell(x.rounds, data.held))))),
         sum(list, (x) => x.rounds) > data.held && h("p", { class: "muted" }, "Some rounds had two holders.")]
-      : [h("h2", {}, "Who held it"), h("p", {}, `Nobody, in ${plural(data.rounds, "round")}.`)]),
+      : [h("h2", {}, "Who held it"), h("p", {}, one ? `${holder(data)} did not, in ${plural(data.rounds, "round")}.` : `Nobody, in ${plural(data.rounds, "round")}.`)]),
     h("section", { class: "by-match", tabindex: 0, "aria-label": "By match, newest first" }, h("table", {},
       h("thead", {}, h("tr", {}, ["By match, newest first", "Rounds", "Held by"].map((x) => h("th", { scope: "col" }, x)))),
-      h("tbody", {}, data.matches.map((m) => h("tr", {}, h("th", { scope: "row" }, `${m.date} vs ${m.opponent}`), cell(m.rounds, m.of),
-        h("td", {}, m.holders.map((x) => `${x.player}, ${x.agent} ${x.rounds}/${m.rounds}`).join("; ") || "Nobody")))))));
+      h("tbody", {}, data.matches.map((m) => h("tr", { class: m.id === data.timeline.id ? "chosen" : null, onclick: (e) => e.target.closest("button") || go({ match: m.id }) },
+        h("th", { scope: "row" }, h("button", { type: "button", class: "row-pick", "data-match": m.id, "aria-pressed": String(m.id === data.timeline.id), title: "Show this match in the economy chart",
+          onclick: () => go({ match: m.id }) }, `${m.date} vs ${m.opponent}`)), cell(m.rounds, m.of),
+        h("td", {}, m.holders.map((x) => `${x.player}, ${x.agent} ${x.rounds}/${m.rounds}`).join("; ") || (one ? `None for ${holder(data).replace(/^A /, "a ")}` : "Nobody"))))))));
 }
 
 function part(w, board, data) {
@@ -77,7 +86,8 @@ function notes(data) {
       ["An empty zone is not a safe one.", "Players are only seen when something happens."],
       data.both_ends && ["Forward and deep mean less here.", "Attackers can come from both ends of this map."])),
     howTo(
-      ["Each mark", "is one round, at one place they were seen with it."],
+      ["Economy chart:", "bright rounds are the chosen side, dimmed rounds the other. Pick a match in the table to change it."],
+      ["Each map mark", "is one round, at one place they were seen with it."],
       ["Brighter zones", "have more marks."],
       ["Deep, middle and forward", `each hold a third of every team's spots on ${mapName()} ${here().side}. An even split is ordinary.`],
       ["Not seen", "means no event showed where the holder was in that part of the round."],

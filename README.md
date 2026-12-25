@@ -50,9 +50,11 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 ## What is in it
 | View | What it answers |
 |---|---|
+| **Dashboard** | How is Cloud9 doing? Every match, maps and sides won, and who beat us. Add coming matches in [`events.toml`](src/c9hack/library/events.toml). |
+| **Opponents** | Who are they? Every team, its record and matches, then one match round by round. |
 | **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
-| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? |
+| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
 | **Us** | How predictable are we? The same check on Cloud9. |
 | **Print sheet** | One black and white page for the room, A4 or Letter. |
 
@@ -86,11 +88,12 @@ Minimaps and agent portraits are Riot's. The print sheet uses our own outline, m
 
 ## Check our work
 ```sh
-uv run pytest                              # 269 tests
+uv run pytest                              # 314 tests
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
 uv run python scripts/check_views.py       # recounts Utility and Operator for every team, map and side
+uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds
 ```
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.

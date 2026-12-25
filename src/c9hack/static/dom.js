@@ -26,6 +26,12 @@ export const title = (word) => word[0].toUpperCase() + word.slice(1);
 export const portrait = (agent) => `riot/agents/${agent.toLowerCase().replace(/[^a-z]/g, "")}.png`;
 export const face = (agent) => agent && h("img", { class: "face", src: portrait(agent), alt: "", onerror: (e) => e.target.remove() });
 
+/** A team's plain tile. We never show team logos. */
+export const tile = (initials, kind = "") => h("span", { class: `team-tile ${kind}`, "aria-hidden": "true" }, initials);
+
+/** One square for each, filled when won, so a small count looks small. The count itself is always written beside it. */
+export const meter = (won, all) => h("span", { class: "squares", "aria-hidden": "true" }, Array.from({ length: all }, (_, i) => h("i", { class: i < won ? "won" : null })));
+
 // Each verdict has a word and a colour. "Unsure" covers both kinds of not knowing.
 export const tone = (verdict) => ({ "held up": "held", faded: "faded" })[verdict] ?? "unsure";
 /** The habit to plan for first stands out in amber. The rest go by their verdict. */

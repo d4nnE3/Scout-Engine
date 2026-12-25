@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 
 from c9hack.analysis import tells
 from c9hack.analysis.abilities import GROUP_OF
+from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters
 from c9hack.analysis.operator import operator
 from c9hack.analysis.utility import utility
@@ -15,6 +16,7 @@ from c9hack.analysis.zones import CELL_CM, load_zones
 from c9hack.config import DERIVED
 from c9hack.pipeline.store import open_store
 
+SIDE = {"attacker": "attack", "defender": "defense"}
 STARTS = {"0-20s": 0, "20-40s": 20, "40s+": 40}
 
 
@@ -62,6 +64,11 @@ def main() -> None:
             want["rich"] = len(rich & set(had)), len(rich)
             got["matches"] = sum(m["rounds"] for m in found["matches"]), sum(m["of"] for m in found["matches"])
             want["matches"] = len(had), len(mine)
+            # The economy chart marks the same rounds as the match's row in the table, on this side of the map.
+            for m in found["matches"]:
+                chart = [r for r in timeline(db, m["id"], map_name, team, weapon, Filters())["rounds"] if r["side"] == SIDE[side]]
+                got["chart", m["id"]] = sum(any(x["chosen"] for x in r["holders"]) for r in chart), len(chart)
+                want["chart", m["id"]] = m["rounds"], m["of"]
             for w in found["windows"]:
                 name = w["window"]
                 spots = [s for s in seen[weapon, team] if s[2] == name and s[:2] in had]

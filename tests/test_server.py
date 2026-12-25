@@ -129,3 +129,41 @@ def test_another_teams_match_is_not_called_an_empty_map(monkeypatch, tmp_path):
         answers.no_rounds({"team": "1", "map": "haven", "side": "attack", "check": "9"})
     assert problem.value.body["title"] == "Us did not play that match here."
     assert problem.value.body["suggest"]["map"] == "haven"
+
+
+@pytest.mark.parametrize(("path", "what"), [("/api/opponent?team=1", "team"), ("/api/match?match=1", "match")])
+def test_a_team_or_match_we_do_not_have_is_explained(ask, monkeypatch, path, what):
+    monkeypatch.setattr(server.Answers, "ready", lambda self: None)
+    monkeypatch.setattr(server.record, what if what == "match" else "opponent", lambda db, wanted: None)
+    status, body = ask(path)
+    assert status == 404 and json.loads(body)["title"] == f"We do not have this {what}."
+
+
+def test_the_dashboard_links_an_event_to_a_team_by_any_of_its_names(own_library, monkeypatch, tmp_path):
+    (own_library / "events.toml").write_text(
+        '[[event]]\ndate = 2099-01-02\nevent = "Final"\nopponent = "old NAME"\nsource = "https://example.com"\n'
+        '[[event]]\ndate = 2099-01-01\nevent = "Semi"\nsource = "https://example.com"\n')
+    answers = server.Answers(tmp_path)
+    monkeypatch.setattr(answers, "ready", lambda: None)
+    monkeypatch.setattr(server.record, "team_names", lambda db: {"7": ["New name", "Old name"]})
+    monkeypatch.setattr(server.record, "dashboard", lambda db: {})
+    assert [(e["date"], e["opponent"], e["team"]) for e in answers.dashboard({})["events"]] == [
+        ("Jan 1, 2099", None, None), ("Jan 2, 2099", "old NAME", "7")]
+
+
+def test_a_mistake_in_the_events_file_reaches_the_page(own_library, monkeypatch, tmp_path):
+    (own_library / "events.toml").write_text("[[event]\n")
+    answers = server.Answers(tmp_path)
+    monkeypatch.setattr(answers, "ready", lambda: None)
+    with pytest.raises(server.Problem) as problem:
+        answers.dashboard({})
+    assert problem.value.body["problem"] == "bad file"
+
+
+def test_the_operator_view_shows_the_match_asked_for_or_the_newest(monkeypatch, tmp_path):
+    answers, asked = server.Answers(tmp_path), {"team": "1", "map": "haven", "side": "attack"}
+    monkeypatch.setattr(answers, "browse", lambda asked, view: view(None, ("1", "attacker", "haven"), server.Filters()))
+    monkeypatch.setattr(server, "operator", lambda *_: {"matches": [{"id": "new"}, {"id": "old"}]})
+    monkeypatch.setattr(server, "timeline", lambda db, series, *_: series)
+    found = [answers.operator({**asked, "match": m}) for m in ("old", "gone", "")]
+    assert [(f["timeline"], f["instead"]) for f in found] == [("old", False), ("new", True), ("new", False)]

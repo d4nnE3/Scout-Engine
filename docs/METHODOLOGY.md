@@ -125,6 +125,17 @@ the habits in the match against Cloud9.
   the line from one start area to the other, and cut them into thirds. So "forward" means further forward than two thirds of
   all teams' spots. It is not a distance, and it means less on Fracture, where attackers can come from both ends.
 
+**The Dashboard and Opponents pages** count every match we could use, and name the events and dates they cover.
+- A match is won by the team that won more of its maps. With level maps it counts as neither won nor lost.
+- The two Cloud9 teams are never added together. A team that changed its name stays one team, and its old name is shown.
+- Matches GRID marked invalid are listed under "Not counted", never in a total.
+- "Toughest opponents" have beaten Cloud9, heaviest loss first: by matches, then maps, then rounds. It is not a rating.
+
+**The economy chart** in the Operator view shows one match. A team's loadout is divided by five, because the feed gives a team
+total and every round we use has five players a side. It is the value of what they carry when the round goes live, not money.
+Buy levels are our own cut-offs per player: full 3,900, half 2,600, eco 1,500, and below that a save. Rounds 1 and 13 are
+pistol rounds. Rounds marked with the weapon are the same rounds the table counts.
+
 **Limits.** Cast positions, not landing spots. Operator positions come from event samples, not a
 continuous track. The feed does not say when a gun changes hands, so we follow a round-start holder
 until they die, the round is won, or the first sign the gun is gone: their loadout value falls by 1,500

@@ -1,6 +1,6 @@
 // The bounce. style.css lifts a control on hover or focus and squashes it while it is held down. This finishes the
 // click: most clicks redraw the page, which replaces the pressed control before it can spring back, so its twin springs instead.
-const LIVELY = "button:not(.ability, .zone-row, .when button), select, summary.lively, fieldset label span, .check, .marker";
+const LIVELY = "button:not(.ability, .zone-row, .row-pick, .when button), select, summary.lively, fieldset label span, .check, .marker";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 const words = (node) => node.getAttribute("aria-label") ?? node.textContent;

@@ -9,6 +9,7 @@ import threading
 import traceback
 import webbrowser
 from collections.abc import Callable
+from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +18,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack.analysis import library, places, screen, tells
+from c9hack.analysis import library, places, record, screen, tells
+from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.operator import operator
 from c9hack.analysis.shapes import areas, cast_squares, ground_of, map_shape
@@ -98,7 +100,17 @@ class Answers:
         weapon = asked.get("weapon") or WEAPONS[0]
         if weapon not in WEAPONS:
             raise Problem(HTTPStatus.BAD_REQUEST, "bad choice", "Choose the Operator or the Odin.")
-        return self.browse(asked, lambda db, where, filters: operator(db, *where, weapon, filters))
+
+
+        def view(db: duckdb.DuckDBPyConnection, where: tuple, filters: Filters) -> dict:
+            """The timeline shows the match asked for, or the newest one the filters leave."""
+            found, (team, _, map_name) = operator(db, *where, weapon, filters), where
+            shown = [m["id"] for m in found["matches"]]
+            series = asked["match"] if asked.get("match") in shown else next(iter(shown), "")
+            return {**found, "timeline": timeline(db, series, map_name, team, weapon, filters),
+                    "instead": bool(asked.get("match")) and series != asked["match"]}
+
+        return self.browse(asked, view)
 
     def browse(self, asked: dict[str, str], view: Callable) -> dict:
         """The parts Utility and Operator share: the match-up, its filters and what each filter can be set to."""
@@ -114,6 +126,32 @@ class Answers:
         filters = Filters(asked.get("patch", ""), asked.get("five") == "1", asked.get("player", ""),
                           asked.get("agent", ""), asked.get("ability", ""))
         return {"map": where[2], "options": can, **view(db, where, filters)}
+
+    def dashboard(self, _: dict[str, str]) -> dict:
+        db = self.ready()
+        try:
+            coming, past = library.events(date.today())
+        except (ValueError, TypeError) as error:
+            raise bad_file(error) from error
+        ids = {name.casefold(): team for team, names in record.team_names(db).items() for name in names}
+        return {**record.dashboard(db), "past_events": past, "events": [
+            {"date": record.day(e["date"]), "event": e["event"], "source": e["source"], "opponent": e.get("opponent"),
+             "team": ids.get(e.get("opponent", "").casefold())} for e in coming]}
+
+    def opponents(self, _: dict[str, str]) -> dict:
+        db = self.ready()
+        return {"teams": record.opponents(db), "covers": record.everything(db)}
+
+    def opponent(self, asked: dict[str, str]) -> dict:
+        return record.opponent(self.ready(), asked.get("team", "")) or self.not_held("team")
+
+    def match(self, asked: dict[str, str]) -> dict:
+        return record.match(self.ready(), asked.get("match", "")) or self.not_held("match")
+
+    @staticmethod
+    def not_held(what: str) -> NoReturn:
+        raise Problem(HTTPStatus.NOT_FOUND, "not held", f"We do not have this {what}.",
+                      "It may be left out because GRID marked it invalid, or the address may be mistyped.")
 
     @staticmethod
     def choice(asked: dict[str, str]) -> tuple[str, str, str]:
@@ -169,8 +207,12 @@ def names(zones: Zones) -> dict[str, dict[int, str]]:
         library.rules()
         return library.zone_names(zones)
     except (ValueError, KeyError, TypeError) as error:
-        raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "bad file", "A file in src/c9hack/library has a mistake.",
-                      f"Fix this, then reload the page:\n  {error}") from error
+        raise bad_file(error) from error
+
+
+def bad_file(error: Exception) -> Problem:
+    return Problem(HTTPStatus.SERVICE_UNAVAILABLE, "bad file", "A file in src/c9hack/library has a mistake.",
+                   f"Fix this, then reload the page:\n  {error}")
 
 
 def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
@@ -184,7 +226,8 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
                 return self.page(url.path)
             asked = {name: values[-1] for name, values in parse_qs(url.query).items()}
             question = {"/api/choices": answers.choices, "/api/prep": answers.prep, "/api/utility": answers.utility,
-                        "/api/operator": answers.operator}.get(url.path)
+                        "/api/operator": answers.operator, "/api/dashboard": answers.dashboard, "/api/opponents": answers.opponents,
+                        "/api/opponent": answers.opponent, "/api/match": answers.match}.get(url.path)
             try:
                 if question is None:
                     raise Problem(HTTPStatus.NOT_FOUND, "bad choice", "There is nothing at this address.")

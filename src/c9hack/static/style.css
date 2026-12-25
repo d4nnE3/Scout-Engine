@@ -236,7 +236,7 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .strip th, .strip td { padding: 1px 0; text-align: right; font-weight: 400; }
 .strip th:first-child { text-align: left; }
 .strip thead th { color: var(--muted); font-size: 14px; }
-.by-match { max-height: 226px; overflow-y: auto; }
+.by-match { position: relative; max-height: 226px; overflow-y: auto; }
 .strip .by-match td:last-child, .strip .by-match th:last-child { text-align: left; padding-left: 16px; width: 48%; }
 .holds { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .hold { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; display: flex; flex-direction: column; min-width: 0; }
@@ -265,6 +265,132 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .nobody section { background: var(--panel); border-radius: 6px; padding: 18px 20px; }
 .nobody h2 { font-size: 26px; margin-bottom: 8px; }
 .nobody ul { padding-left: 20px; display: grid; gap: 8px; font-size: 18px; }
+
+/* Economy, round by round. Blue circles are the team on screen, amber squares the other one. */
+.economy { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; }
+.economy-head { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; margin-bottom: 6px; font-size: 15px; }
+.economy-head h2 { font-size: 19px; }
+.legend { display: flex; gap: 16px; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
+.legend .ours { background: var(--side); border-radius: 50%; } .legend .theirs { background: var(--first); }
+.economy-chart { position: relative; }
+.economy-chart svg { display: block; }
+.economy-chart text { fill: var(--muted); font: 500 13px Barlow, sans-serif; }
+.economy-chart .end { text-anchor: end; } .economy-chart .mid { text-anchor: middle; }
+.economy-chart .stretch { fill: var(--text); font-weight: 600; }
+.chosen-side { fill: var(--raised); }
+.level { stroke: var(--unsure); stroke-opacity: .45; stroke-dasharray: 3 5; }
+.floor-line { stroke: var(--line); }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.line.ours { stroke: var(--side); } .line.theirs { stroke: var(--first); stroke-dasharray: 6 4; }
+.point { stroke: var(--raised); stroke-width: 1.5; }
+.point.ours, .win.ours { fill: var(--side); } .point.theirs, .win.theirs { fill: var(--first); }
+.had line { stroke: var(--text); stroke-opacity: .55; }
+.had rect { fill: var(--ground); stroke: var(--text); }
+.veil { fill: var(--panel); fill-opacity: .6; }
+.switch { stroke: var(--muted); }
+.hit { fill: transparent; }
+.hit:hover, .hit:focus { fill: var(--text); fill-opacity: .1; outline: none; }
+.hit:focus-visible { stroke: var(--text); stroke-width: 2; }
+.tip { position: absolute; top: 20px; width: max-content; max-width: 340px; pointer-events: none; background: var(--ground); border: 1px solid var(--muted); border-radius: 6px; padding: 8px 12px; font-size: 14px; z-index: 2; }
+.tip p span { color: var(--muted); }
+.economy-find { font-size: 15px; margin-bottom: 6px; }
+.economy-foot { display: flex; justify-content: space-between; align-items: start; gap: 8px 24px; flex-wrap: wrap; margin-top: 4px; }
+.as-table[open] { flex-basis: 100%; }
+.by-match tbody tr { cursor: pointer; }
+.by-match tbody tr:hover { background: var(--raised); }
+.by-match tr.chosen { background: #4a1b20; box-shadow: inset 3px 0 var(--red); }
+.row-pick { border: 0; background: none; padding: 0 0 0 8px; text-align: left; }
+
+/* Dashboard and Opponents */
+.page { display: grid; gap: 12px; }
+.page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding-top: 8px; }
+.page-head h2 { font-size: 30px; }
+.page-head h2:focus { outline: none; }
+.page-head .team-tile { order: -1; }
+.team-tile { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 6px; background: var(--ground); border: 1px solid var(--muted); font-weight: 600; font-size: 16px; }
+.team-tile.us, .team-tile.side-a { border-color: var(--side); color: var(--side-text); } .team-tile.side-b { border-color: var(--first); color: var(--first); }
+.search { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.search input { font: inherit; font-size: 16px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 220px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 8px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; text-align: left; }
+.card:hover { border-color: var(--muted); }
+.card h4 { font: 600 18px/1.2 Barlow, sans-serif; overflow-wrap: anywhere; }
+.card p { font-size: 14px; }
+.team-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px 12px; align-items: center; align-content: start; }
+.team-card dl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 20px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 15px; }
+.team-card dt { color: var(--muted); font-size: 14px; }
+.team-card dd { margin: 0; }
+.outcome { font-weight: 600; white-space: nowrap; }
+.outcome.won { color: var(--side-text); } .outcome.lost { color: var(--care); }
+.none { padding: 24px 0; font-size: 18px; }
+.crumbs { display: flex; gap: 8px; padding-top: 8px; }
+.crumbs + .page-head { padding-top: 0; }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+.actions button { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; font-weight: 600; }
+.actions .main { background: #4a1b20; border-color: var(--red); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.stat, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; min-width: 0; }
+.stat h3 { font-size: 14px; color: var(--muted); font-weight: 500; }
+.stat .big { font-size: 34px; }
+.stat .muted { font-size: 14px; }
+.panel .group { margin: 0 0 8px; }
+.team-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: start; }
+.history { display: grid; gap: 8px; }
+.history-card { background: var(--raised); display: grid; grid-template-columns: 44px minmax(0, 1fr) 82px minmax(0, 330px); gap: 4px 14px; align-items: center; width: 100%; }
+.map-scores { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 15px; color: var(--muted); }
+.map-scores .won b { color: var(--side-text); }
+.map-scores b { color: var(--text); }
+.left-out { margin-top: 16px; }
+.plain { width: 100%; border-collapse: collapse; font-size: 15px; }
+.plain th, .plain td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.plain thead th { color: var(--muted); font-size: 14px; }
+.plain tbody tr:last-child > * { border-bottom: 0; }
+.squares { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.squares i { width: 12px; height: 12px; border: 1px solid var(--muted); border-radius: 2px; }
+.squares i.won { background: var(--side); border-color: var(--side); }
+.map-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.map-tabs button { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
+.map-tabs [aria-pressed=true] { background: #4a1b20; border-color: var(--red); }
+.match-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.team-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 8px; }
+.team-line h3 { font-size: 21px; margin-right: auto; }
+.team-line .big { font-size: 30px; }
+.lineup { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.lineup li { display: flex; align-items: center; gap: 8px; }
+.lineup .face { width: 34px; height: 34px; }
+.lineup small { display: block; color: var(--muted); font-size: 14px; }
+.rounds-scroll { max-height: 460px; overflow: auto; }
+.rounds-table .side-a b { color: var(--side-text); } .rounds-table .side-b b { color: var(--first); }
+
+/* Dashboard */
+.until { margin-left: auto; color: var(--muted); }
+.season { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(122px, 1fr); gap: 8px; margin-top: 10px; overflow-x: auto; padding: 6px 2px 8px; }
+.season-card { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 10px 8px; margin-bottom: 20px; background: var(--raised); border-top: 4px solid var(--side); }
+.season-card.lost { margin: 20px 0 0; background: none; border-top: 4px dashed var(--red); }
+.season-card.even { margin: 10px 0; border-top-color: var(--muted); }
+.season-card .muted, .season-card .scores { font-size: 14px; }
+.season-card h4 { font-size: 16px; min-height: 2.4em; display: grid; place-items: center; }
+.season-card .big { font-size: 30px; }
+.tag { font-size: 14px; font-weight: 600; padding: 1px 12px; border-radius: 4px; border: 1px solid var(--muted); }
+.won .tag { background: var(--side); border-color: var(--side); color: var(--ground); } .lost .tag { border-color: var(--red); }
+.scores { align-self: stretch; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); }
+.scores span { display: flex; justify-content: space-between; }
+.scores b { font-weight: 500; } .scores .won b { color: var(--side-text); }
+.home-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; align-items: start; }
+.home-middle { display: grid; gap: 12px; }
+.home-body .muted { font-size: 14px; }
+.map-rows, .tough, .coming { list-style: none; padding: 0; }
+.map-rows { margin-bottom: 8px; }
+.map-rows li { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; padding: 5px 0; }
+.map-rows .squares i { width: 20px; height: 15px; }
+.map-rows .thin { color: var(--muted); } .map-rows .thin b { font-weight: 500; }
+.map-rows .thin i { height: 9px; border-style: dashed; } .map-rows .thin i.won { background: var(--muted); border: 0; }
+.side-row { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin-bottom: 12px; }
+.side-row .bar { grid-column: 1 / -1; display: block; min-height: 0; height: 13px; background: var(--line); border-radius: 2px; }
+.tough li, .coming li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.tough li:last-child, .coming li:last-child { border: 0; padding-bottom: 0; }
+.coming a { color: var(--side-text); }
 
 /* Every round behind the count */
 .rounds { margin-top: 24px; }
@@ -343,16 +469,16 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
    Only transform moves, so nothing around them shifts. Map zones, table rows, the round clock and bars only light up:
    their size and place are data. Keep this list the same as LIVELY in motion.js. */
 :root { --lift: -3px; --grow: 1.03; --press: .96; }
-.tell { --grow: 1.01; --press: .985; }
+.tell, .card { --grow: 1.01; --press: .985; }
 .marker { --lift: 0px; --grow: 1.12; --press: .92; transform-box: fill-box; transform-origin: center; }
-:is(button:not(.ability, .zone-row, .when button), select, summary.lively, fieldset label span, .check, .marker, .ability .face) { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
-button:not(.ability, .zone-row, .when button), summary.lively, fieldset label span, .check { position: relative; }
+:is(button:not(.ability, .zone-row, .row-pick, .when button), select, summary.lively, fieldset label span, .check, .marker, .ability .face) { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+button:not(.ability, .zone-row, .row-pick, .when button), summary.lively, fieldset label span, .check { position: relative; }
 /* A lifted control leaves its lower edge behind. This keeps the pointer on it, so it does not flicker. */
-:is(button:not(.ability, .zone-row, .when button), summary.lively, fieldset label span, .check):hover::before { content: ""; position: absolute; inset: 0 0 -5px; }
-:is(button:not(.ability, .zone-row, .when button), summary.lively, .check, .marker):is(:hover, :focus-visible),
+:is(button:not(.ability, .zone-row, .row-pick, .when button), summary.lively, fieldset label span, .check):hover::before { content: ""; position: absolute; inset: 0 0 -5px; }
+:is(button:not(.ability, .zone-row, .row-pick, .when button), summary.lively, .check, .marker):is(:hover, :focus-visible),
 fieldset label:hover span, fieldset input:focus-visible + span, label:hover > select, select:focus-visible, .check:has(:focus-visible),
 .ability:is(:hover, :focus-visible) .face { transform: translateY(var(--lift)) scale(var(--grow)); z-index: 1; }
-:is(button:not(.ability, .zone-row, .when button), summary.lively, .check, .marker):active,
+:is(button:not(.ability, .zone-row, .row-pick, .when button), summary.lively, .check, .marker):active,
 fieldset label:active span, label > select:active { transform: scale(var(--press)); transition-duration: .08s; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

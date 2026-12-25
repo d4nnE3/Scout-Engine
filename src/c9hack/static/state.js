@@ -3,17 +3,19 @@ import { title } from "./dom.js";
 
 export const screen = document.getElementById("screen");
 export const state = { all: null, data: null };
-export const VIEWS = { prep: "Prep", utility: "Utility", operator: "Operator", us: "Us", print: "Print sheet" };
-export const START = { view: "prep", team: "52324", map: "haven", side: "defense" };
+export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", utility: "Utility", operator: "Operator", us: "Us", print: "Print sheet" };
+export const START = { view: "dashboard", team: "52324", map: "haven", side: "defense" };
+/** Choices that belong to one team and map. */
+export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "" };
 export const FILTERS = ["player", "agent", "patch", "five"];
 
 // The address holds every choice, so a view can be shared or reloaded.
 export function here() {
-  const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "",
+  const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "",
     ...START, ...Object.fromEntries(new URLSearchParams(location.search)) };
-  if (!VIEWS[now.view]) now.view = "prep";
+  if (!VIEWS[now.view]) now.view = "dashboard";
   // An address naming our own team is about us. The opponent choice stays an opponent.
-  if (state.all?.teams.some((t) => t.us && t.id === now.team)) Object.assign(now, { us: "1", team: START.team, view: now.view === "prep" ? "us" : now.view });
+  if (state.all?.teams.some((t) => t.us && t.id === now.team)) Object.assign(now, { us: "1", team: START.team, view: ["prep", "opponents"].includes(now.view) && !now.match ? "us" : now.view });
   if (now.view === "us") now.us = "1";
   if (!/^[0-3]$/.test(now.when)) now.when = "";
   return now;
@@ -23,6 +25,10 @@ let show;
 export const onChange = (run) => { show = run; };
 export function go(change, replace = false) {
   const query = new URLSearchParams(Object.entries({ ...here(), ...change }).filter(([, value]) => value));
+  query.sort();
+  const now = new URLSearchParams(location.search);
+  now.sort();
+  replace ||= String(now) === String(query); // choosing what is already chosen must not add a step to Back
   history[replace ? "replaceState" : "pushState"](null, "", `?${query}`);
   return show();
 }

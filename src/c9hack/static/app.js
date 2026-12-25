@@ -1,19 +1,25 @@
 // The frame around every view: tabs, choices, loading and problems.
 import { face, h, plural, title } from "./dom.js";
 import * as motion from "./motion.js";
+import * as opponents from "./opponents.js";
+import * as dashboard from "./dashboard.js";
 import * as prep from "./prep.js";
 import * as print from "./print.js";
-import { FILTERS, START, VIEWS, go, here, onChange, screen, state, team } from "./state.js";
+import { CLEAR, FILTERS, START, VIEWS, go, here, onChange, screen, state, team } from "./state.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { prep, us: prep, utility, operator, print };
+const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, print };
+const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
+const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
-  prep: ["prep", ["check"]], us: ["prep", ["check"]], print: ["prep", ["check"]],
-  utility: ["utility", ["ability", ...FILTERS]], operator: ["operator", ["weapon", ...FILTERS]],
+  prep: HABITS, us: HABITS, print: HABITS, dashboard: ["dashboard", []],
+  utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
 };
+const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match"]] : now.open ? ["opponent", ["team"]] : ["opponents", []]);
 let asked = 0;
+let shown = ""; // the view on screen
 
 async function get(address) {
   let answer;
@@ -27,13 +33,12 @@ async function get(address) {
   return body;
 }
 
-const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "" };
-
 function problem({ problem: kind, title: what, fix, suggest }) {
   screen.replaceChildren(h("section", { class: "problem", role: "alert" },
     h("h2", {}, what ?? "Something went wrong."),
     fix && (suggest ? h("p", {}, fix) : h("pre", {}, fix)),
     suggest && h("button", { onclick: () => go({ ...CLEAR, map: suggest.map, side: suggest.side }) }, `Show ${title(suggest.map)} ${suggest.side}`),
+    kind === "not held" && h("button", { onclick: () => go({ view: "opponents", open: "", match: "" }) }, "See every team"),
     kind === "no rounds" && !suggest && h("button", { onclick: () => go({ ...CLEAR, ...START, us: "" }) }, "Back to the start")));
 }
 
@@ -43,11 +48,11 @@ const option = (value, text, chosen) => h("option", { value, selected: chosen },
 function openTab(view) {
   const now = here(), us = view === "us" || (view === "print" && now.us) ? "1" : "";
   // A match to check against belongs to one team, so it does not cross over.
-  return go({ view, us, tell: "", zone: "", ...(us !== now.us && { check: "" }) });
+  return go({ view, us, tell: "", zone: "", open: "", match: "", ...(us !== now.us && { check: "" }) });
 }
 
 function fillChoices() {
-  const now = here(), us = now.us === "1", focused = document.activeElement?.dataset.view;
+  const now = here(), us = now.us === "1", focused = document.activeElement?.closest("#tabs button")?.dataset.view;
   $("tabs").replaceChildren(...Object.entries(VIEWS).map(([id, words]) => h("button", {
     type: "button", "data-view": id, "aria-current": id === now.view ? "page" : null, onclick: () => openTab(id),
   }, words)));
@@ -61,6 +66,8 @@ function fillChoices() {
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
+  $("choice").hidden = ["dashboard", "opponents"].includes(now.view); // these two are not about one map and side
+  if (now.view !== "opponents") opponents.leave();
 }
 
 function fillMore() {
@@ -95,6 +102,12 @@ function fillMore() {
   if (was && $("more").querySelector(`#${was}`)) $(was).focus(); // the list was rebuilt under the keyboard
 }
 
+function focusTop() {
+  const top = screen.querySelector("h2");
+  top?.setAttribute("tabindex", -1);
+  top?.focus({ preventScroll: true });
+}
+
 async function show() {
   const mine = ++asked;
   try {
@@ -103,9 +116,9 @@ async function show() {
       document.title = state.all.app;
       $("app-name").textContent = state.all.app;
     }
-    const now = here(), [question, also] = ASKS[now.view];
+    const now = here(), [question, also] = asks(now);
     fillChoices();
-    const query = `/api/${question}?${new URLSearchParams([["team", team()?.id ?? now.team], ["map", now.map], ["side", now.side], ...also.map((k) => [k, now[k]])])}`;
+    const query = `/api/${question}?${new URLSearchParams(also.map((k) => [k, k === "team" ? team()?.id ?? now.team : now[k]]))}`;
     if (state.data?.query !== query) {
       screen.setAttribute("aria-busy", "true");
       const found = await get(query);
@@ -114,6 +127,12 @@ async function show() {
     }
     fillMore();
     PAGES[now.view].render();
+    // A button that opens another view disappears with the old one, so put the keyboard at the top of the new one.
+    if (shown && shown !== now.view && document.activeElement === document.body) {
+      focusTop();
+      scrollTo(0, 0);
+    }
+    shown = now.view;
   } catch (error) {
     if (mine !== asked) return;
     if (error instanceof Error) console.error(error);
@@ -133,7 +152,7 @@ $("team").addEventListener("change", (e) => {
 });
 $("map").addEventListener("change", (e) => go({ ...CLEAR, map: e.target.value }));
 for (const radio of document.getElementsByName("side")) {
-  radio.addEventListener("change", () => go({ ...CLEAR, side: radio.value }));
+  radio.addEventListener("change", () => go({ ...CLEAR, match: here().match, side: radio.value })); // a match has both sides
 }
 $("choice").addEventListener("submit", (e) => e.preventDefault());
 addEventListener("popstate", show);
@@ -146,7 +165,12 @@ const ready = () => state.data && screen.getAttribute("aria-busy") === "false";
 let waiting;
 const redraw = () => {
   clearTimeout(waiting);
-  waiting = setTimeout(() => ready() && PAGES[here().view].render(), 120);
+  waiting = setTimeout(() => {
+    if (!ready()) return;
+    const onTop = document.activeElement.matches("#screen h2");
+    PAGES[here().view].render();
+    if (onTop && document.activeElement === document.body) focusTop();
+  }, 120);
 };
 addEventListener("resize", redraw);
 // The top bar can wrap, so the map takes whatever height is left.
