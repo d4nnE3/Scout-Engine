@@ -93,22 +93,35 @@ def in_words(pieces: list[Piece], steps: tuple[int, ...], place: Callable[[int],
 class Tested:
     """What our test found for this league: how strongly to pull, and where the board beat the normal rate."""
 
-    found: dict | None
+    found: dict | None  # boards of agents and abilities
+    buys: dict | None = None  # boards of buy levels, never tried with last season added
+
+    def of(self, pieces: list[Piece]) -> "Tested":
+        """The test that tried boards of this shape. When none did, it holds nothing and no rate of the board's own may be shown."""
+        if pieces and all(p.kind == "buy" for p in pieces):
+            return Tested(self.buys)
+        return Tested(self.found if self.covers(pieces) else None)
 
     def strength(self, event: str) -> float:
         return self.found["strength"][event] if self.found else UNTESTED
 
     @staticmethod
     def covers(pieces: list[Piece]) -> bool:
-        """Whether our test tried boards of this shape. These are the shapes `board_test.boards` makes, so change both together:
+        """Whether our test of agents and abilities tried boards of this shape. These are the shapes `board_test.boards` makes, so change both together:
         one ability of theirs, alone or with one of their agents; or one or two of their pieces and one of our agents. All in a place."""
         if not all(p.kind in ("seen", "cast") and p.zone for p in pieces):
             return False
         theirs, ours = ([p.kind for p in pieces if p.theirs == who] for who in (True, False))
         return sorted(theirs) in (["cast"], ["cast", "seen"]) if not ours else ours == ["seen"] and len(theirs) in (1, 2)
 
+    def tried(self, event: str) -> bool:
+        return bool(self.found and event in self.found["strength"])
+
     def helped(self, event: str, part: str) -> bool:
         return bool(self.found and self.found["events"].get(event, {}).get(part, {}).get("helped"))
+
+    def where(self) -> dict[str, list[str]]:
+        return {event: [part for part in PARTS if self.helped(event, part)] for event in EVENTS}
 
     def summary(self) -> dict | None:
         """For the page: which events the board helped with, in which parts, and on how many matches."""
@@ -116,13 +129,14 @@ class Tested:
             return None
         rows = self.found["events"]
         return {"from": self.found["test_from"], "matches": max((x["matches"] for parts in rows.values() for x in parts.values()), default=0),
-                "helped": {event: [part for part in PARTS if self.helped(event, part)] for event in EVENTS}, "scores": rows}
+                "helped": self.where(), "scores": rows,
+                "buys": self.buys and {"helped": Tested(self.buys).where(), "by_vote": self.buys["by_vote"]}}
 
 
-def shown(c: Count, event: str, part: str, tested: Tested, matches: Callable[[int], int], covered: bool = True) -> dict:
+def shown(c: Count, event: str, part: str, tested: Tested, matches: Callable[[int], int]) -> dict:
     """One rate with everything a coach needs to judge it. `rate` is the board's own only when `uses` says so.
 
-    `covered` is False for a board our test never tried, so we cannot say if it helps.
+    `tested` is the test that tried boards like this one. Where none did, we cannot say if the board helps.
     """
     out = {"k": c.k, "n": c.n, "matches": matches(c.rounds), "normal": {"k": c.normal_k, "n": c.normal_n}}
     if c.normal_n:
@@ -130,7 +144,7 @@ def shown(c: Count, event: str, part: str, tested: Tested, matches: Callable[[in
         out["normal"] |= {"rate": percent(c.normal), "low": percent(low), "high": percent(high), "matches": matches(c.normal_rounds)}
     if c.n < ENOUGH_ROUNDS or not c.normal_n:
         return out | {"uses": "too few"}
-    if not covered or not tested.found:
+    if not tested.tried(event):
         return out | {"uses": "untested"}
     if not tested.helped(event, part):
         return out | {"uses": "normal"}
@@ -149,8 +163,10 @@ def answer(r: Rounds, side: str, team: str, pieces: list[Piece], part: str, test
     found = events(r, side, part, some.rounds)
     casts = likeliest(next_casts(r, side, part, some.rounds), tested.strength("casts"))
 
+    test = tested.of(pieces)
+
     def one(c: Count, event: str) -> dict:
-        return shown(c, event, part, tested, r.matches, tested.covers(pieces))
+        return shown(c, event, part, test, r.matches)
 
     return {
         "part": part, "when": WHEN[part], "scope": some.scope, "rounds": some.rounds.bit_count(), "matches": r.matches(some.rounds),
@@ -158,7 +174,7 @@ def answer(r: Rounds, side: str, team: str, pieces: list[Piece], part: str, test
         "events": {"win": one(found["win"], "win"), "plant": one(found["plant"], "plant"), "kill": one(found["kill"], "kill"),
                    "site": [{"site": s, **one(found["site"][s], "site")} for s in SITES if s in found["site"]],
                    "casts": [{"agent": nice(a), "ability": nice(b), "zone": z, "place": place(z), **one(c, "casts")} for (a, b, z), c in casts]},
-        "next": WHEN[PARTS[PARTS.index(part) + 1]] if part != PARTS[-1] else None, "tested": tested.summary(), "covered": tested.covers(pieces),
+        "next": WHEN[PARTS[PARTS.index(part) + 1]] if part != PARTS[-1] else None, "tested": tested.summary(), "covered": bool(test.found),
     }, some
 
 

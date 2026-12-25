@@ -184,10 +184,9 @@ class Answers:
         db, older = self.ready(), self.last_season()
         cuts = board_test.cuts(db)
 
-        def tested(extra: duckdb.DuckDBPyConnection | None) -> dict:
-            return board_test.run(board_test.every_map(db, self.area, extra), *cuts)
-
-        board_test.save(self.folder, tested(None), tested(older) if older else None)
+        maps = board_test.every_map(db, self.area)
+        usual, buys = board_test.run(maps, *cuts), board_test.by_vote(self.league.id, board_test.run(maps, *cuts, buys=True))
+        board_test.save(self.folder, usual, board_test.run(board_test.every_map(db, self.area, older), *cuts) if older else None, buys)
 
     def keep(self, key: tuple, find: Callable[[], object]) -> object:
         if key not in self.kept:
@@ -206,7 +205,8 @@ class Answers:
         kits = self.keep(("kits",), lambda: board.kits(db))
         zones = sorted(set(self.zones[map_name].values()))
         called = {zone: self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}") for zone in zones}
-        tested = whatif.Tested(self.keep(("tested",), lambda: board_test.saved(self.folder)).get("wider" if wide else "usual"))
+        scores = self.keep(("tested",), lambda: board_test.saved(self.folder))
+        tested = whatif.Tested(scores.get("wider"), None) if wide else whatif.Tested(scores.get("usual"), scores.get("buys"))
         try:
             pieces = whatif.read(asked.get("board", ""), set(zones), kits)
         except whatif.BadBoard as wrong:

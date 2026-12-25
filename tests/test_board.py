@@ -27,7 +27,7 @@ class Board(League):
             key = series, series, number
             x, y = r.get("plant") or (None, None)
             self.add("rounds", *key, us if r.get("we_win") else them, "x", bool(r.get("plant")), x, y, r.get("ended", 60.0))
-            for team, side, loadout in ((them, "defender", r.get("their_buy", 25000)), (us, "attacker", 25000)):
+            for team, side, loadout in ((them, "defender", r.get("their_buy", 25000)), (us, "attacker", r.get("our_buy", 25000))):
                 self.add("round_teams", *key, team, side, loadout, 0, 0)
                 for agent in r.get("agents", {}).get(side, ("viper", "killjoy") if side == "defender" else ("sova",)):
                     player = f"{team}-{agent}"
@@ -178,9 +178,14 @@ def test_only_boards_like_those_in_the_test_are_called_tested():
     covers, ours = whatif.Tested.covers, Piece(False, "cast", "sova", "recon-bolt", 2)
     assert all(covers(b) for b in ([SCREEN], [KJ, SCREEN], [KJ, SOVA], [SCREEN, KJ, SOVA]))
     assert not any(covers(b) for b in ([ours], [SOVA], [KJ], [SCREEN, ours], [SCREEN, SOVA, replace(SOVA, agent="omen")], [SCREEN, KJ, replace(KJ, agent="omen"), SOVA]))
+    both = whatif.Tested(HELPS.found, {"strength": {"win": 5}, "events": {}, "by_vote": False})
+    assert both.of([SCREEN]).found is HELPS.found and both.of([FULL]).found is both.of([FULL, replace(FULL, theirs=False)]).found is both.buys
+    for never in ([], [SCREEN, FULL], [KJ, SOVA, FULL], [GUN]):
+        assert both.of(never).found is None
+    assert HELPS.of([FULL]).found is None  # with last season added, buy levels were not tested
     for never in ([], [FULL], [SCREEN, FULL], [GUN], [Piece(True, "operator")], [Piece(True, "hold", zone=1)], [Piece(True, "agent", "viper")], [Piece(True, "cast", "viper", "toxic-screen")]):
         assert not covers(never)
-    assert whatif.shown(Count(15, 20, 50, 100, 0), "win", "setup", HELPS, lambda _: 3, covered=False)["uses"] == "untested"
+    assert [whatif.shown(Count(15, 20, 50, 100, 0), event, "setup", both.of([FULL]), lambda _: 3)["uses"] for event in ("win", "casts")] == ["normal", "untested"]
 
 
 def test_every_board_the_test_makes_is_called_tested():
@@ -292,3 +297,53 @@ def test_newest_rounds_are_listed_first():
     found = whatif.examples(r, r.all, "defender", {("b", THEM): "Them", ("b", US): "Us"}, 3)
     assert [(x["match"], x["round"], x["won"]) for x in found] == [("b", 2, True), ("b", 1, True), ("a", 3, False)]
     assert (found[0]["them"], found[0]["us"]) == ("Them", "Us")
+
+
+# ---- buy levels, a later test with its own method
+
+def bought(helps, matches=20):
+    """Matches where one team saves in every round, in turns. `helps` makes the team that saves lose."""
+    made = Board()
+    for day in range(matches):
+        pick = Random(day)
+        made.play(f"m{day:02}", day, [{"their_buy": 25000 if i % 2 else 5000, "our_buy": 5000 if i % 2 else 25000, "we_win": (not i % 2) if helps else pick.random() < 0.5} for i in range(20)])
+    return made
+
+
+def test_a_buy_board_holds_the_levels_both_teams_had():
+    r = Board().play("a", 1, [{}, {"our_buy": 5000}]).load()
+    theirs, ours = Piece(True, "buy", buy="Full buy"), Piece(False, "buy", buy="Save")
+    assert board_test.buy_boards(r)(1, "defender", "setup") == [[theirs], [ours], [theirs, ours]]
+    assert board_test.buy_boards(r)(1, "attacker", "setup") == [[replace(ours, theirs=True)], [replace(theirs, theirs=False)], [replace(ours, theirs=True), replace(theirs, theirs=False)]]
+
+
+def test_the_buy_test_finds_a_real_effect_and_not_a_coin_flip():
+    for helps in (True, False):
+        made = bought(helps)
+        found = board_test.run({"testmap": made.load()}, *board_test.cuts(made.db), buys=True)
+        assert found["events"]["win"]["setup"]["helped"] is helps, found["events"]["win"]
+        assert "casts" not in found["strength"] and set(found["events"]["win"]["setup"]["each"]) == {"theirs", "ours", "ours and theirs"}
+
+
+def test_the_buy_test_chooses_with_older_matches_only():
+    made, changed = bought(True), bought(True)
+    changed.db.execute("UPDATE rounds SET winner = 'them' WHERE series_id >= 'm16'")
+    one, two = made.load(), changed.load()
+    a, b = (board_test.run({"testmap": r}, *board_test.cuts(made.db), buys=True) for r in (one, two))
+    assert a["strength"] == b["strength"] and a["events"]["win"] != b["events"]["win"]
+
+
+def test_the_other_leagues_decide_for_the_league_that_was_seen_before():
+    own = {"strength": {}, "events": {"win": {"setup": {"helped": False}, "40s+": {"helped": True}}, "plant": {"setup": {"helped": True}}}}
+    found = board_test.by_vote("gc-na-2026", own)["events"]
+    assert [found["win"]["setup"]["helped"], found["win"]["40s+"]["helped"], found["plant"]["setup"]["helped"]] == [True, False, False]
+    assert found["win"]["40s+"]["passed"] is True  # its own result is kept, and decides nothing
+    assert board_test.by_vote("gc-kr-2026", own)["events"] == own["events"]
+
+
+def test_scores_from_before_the_buy_test_are_not_used(tmp_path):
+    (tmp_path / "matches.duckdb").write_text("")
+    (tmp_path / board_test.FILE).write_text('{"usual": {}, "wider": null}')
+    assert board_test.saved(tmp_path) == {}
+    board_test.save(tmp_path, {"a": 1}, None, {"b": 2})
+    assert board_test.saved(tmp_path) == {"usual": {"a": 1}, "wider": None, "buys": {"b": 2}}

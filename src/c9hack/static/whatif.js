@@ -335,7 +335,7 @@ function results() {
   const helped = three.filter(([c]) => c.uses === "board"), quiet = three.filter(([c]) => c.uses !== "board");
   const plain = events.site.some((r) => r.uses === "board"), castsHelp = events.casts.some((c) => c.uses === "board");
   // Whatever our test found a board can predict comes first.
-  const cast_next = next && [h("h2", { class: "group" }, `They cast next, ${PARTS[partOf() + 1].toLowerCase()}`), !castsHelp && events.casts.length > 0 && h("p", { class: "muted" }, covered ? "The board did not help predict these either." : "Not tested for this board either."),
+  const cast_next = next && [h("h2", { class: "group" }, `They cast next, ${PARTS[partOf() + 1].toLowerCase()}`), !castsHelp && events.casts.length > 0 && h("p", { class: "muted" }, events.casts.every((c) => c.uses === "untested") ? "Not tested for a board like this." : "The board did not help predict these."),
     events.casts.length ? h("ol", { class: "casts" }, events.casts.map((c, i) => h("li", {}, h("span", { class: `next-number ${c.uses}` }, String(i + 1)), number(c, `${c.agent} ${c.ability}`, `cast from ${c.place}`, ` with ${c.agent}`))))
       : h("p", { class: "muted" }, "Too few rounds to say.")];
   return h("section", { class: "side list results", "aria-label": "What happened in similar rounds" }, h("div", { class: "scroll", tabindex: -1 },
@@ -352,7 +352,8 @@ function results() {
 function notes() {
   if (!state.data.tested) return "The board has not been tested on this league yet.";
   if (state.data.covered) return "In our test, a board like this did not help predict these.";
-  return pieces().length ? "Not tested. Our test tried one or two of their pieces, and one of our agents. Compare the counts." : "Nothing is placed yet. Compare their count with everyone's.";
+  if (state.data.wide.on && pieces().length && pieces().every((p) => p.kind === "b")) return "Buy levels were not tested with last season added. Compare the counts.";
+  return pieces().length ? "Not tested. We tested small boards of agents and abilities, and buy levels on their own. Compare the counts." : "Nothing is placed yet. Compare their count with everyone's.";
 }
 
 const EVENTS = { win: "who wins", plant: "if the spike is planted", site: "which site", kill: "who gets the next kill", casts: "what they cast next" };
@@ -360,9 +361,12 @@ function tested() {
   const found = state.data.tested;
   if (!found) return points(["Not tested yet.", `Run uv run c9hack build${league().id === "gc-na-2026" ? "" : ` --league ${league().id}`} to test the board on this league.`]);
   const when = (parts) => (parts.length === PARTS.length ? "in every part of the round" : parts.map((p) => PARTS[["setup", "0-20s", "20-40s", "40s+"].indexOf(p)].toLowerCase()).join(", "));
-  const good = Object.entries(found.helped).filter(([, parts]) => parts.length);
-  return [points(["Tested", `on the ${found.matches} newest matches, from ${found.from}. ${good.length ? "A board beat the normal rate only for:" : "A board never beat the normal rate."}`]),
-    good.length > 0 && h("ul", { class: "helped" }, good.map(([event, parts]) => h("li", {}, `${EVENTS[event]}, ${when(parts)}`))),
+  const list = (helped) => Object.entries(helped).filter(([, parts]) => parts.length).map(([event, parts]) => h("li", {}, `${EVENTS[event]}, ${when(parts)}`));
+  const good = list(found.helped), buys = found.buys && list(found.buys.helped);
+  return [points(["Tested", `on the ${found.matches} newest matches, from ${found.from}. ${good.length ? "Agents and abilities beat the normal rate only for:" : "Agents and abilities never beat the normal rate."}`]),
+    good.length > 0 && h("ul", { class: "helped" }, good),
+    buys && points(["Buy levels", `on their own ${buys.length ? "beat it for:" : "never beat it."}`]), buys?.length > 0 && h("ul", { class: "helped" }, buys),
+    found.buys?.by_vote && points(["Decided by", "our seven other leagues, because we had already looked at this league's newest matches."]),
     found.matches < SMALL_TEST && points(["A small test:", "with this few matches, it may be luck."])];
 }
 

@@ -138,11 +138,15 @@ def given_up(pieces: list[dict], levels: list[int], names: dict[int, str]) -> li
 
 
 def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part: str, now: set[str], test: dict, names: dict[int, str]) -> dict:
+    strengths = test["strength"]
     some, league, scope, levels, exact = matching(rounds, team, side, pieces, part, now)
     ours = FLIP[side]
     # The shapes of board the test tried: their pieces, then ours. A piece with no place was never in it.
     shape = "".join(sorted(p["kind"] for p in pieces if p["theirs"])) + "/" + "".join(sorted(p["kind"] for p in pieces if not p["theirs"]))
-    in_test = shape in {"c/", "cs/", "c/s", "s/s", "cc/s", "cs/s", "ss/s"} and all(p["zone"] for p in pieces)
+    if shape in {"b/", "/b", "b/b"}:
+        test = test["buys"] or {"events": {}, "strength": {}}  # buy levels had their own test, and never with last season added
+    in_test = shape in {"b/", "/b", "b/b"} or (shape in {"c/", "cs/", "c/s", "s/s", "cc/s", "cs/s", "ss/s"} and all(p["zone"] for p in pieces))
+    order = strengths["casts"]
 
     def row(event: str, could, did) -> dict:
         a, b = [r for r in some if could(r)], [r for r in league if could(r)]
@@ -153,7 +157,7 @@ def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part:
                               "matches": len({r["series"] for r in b})}
         if n < 10 or not nn:
             return out | {"uses": "too few"}
-        if not in_test:
+        if not in_test or event not in test["strength"]:
             return out | {"uses": "untested"}
         if not test["events"].get(event, {}).get(part, {}).get("helped"):
             return out | {"uses": "normal"}
@@ -169,7 +173,7 @@ def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part:
     if part != PARTS[-1]:
         after = PARTS[PARTS.index(part) + 1]
         got_there = lambda r: STARTS[after] == 0 or r["ended"] > STARTS[after]  # noqa: E731
-        m = test["strength"]["casts"]
+        m = order
         for agent, ability, zone in {(c[0], c[1], c[3]) for r in league for c in r["sides"][side]["cast"] if c[2] == after and c[3]}:
             x = row("casts", lambda r: got_there(r) and agent in r["sides"][side]["played"], lambda r: (agent, ability, after, zone) in r["sides"][side]["cast"])
             if x["normal"]["k"] >= 5 and x["n"] >= 10:
@@ -183,12 +187,15 @@ def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part:
                 "casts": [x for *_, x in sorted(casts, key=lambda c: (round(c[0], 12), c[1]))[:5]]}}
 
 
-def make(rounds: list[dict], pick: Random, zones: list[int], size: int) -> tuple[str, str, str, list[dict]]:
+def make(rounds: list[dict], pick: Random, zones: list[int], size: int, buys: bool = False) -> tuple[str, str, str, list[dict]]:
     """A board: mostly things that really happened together in one round, sometimes a stray place."""
     part = pick.choice(PARTS)
     r = pick.choice([r for r in rounds if r["ended"] > STARTS[part]])
     side = pick.choice(list(FLIP))
     pieces, placed = [], set()
+    if buys:  # buy levels and nothing else
+        whose = pick.choice([(True,), (False,), (True, False)])
+        return r["sides"][side]["team"], side, part, [{"theirs": t, "kind": "b", "agent": r["sides"][side if t else FLIP[side]]["buy"], "ability": "", "zone": 0} for t in whose]
     for _ in range(size):
         theirs = pick.random() < 0.65
         t, kind = r["sides"][side if theirs else FLIP[side]], pick.choices("scohba", (4, 5, 1, 1, 1, 1))[0]
@@ -230,7 +237,7 @@ def main() -> None:
     for i in range(count):
         m, wide = maps[i % len(maps)], bool(older) and i % 4 == 3
         names = {z: app.maps["names"].get(m, {}).get(z, f"Zone {z}") for z in zones[m].values()}
-        team, side, part, pieces = make(rounds[m], pick, sorted(names), i % 7)
+        team, side, part, pieces = make(rounds[m], pick, sorted(names), i % 7, buys=i % 10 == 9)
         text = ";".join(":".join(("t" if p["theirs"] else "o", p["kind"], p["agent"], p["ability"], str(p["zone"]) if p["kind"] in "sch" else "")) for p in pieces)
         asked = {"team": team, "map": m, "side": {"attacker": "attack", "defender": "defense"}[side], "when": str(PARTS.index(part)), "board": text, "wide": "1" if wide else ""}
         app.board(asked)  # the first look at a map reads it
@@ -239,7 +246,7 @@ def main() -> None:
         json.dumps(got)
         slow.append(1000 * (perf_counter() - began))
         pool = rounds[m] + (older.get(m, []) if wide else [])
-        want = expected(pool, team, side, pieces, part, now, tests["wider" if wide else "usual"], names)
+        want = expected(pool, team, side, pieces, part, now, {**tests["wider" if wide else "usual"], "buys": None if wide else tests["buys"]}, names)
         for key, value in want.items():
             if got[key] != value:
                 wrong.append((asked, key, "app", got[key], "recount", value))

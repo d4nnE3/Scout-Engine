@@ -99,7 +99,7 @@ Minimaps and agent portraits are Riot's. The report's small map uses our own out
 
 ## Check our work
 ```sh
-uv run pytest                              # 609 tests
+uv run pytest                              # 614 tests
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
@@ -107,6 +107,7 @@ uv run python scripts/check_views.py       # recounts Utility, Operator and the 
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
 uv run python scripts/check_report.py      # recounts the report's totals, and looks for names in what the AI would be sent
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
+uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds
 ```
 `check_build.py`, `check_kills.py`, `check_views.py`, `check_report.py` and `check_board.py` also take a league, such as `gc-na-2025`.

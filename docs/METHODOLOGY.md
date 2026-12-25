@@ -191,8 +191,25 @@ made the estimates and the newest 17 matches scored them, once, against the norm
   and says the board did not help. From a 20 to 40 s board, it was slightly worse at predicting the next casts.
 - The second row passes our rule but is too small to matter. With 19 results tested, one that small could also be luck.
 - **What the test did not try.** Its boards were small: one ability of theirs, alone or with one of their agents, or one or two of their pieces with one of our agents, all in a
-  place. It never tried our abilities, only our pieces, one of their agents alone, more pieces, buy levels, any kind of Operator, a piece with no place, or an empty board. For those the page says "not tested" and shows both counts. A critic's quick look
-  suggests that buy levels do say something about who wins. That look used the newest matches, so it needs a proper test before the page may rely on it.
+  place. It never tried our abilities, only our pieces, one of their agents alone, more pieces, any kind of Operator, a piece with no place, buy levels mixed with agents or abilities, or an empty
+  board. For those the page says "not tested" and shows both counts.
+- **Buy levels on their own do predict something.** They had a test of their own, with a method fixed before any score was seen: boards with their buy level, ours, or both.
+  In four of the seven leagues other than NA 2026, they beat the normal rate for who wins (up to 40 s) and for who gets the first kill:
+
+  | League (newest matches) | Who wins, from the buy: board | Normal rate | Difference (95% range) |
+  |---|---|---|---|
+  | Game Changers NA 2025 (24) | 0.2321 | 0.2509 | -0.0188 (-0.0233 to -0.0145) |
+  | VCT Americas 2025 (22) | 0.2412 | 0.2514 | -0.0102 (-0.0153 to -0.0048) |
+  | Game Changers LATAM 2026 (16) | 0.2398 | 0.2508 | -0.0110 (-0.0139 to -0.0081) |
+  | Game Changers EMEA 2026 (12) | 0.2429 | 0.2490 | -0.0061 (-0.0120 to -0.0007) |
+  | Game Changers Brazil 2026 (10) | 0.2481 | 0.2524 | -0.0043 (-0.0149 to 0.0027), not passed |
+  | Game Changers Japan 2026 (3) | 0.2585 | 0.2602 | -0.0017 (-0.0036 to 0.0000), not passed |
+  | Game Changers Korea 2026 (3) | 0.2614 | 0.2658 | -0.0044 (-0.0173 to 0.0057), not passed |
+
+- A reviewer had already looked at buy levels on NA 2026's newest matches, so those could not decide. There the page shows a result only if at least 4 of the 7 other
+  leagues passed it and none was worse. That is who wins up to 40 s and the first kill, each with exactly 4, the least that counts. The site, plants and everything after 40 s did
+  not get there. Each other league shows what passed in that league. Nothing is added across leagues: each one was scored on its own matches.
+- This is no surprise: the team with better guns wins more. It helps a coach judge a round. It does not find a habit.
 - The strength for next casts was chosen on each strength's own five casts, which is a weakness. The final score is fair: board and normal rate are scored on the same casts.
 - Zones are drawn from all matches, the newest 17 included. No result is in them, but they are not blind to where players stood.
 - As a check on the test itself, we planted a real effect in made-up rounds and it was found in all four parts. Coin flips were never "found".
