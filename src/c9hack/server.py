@@ -511,7 +511,8 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 name, password = (asked.get(k, "") for k in ("name", "password"))
                 if not isinstance(name, str) or not isinstance(password, str):
                     raise TypeError
-            except (ValueError, AttributeError, TypeError):
+                (name + password).encode()  # half a character cannot be hashed or saved
+            except (ValueError, AttributeError, TypeError, RecursionError):
                 return self.tell(HTTPStatus.BAD_REQUEST, {"title": "This could not be read. Reload the page and try again."})
             try:
                 token = gate.demo() if path == "/demo" else (gate.create if path == "/sign-up" else gate.sign_in)(name, password)

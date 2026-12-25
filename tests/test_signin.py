@@ -150,7 +150,8 @@ def test_the_same_password_typed_another_way_works(gate):
     assert gate.sign_in(" Coach ", "cafe\u0301 au lait")
 
 
-@pytest.mark.parametrize("body", ["", "[]", "nope", "null", '{"name": 1, "password": 2}', b"\xff\xfe", '{"name": "Coach"}'])
+@pytest.mark.parametrize("body", ["", "[]", "nope", "null", '{"name": 1, "password": 2}', b"\xff\xfe", '{"name": "Coach"}', "[" * 30000,
+                                  '{"name": "Coach", "password": "eight or \\ud800"}', '{"name": "\\ud800", "password": "eight or more"}'])
 def test_a_sign_in_that_cannot_be_read_is_refused(ask, gate, body):
     gate.create(**GOOD)
     status, told, cookie = ask("/sign-in", "POST", body)
@@ -166,6 +167,15 @@ def test_a_damaged_account_file_is_not_taken_for_no_account(ask, gate, tmp_path)
             status, told, cookie = ask(path, "POST", GOOD)
             assert status == 503 and told["damaged"] and not cookie
         assert (tmp_path / signin.FILE).read_text() == text
+
+
+def test_an_account_file_with_impossible_settings_is_damaged_too(ask, gate, tmp_path):
+    gate.create(**GOOD)
+    good = json.loads((tmp_path / signin.FILE).read_text())
+    for wrong_settings in ({"n": 3}, {"n": -2}, {"n": 2**70}, {"extra": 1}):
+        (tmp_path / signin.FILE).write_text(json.dumps(good | {"scrypt": good["scrypt"] | wrong_settings}))
+        status, told, cookie = ask("/sign-in", "POST", GOOD)
+        assert status == 503 and told["damaged"].endswith(signin.FILE) and not cookie
 
 
 # ---- guessing

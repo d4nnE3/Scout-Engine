@@ -91,7 +91,11 @@ class Gate:
             if not account:
                 raise Refused("There is no account yet. Create one first.")
             # Hash even when the name is wrong, so the time taken does not say which part was.
-            right = len(password) <= LONGEST and hmac.compare_digest(hashed(password, bytes.fromhex(account["salt"]), **account["scrypt"]), bytes.fromhex(account["hash"]))
+            try:
+                tried = hashed(password[:LONGEST], bytes.fromhex(account["salt"]), **account["scrypt"])
+            except (ValueError, TypeError, OverflowError, MemoryError) as error:  # settings no hash can use
+                raise Damaged(str(self.file)) from error
+            right = len(password) <= LONGEST and hmac.compare_digest(tried, bytes.fromhex(account["hash"]))
             if right & hmac.compare_digest(name.strip().encode(), account["name"].encode()):
                 self.wrong = 0
                 return self._open(account["name"])

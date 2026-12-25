@@ -351,6 +351,7 @@ function results() {
 /** Why the normal rate is shown. A board our test never tried must not be called tested. */
 function notes() {
   if (!state.data.tested) return "The board has not been tested on this league yet.";
+  if (state.data.by_vote) return "Fewer than 4 of our 7 other leagues showed that buy levels help predict these.";
   if (state.data.covered) return "In our test, a board like this did not help predict these.";
   if (state.data.wide.on && pieces().length && pieces().every((p) => p.kind === "b")) return "Buy levels were not tested with last season added. Compare the counts.";
   return pieces().length ? "Not tested. We tested small boards of agents and abilities, and buy levels on their own. Compare the counts." : "Nothing is placed yet. Compare their count with everyone's.";

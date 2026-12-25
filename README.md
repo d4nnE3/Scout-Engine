@@ -8,7 +8,8 @@ A VALORANT and Game Changers scouting tool for coaches, built for Cloud9 x JetBr
 
 Coaches scrub through hours of footage to learn where a team puts its utility and who holds the Operator.
 SCOUT ENGINE reads the match data instead. Pick an opponent, a map and a side, and it shows up to five things they
-keep doing: where, when, in how many rounds, and what to try against it.
+keep doing: where, when, in how many rounds, and what to try against it. Then set up a round on the **What If?** board and
+see what happened in past rounds like it.
 
 **What makes it different:** habits are found in older matches, then checked against the team's newest ones. The app
 says which held up, and marks the ones it could not test yet. Across Game Changers North America 2026, 358 of the 690
@@ -26,6 +27,11 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
 
 ![Cloud9 GC attacking Lotus, as an opponent would see them](docs/images/us.png)
 
+- **Can a setup predict the round?** Mostly not, and the app says so. We tested the What If board on matches it had not seen. An ability cast before the round
+  starts helps predict what they cast next, but not who wins. Buy levels do help with who wins.
+
+![The What If board: FlyQuest Red's Viper screen from B Site, and what they cast next in 70 past rounds like it](docs/images/whatif.png)
+
 ## Run it
 1. Install Git and [uv](https://docs.astral.sh/uv/), then open a new terminal.
 2. Clone this repository, and move into it.
@@ -41,12 +47,12 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
    ```
 
 If the data is somewhere else, set `STL_DATA_DIR` to its folder. The last command installs what it needs
-(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 30 seconds on our laptop, and opens the app.
+(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 35 seconds on our laptop, and opens the app.
 **Press Open the demo: no account needed.** Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
 
 That covers Game Changers North America 2026. To add the other seven leagues and seasons, about 4 minutes, run
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
-their numbers are never mixed. `uv run c9hack update` asks before it fetches newer data from the organizers.
+their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
 Everything runs on your computer, and nothing is uploaded unless you turn on AI.
 
@@ -56,8 +62,8 @@ the account does not protect the files on disk, and there is no encryption betwe
 
 **AI is optional.** Every page works without it. To let Claude also write a report, or a plan for a What If board, set your own key before
 starting the app: `export ANTHROPIC_API_KEY=...`. Then, only when you press **Write with AI**, **Our plan** or **Counter their setup**, the app sends Anthropic counts with map, agent,
-ability and place names. For a plan, it may ask our code for up to six more counts. It never sends team or player names, dates, positions or match files, and the page shows the exact text
-first. Each press is billed to your key. Anthropic keeps requests to this model for 30 days.
+ability and place names. For a plan, it may ask our code for up to six more counts. It never sends team or player names, dates, positions or match files, and the page shows the exact text:
+the report's and a plan's first message before you ask, and any extra counts a plan looked up after it. Each press is billed to your key. Anthropic keeps requests to this model for 30 days.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -69,9 +75,9 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
-| **Us** | How predictable are we? The same check on Cloud9. |
-| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map, for either team, and see past rounds like it: who won, plants, and what they cast next. Where our test found a board does not help predict something, it shows the normal rate and says so. |
+| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. Where our test found a board does not help predict something, it shows the normal rate and says so. |
 | **Report** | What happened, what it could mean, and what to try, each point with the counts it rests on. Prints on one page, or two when there is a lot to say. |
+| **Us** | How predictable are we? The same check on Cloud9. |
 
 Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
 view can be bookmarked.
@@ -103,7 +109,7 @@ Minimaps and agent portraits are Riot's. The report's small map uses our own out
 
 ## Check our work
 ```sh
-uv run pytest                              # 667 tests
+uv run pytest                              # 676 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute

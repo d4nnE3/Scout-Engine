@@ -14,13 +14,16 @@ shows up to five habits: where, when, in how many rounds, and what to try agains
 matches, then checked against the team's newest ones, so the coach can see which held up and which are not tested yet.
 
 **Features**
+- **Dashboard and Opponents:** Cloud9's results, and every team's record, matches, kills and heat maps
 - **Maps a coach can read:** the minimaps, agent portraits and place names players already know
 - **Prep:** habits marked on the map and on the round clock, each with its count, whether it held up, and every round behind it
 - **Utility:** where and when each ability is cast from, with placed devices first
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and forward or deep over time
-- **What If?:** set up a situation on the map and see what happened in past rounds like it, with a tested rule for when that says more than the normal rate
-- **Us:** the same check on Cloud9, to see how predictable we are
+- **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there
 - **Report:** what happened, what it could mean and what to try, ready to print for the room
+- **Us:** the same check on Cloud9, to see how predictable we are
+- **Eight leagues and seasons:** each compared only with itself. The What If board can add last season, if the coach asks
+- **AI, only if you want it:** with your own key, Claude can write a report or a plan. It may only point at evidence we counted, and our code fills in every number
 - **Filters:** player, agent, patch, usual five agents, ability and weapon
 
 **What we found for Cloud9**
@@ -46,5 +49,5 @@ other teams, and at least 70% as often as before.
 Minimaps and agent portraits belong to Riot Games and are used with permission.
 
 ## Testing instructions
-The README has the steps: two clones and one command. It takes about 30 seconds after the download, and runs only on your
+The README has the steps: two clones and one command. It takes about 35 seconds after the download, and runs only on your
 computer. Press **Open the demo** to get in: it needs no account or key.

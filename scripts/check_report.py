@@ -23,9 +23,11 @@ PARTS = 6
 SIDE = {"attacker": "attack", "defender": "defense"}
 
 
-def recount(db: duckdb.DuckDBPyConnection) -> dict:
-    """(map, side) -> team -> rounds, wins, rounds with a kill, first kills, rounds with an Operator."""
+def recount(db: duckdb.DuckDBPyConnection) -> tuple[dict, dict]:
+    """(map, side) -> team -> rounds, wins, rounds with a kill, first kills, rounds with an Operator. Then Operators in each team's newest matches."""
     maps = dict(db.execute("SELECT game_id, map FROM games").fetchall())
+    when = {g: (at, s) for g, s, at in db.execute("SELECT game_id, series_id, scheduled_start FROM games JOIN matches USING (series_id)").fetchall()}
+    by_match: dict = defaultdict(lambda: defaultdict(Counter))
     winner = {(g, r): w for g, r, w in db.execute("SELECT game_id, round, winner FROM rounds").fetchall()}
     first: dict = {}
     # When two kills share a time, the feed's order decides. check_kills.py proves that flag against the feed, so it is used for ties only.
@@ -36,13 +38,22 @@ def recount(db: duckdb.DuckDBPyConnection) -> dict:
     for game, number, team, side in db.execute("SELECT game_id, round, team_id, side FROM round_teams").fetchall():
         count, key = out[maps[game], SIDE[side]][team], (game, number)
         count.update(rounds=1, won=winner[key] == team, fought=key in first, first=key in first and first[key][2] == team, operator=(*key, team) in held)
-    return out
+        by_match[team, maps[game], SIDE[side]][when[game]].update(rounds=1, operator=(*key, team) in held)
+    newest = {}
+    for choice, matches in by_match.items():  # the newest match, and older ones until there are 10 rounds
+        lately = Counter()
+        for at in sorted(matches, reverse=True):
+            if lately["rounds"] < 10:
+                lately.update(matches[at])
+        if 10 <= lately["rounds"] < sum(m["rounds"] for m in matches.values()):
+            newest[choice] = lately["operator"], lately["rounds"]
+    return out, newest
 
 
 def check(league: str, part: int) -> tuple[list, int, Counter]:
     app = Answers(league=BY_ID[league])
     db, wrong, seen, checked = app.ready(), [], Counter(), 0
-    counts = recount(db)
+    counts, newest = recount(db)
     named = {n for (n,) in db.execute("SELECT DISTINCT player FROM round_players UNION SELECT DISTINCT name FROM teams").fetchall()}
     # Some players share a name with a word we use ("angle") or with a stand-in ("Player 1"). Finding those proves nothing.
     ordinary = " ".join([*(r["text"] for r in rules_file()), *(f"Player {n}" for n in range(1, 10))])
@@ -59,6 +70,7 @@ def check(league: str, part: int) -> tuple[list, int, Counter]:
         mine, rest = counts[map_name, side][team], sum((c for t, c in counts[map_name, side].items() if t != team), Counter())
         want = {(kind, part): (c[kind], c[whole]) for part, c in (("earlier", mine), ("others", rest))
                 for kind, whole in (("won", "rounds"), ("first", "fought"), ("operator", "rounds")) if c[whole]}
+        want |= {("operator", "later"): newest[where]} if where in newest else {}
         got = {(f["kind"], f["part"]): (f["n"], f["of"]) for f in facts if f.get("kind") in ("won", "first", "operator")}
         if got != want:
             wrong.append((*where, "totals", got, want))
@@ -69,6 +81,8 @@ def check(league: str, part: int) -> tuple[list, int, Counter]:
         by_id, habits = {f["id"]: f for f in facts}, {(f["habit"], f["part"]): f for f in facts if f["habit"]}
         for b in write(facts, side, us)["recommendation"]:
             rests = [by_id[e] for e in b["evidence"] if by_id[e]["habit"]]
+            if b["label"].startswith(("Expect an Op", "Hide the Op")) and where in newest and newest[where][0] * rest["rounds"] <= rest["operator"] * newest[where][1]:
+                wrong.append((*where, "a plan for an Operator they no longer hold more than others", b))
             if b["label"].startswith(("Plan for", "Vary")) and any(not f["dependable"] for f in rests):
                 wrong.append((*where, "a plan for a habit we doubt or rarely saw", b))
             if any(f["doubt"] and f["doubt"][1:8] not in b["text"] for f in rests if f["verdict"] != "faded" and "less than most" not in b["text"]):

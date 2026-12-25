@@ -78,7 +78,7 @@ def evidence(db: duckdb.DuckDBPyConnection, prep: dict, side: str, place_of: Cal
     facts: list[dict] = []
     for tell in prep["tells"]:
         facts += of_habit(tell, names, zone_name)
-    facts += _rounds(db, prep["team"], prep["map"], side, place_of)
+    facts += _rounds(db, prep["team"], prep["map"], side, place_of, [m["id"] for m in prep.get("matches", []) if m["part"] == "checked"])
     return [{"id": f"e{n}", **f} for n, f in enumerate(facts, 1)], names
 
 
@@ -112,7 +112,7 @@ def of_habit(tell: dict, names: dict[str, str], zone_name: Callable[[int], str])
     return out
 
 
-def _rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, side: str, place_of: Callable | None) -> list[dict]:
+def _rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, side: str, place_of: Callable | None, newest: list[str] = ()) -> list[dict]:
     """How this team's rounds on this map and side went, beside every other team's in the same league and season."""
     counts = {ours: numbers for ours, *numbers in db.execute(
         "WITH f AS (SELECT game_id, round, killer_team FROM kills WHERE first), "
@@ -128,6 +128,13 @@ def _rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, side: str, 
         for ours, says in ((True, "on this map and side"), (False, "by other teams on this map and side")):
             if (row := counts.get(ours)) and row[whole]:
                 out.append(fact(about, says, row[part], row[whole], basis or ("rounds" if row[whole] == row[0] else "rounds with a kill"), part="earlier" if ours else "others", kind=kind))
+        if kind == "operator":  # a team can stop using one, and then the total alone would mislead
+            lately, of = db.execute(
+                "SELECT count(h.round), count(*) FROM round_teams t JOIN games g USING (series_id, game_id) "
+                "LEFT JOIN (SELECT DISTINCT game_id, round, team_id FROM holds WHERE weapon = 'operator') h USING (game_id, round, team_id) "
+                "WHERE t.team_id = ? AND g.map = ? AND t.side = ? AND list_contains(?, t.series_id)", [team, map_name, RAW[side], list(newest)]).fetchone()
+            if ENOUGH_ROUNDS <= of < counts[True][0]:
+                out.append(fact(about, "in the newest matches", lately, of, "rounds", part="later", kind=kind))
     if place_of:
         died = Counter(place_of(x, y) for x, y in db.execute(
             "SELECT vx, vy FROM kills k JOIN round_teams t ON (t.game_id, t.round, t.team_id) = (k.game_id, k.round, k.victim_team) "
@@ -213,7 +220,10 @@ def _what_it_could_mean(held: list, faded: list, unsure: list, kinds: dict, vers
         ("operator", -1): f"{they} seem to use an Operator less than most here: {{}}, against {{}} for other teams.",
     }
     label = {"won": "Results on this side", "first": "Opening fights", "operator": "Operator"}
-    out += [bullet(label[k], words[k, versus[k]], kinds[k]["earlier"], kinds[k]["others"]) for k in label if versus[k]]
+    for k in label:
+        if versus[k]:
+            lately = [kinds[k]["later"]] if versus[k] > 0 and "later" in kinds[k] else []
+            out.append(bullet(label[k], words[k, versus[k]] + (" In the newest matches: {}." if lately else ""), kinds[k]["earlier"], kinds[k]["others"], *lately))
     for h in faded[:1]:
         e, moved = h["earlier"], h.get("moved")
         text = f"{they} may {'have changed' if moved['n'] > h['later']['n'] else 'be mixing up'} where it comes from. {e['came']} {e['place']} in {{}} before and {{}} lately, and {e['came'].split()[-1]} {moved['now']} in {{}}." if moved else \
@@ -260,7 +270,12 @@ def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dic
         out.append(_look_first(h, kinds, h in rare, us))
     if versus["operator"] > 0 and not any(h["earlier"]["name"].endswith("Operator") for h in held):
         advice = counter(SimpleNamespace(action="operator", window="start", kind="team"), side, {})
-        out.append(bullet("Expect an Operator" if not us else "Hide the Operator plan", _advice(advice, us), *kinds["operator"].values()))
+        lately, usual = kinds["operator"].get("later"), kinds["operator"]["others"]
+        if lately and lately["n"] * usual["of"] <= usual["n"] * lately["of"]:  # no longer above other teams, so not yet a plan
+            out.append(bullet("Check our Operator plan" if us else "Watch for an Operator", f"{'We' if us else 'They'} held one in {{}} in the newest matches. " +
+                              ("See if it still happens before you change it." if us else "Look for it in the first rounds before you plan around it."), lately, kinds["operator"]["earlier"], usual))
+        else:
+            out.append(bullet("Expect an Operator" if not us else "Hide the Operator plan", _advice(advice, us), *kinds["operator"].values()))
     f = kinds["died"].get("earlier")
     # Only when it is a real share of them, and never against a team that already wins more opening fights than most.
     if f and f["n"] >= OFTEN[1] * f["of"] and (us or versus["first"] <= 0):

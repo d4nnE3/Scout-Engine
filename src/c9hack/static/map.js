@@ -133,7 +133,7 @@ export function drawMap({ board, map, picture, places = [], shape, starts = {}, 
       words && !said.includes(side === "attack" ? "Attacker Spawn" : "Defender Spawn") && s("text", { x: words[0] + px(58), y: words[1] + px(14), "font-size": px(14), "stroke-width": px(4) }, text));
   });
 
-  const spoken = (tells) => [...new Set(tells.map(tellPlace))].join(" / "); // two habits in one zone can come from two places
+  const spoken = (tells) => [...new Set(tells.flatMap((t) => tellPlace(t).split(" / ")))].join(" / "); // two habits in one zone can come from two places
   const marked = [...byZone].map(([number, tells]) => {
     const zone = shape.zones[number];
     const names = tells.map((t) => `${t.number}, ${t.action}, ${t.verdict}`).join("; ");

@@ -73,7 +73,8 @@ class Desk:
             seen = self.add(fact(about, says, c["k"], c["n"], "plants in similar rounds" if basis == "plants" else f"similar {basis}", when=when, scope=found["scope"]))
             trust = {"board": "our test found that boards like this help predict it", "too few": "too few rounds to say",
                      "untested": "our test did not try boards like this, so nobody knows if it helps. Give the normal rate too"}.get(
-                c["uses"], "our test found that the board does not help predict it, so go by the normal rate")
+                c["uses"], "too few of our other leagues showed that buy levels help predict it, so go by the normal rate" if found.get("by_vote")
+                else "our test found that the board does not help predict it, so go by the normal rate")
             if c["uses"] != "board":
                 self.unproven[seen["id"]] = usual["id"]
             out.append({**self.shown(seen), "normal": self.shown(usual), "trust": trust})

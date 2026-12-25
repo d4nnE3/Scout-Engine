@@ -75,11 +75,16 @@ def test_missing_data_says_how_to_fix_it(ask, tmp_path, monkeypatch):
     assert status == 503 and told["problem"] == "no data" and "git clone" in told["fix"]
 
 
-def test_missing_database_says_to_build(ask, tmp_path, monkeypatch):
+@pytest.fixture
+def own_data(tmp_path, monkeypatch):
+    """A match data folder that looks right, so no test needs the real one."""
     for name in ("val/series.csv", "meta/games.csv"):
         (tmp_path / name).parent.mkdir()
         (tmp_path / name).write_text("")
     monkeypatch.setenv("STL_DATA_DIR", str(tmp_path))
+
+
+def test_missing_database_says_to_build(ask, own_data):
     told = json.loads(ask("/api/prep?team=1&map=haven&side=attack")[1])
     assert told["problem"] == "no database" and "uv run c9hack build" in told["fix"]
 
@@ -186,7 +191,7 @@ def test_the_operator_view_shows_the_match_asked_for_or_the_newest(monkeypatch, 
     assert [(f["timeline"], f["instead"]) for f in found] == [("old", False), ("new", True), ("new", False)]
 
 
-def test_a_league_that_was_not_read_says_how_to_read_it(ask):
+def test_a_league_that_was_not_read_says_how_to_read_it(ask, own_data):
     status, body = ask("/api/choices?league=gc-br-2026")
     told = json.loads(body)
     assert status == 503 and told["problem"] == "not read" and "uv run c9hack build --league gc-br-2026" in told["fix"]

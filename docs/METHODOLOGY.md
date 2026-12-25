@@ -157,6 +157,8 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
 - "Plan for" uses Prep's own rule: the habit held up, happened in at least a third of the newest rounds, and we have no reason to doubt it. If the player has since changed agent or stopped
   playing, if most teams do it too, or if it rests on one or two newer rounds, the report gives that reason and says to look for it first.
 - When a faded habit now comes from another place, the report says where, with the count. It does not call the habit gone.
+- We say to expect an Operator only if the team also held one more than others did in its newest matches, when those have 10 rounds. If not, the report gives that count and
+  says to look for it first.
 - "Usual plan here" is only said of a habit counted on this map, when the newest rounds are clearly above other teams. An Operator habit
   counted on every map is only something to watch for if the team holds one less than most on this map and side.
 - An AI version is rejected if it uses evidence that is not there, writes a digit of its own, leaves a point without evidence, or uses
@@ -207,8 +209,8 @@ made the estimates and the newest 17 matches scored them, once, against the norm
   | Game Changers Korea 2026 (3) | 0.2614 | 0.2658 | -0.0044 (-0.0173 to 0.0057), not passed |
 
 - A reviewer had already looked at buy levels on NA 2026's newest matches, so those could not decide. There the page shows a result only if at least 4 of the 7 other
-  leagues passed it and none was worse. That is who wins up to 40 s and the first kill, each with exactly 4, the least that counts. The site, plants and everything after 40 s did
-  not get there. Each other league shows what passed in that league. Nothing is added across leagues: each one was scored on its own matches.
+  leagues passed it and none was worse. That is who wins up to 40 s and the first kill, each with exactly 4, the least that counts. Plants, the site, the next kill from 20 s on and who wins after 40 s did
+  not get there. NA 2026's own score, seen before and deciding nothing, was 0.2386 against 0.2491 (-0.0141 to -0.0070) for who wins. Each other league shows what passed in that league. Nothing is added across leagues: each one was scored on its own matches.
 - This is no surprise: the team with better guns wins more. It helps a coach judge a round. It does not find a habit.
 - The strength for next casts was chosen on each strength's own five casts, which is a weakness. The final score is fair: board and normal rate are scored on the same casts.
 - Zones are drawn from all matches, the newest 17 included. No result is in them, but they are not blind to where players stood.
@@ -224,7 +226,7 @@ made the estimates and the newest 17 matches scored them, once, against the norm
 **The AI's plan** for a board follows the report's rules: every point names its evidence, and the app puts in the counts. It may look up at most six
 more counts from our own code, never the database. When it uses a count our test could not predict, it must also give the normal rate, or the plan is rejected.
 
-**Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them: a Brazilian team
+**Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them, unless a coach adds 2025 on the What If board: a Brazilian team
 is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or
 without the others. VCT Americas 2025 positions were recorded once a second, so its places are less precise.
 Scores in `results.toml` are typed in by a person, marked "Score only", and never part of a total.

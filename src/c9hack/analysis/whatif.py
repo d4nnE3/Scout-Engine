@@ -174,7 +174,7 @@ def answer(r: Rounds, side: str, team: str, pieces: list[Piece], part: str, test
         "events": {"win": one(found["win"], "win"), "plant": one(found["plant"], "plant"), "kill": one(found["kill"], "kill"),
                    "site": [{"site": s, **one(found["site"][s], "site")} for s in SITES if s in found["site"]],
                    "casts": [{"agent": nice(a), "ability": nice(b), "zone": z, "place": place(z), **one(c, "casts")} for (a, b, z), c in casts]},
-        "next": WHEN[PARTS[PARTS.index(part) + 1]] if part != PARTS[-1] else None, "tested": tested.summary(), "covered": bool(test.found),
+        "next": WHEN[PARTS[PARTS.index(part) + 1]] if part != PARTS[-1] else None, "tested": tested.summary(), "covered": bool(test.found), "by_vote": bool(test.found and test.found.get("by_vote")),
     }, some
 
 

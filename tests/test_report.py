@@ -252,6 +252,28 @@ def test_a_habit_from_every_map_is_not_called_a_plan_here():
     assert found["label"] == "Watch for Operator" and "less than most on this map" in found["text"] and found["evidence"] == ["e2", "e1", "e3", "e4"]
 
 
+@pytest.mark.parametrize(("lately", "label"), [((0, 12), "Watch for an Operator"), ((2, 12), "Watch for an Operator"), ((6, 12), "Expect an Operator"), (None, "Expect an Operator")])
+def test_an_operator_they_stopped_using_is_not_a_plan(lately, label):
+    rows = [(1, 33, 88, "earlier"), (2, 117, 669, "others"), *([(3, *lately, "later")] if lately else [])]
+    facts = [{**fact(n, "Operator at round start", habit=0, verdict=None, n=k, of=of, part=part), "kind": "operator"} for n, k, of, part in rows]
+    [found] = advice(facts)
+    assert found["label"] == label and (not lately or "e3" in found["evidence"])
+    assert ("{e3} in the newest matches" in found["text"]) is (label == "Watch for an Operator")
+    said = report.write(facts, "attack", False)["insight"][0]["text"]
+    assert ("In the newest matches: {e3}." in said) is bool(lately)
+    assert advice(facts, us=True)[0]["label"] == ("Check our Operator plan" if label.startswith("Watch") else "Hide the Operator plan")
+
+
+def test_the_newest_matches_are_counted_on_their_own(season):
+    for n in range(1, 13):  # 12 newer rounds without an Operator, on the side where they had one before
+        season.add("round_teams", "m9", "m9-1", n, RED, "attacker", 0, 0, 0)
+        season.add("rounds", "m9", "m9-1", n, RED, "x", False, None, None, 60.0)
+    season.add("games", "m9", "m9-1", 1, "haven", "1", season.db.execute("SELECT max(scheduled_start) FROM matches").fetchone()[0], 0, 0, 3000, 3000)
+    prep = NOTHING | {"matches": [{"id": "m9", "part": "checked"}, {"id": "m1", "part": "earlier"}]}
+    facts, _ = report.evidence(season.db, prep, "attack", None, str)
+    assert [(f["part"], f["n"], f["of"]) for f in facts if f.get("kind") == "operator"] == [("earlier", 1, 15), ("others", 0, 7), ("later", 0, 12)]
+
+
 def test_advice_keeps_to_two_sentences():
     long = "Expect Haunt early. Shoot it if it can be shot. If it finds you, move."
     assert report._advice(long, False) == "Shoot it if it can be shot. If it finds you, move."
