@@ -3,7 +3,7 @@
 import { h, look, of, portrait, s } from "./dom.js";
 
 const CELL = 150;
-const at = ([x, y]) => [y, -x];
+export const at = ([x, y]) => [y, -x];
 const paths = new WeakMap();
 
 function path(loops) {
@@ -16,16 +16,16 @@ function box(points, pad) {
   const left = Math.min(...xs) - pad, top = Math.min(...ys) - pad;
   return { left, top, width: Math.max(...xs) + pad - left, height: Math.max(...ys) + pad - top };
 }
-const wholeMap = (shape, pad = 250) => box(shape.floor.flat().map(at), pad);
-const viewBox = (b) => `${b.left} ${b.top} ${b.width} ${b.height}`;
+export const wholeMap = (shape, pad = 250) => box(shape.floor.flat().map(at), pad);
+export const viewBox = (b) => `${b.left} ${b.top} ${b.width} ${b.height}`;
 
 /** The map itself. The mask trims our areas to the real floor. */
-function ground(map, picture, shape, line) {
+export function ground(map, picture, shape, line) {
   if (!picture) return [s("path", { class: "floor", d: path(shape.floor), "fill-rule": "evenodd", "stroke-width": line }), Object.values(shape.zones).map((zone) => s("path", { class: "wall", d: path(zone.shape), "stroke-width": line / 2 }))];
   const image = (more) => s("image", { href: `riot/maps/${map}.png`, x: picture.left, y: -picture.top, width: picture.width, height: picture.height, ...more });
   return [s("mask", { id: `floor-${map}`, style: "mask-type: alpha", maskUnits: "userSpaceOnUse", x: picture.left, y: -picture.top, width: picture.width, height: picture.height }, image()), image({ class: "riot-map" })];
 }
-const trim = (map, picture) => (picture ? { mask: `url(#floor-${map})` } : {});
+export const trim = (map, picture) => (picture ? { mask: `url(#floor-${map})` } : {});
 
 export function smallMap(map, picture, shape, spots = [], frame = null) {
   const b = wholeMap(shape);
@@ -81,7 +81,7 @@ function siteLetter(place, px, taken) {
 }
 
 /** Names of places, most useful first. One that would cover another, or a habit's label, is left out. */
-function placeLabels(places, px, taken, view, said) {
+export function placeLabels(places, px, taken, view, said) {
   const rank = (p) => (/ Site$/.test(p.name) ? -1 : / (Long|Main|Garage|Link|Courtyard|Lobby)$/.test(p.name) ? 0 : 1);
   return places.filter((p) => !/ Spawn$/.test(p.name) && (/ Site$/.test(p.name) || !said.includes(p.name))).sort((a, b) => rank(a) - rank(b)).map((place) => {
     if (/ Site$/.test(place.name)) return siteLetter(place, px, taken);

@@ -112,5 +112,14 @@ class Feed:
             p["loadoutValue"] = 0 if p["id"] == victim else 5700
         return self.add("player-killed-player", "2", victim, at, game=game)
 
+    def killed(self, killer, victim, at, gun="vandal", spots=((1.0, 2.0), (3.0, 4.0)), kind="player-killed-player") -> str:
+        """A kill with its weapon and where both players stood."""
+        corr = self.add(kind, killer, victim, at, game=self.full_game())
+        event = self.lines[-1]["events"][0]
+        for name, spot in zip(("actor", "target"), spots, strict=True):
+            event[name]["state"] = {"game": {"position": spot and {"x": spot[0], "y": spot[1]}}}
+        event["actor"]["stateDelta"] = {"round": {"weaponKills": {gun: 1} if gun else {}}}
+        return corr
+
     def undo(self, kind, actor, target, corr, at) -> None:
         self.add(kind.replace("-", "-!", 1), actor, target, at, corr=corr)

@@ -8,13 +8,12 @@ from c9hack.analysis import tells
 from c9hack.analysis.abilities import GROUP_OF
 from c9hack.analysis.library import counter
 from c9hack.analysis.tells import PARTS, Tell, player_has_left, wilson_low
-from c9hack.analysis.wording import COMMON, WHEN, basis, nice, notes, player_name, subject
+from c9hack.analysis.wording import COMMON, SIDE, WHEN, basis, nice, notes, player_name, subject
 from c9hack.config import OUR_TEAMS
 
 WINDOWS = ("setup", "0-20s", "20-40s", "40s+")
 SAME_SPOT_CM = 200  # casts this close count as the same spot
 FIRST_RATE = (1, 3)  # the habit to plan for first happened in at least a third of the newer rounds
-SIDE = {"attacker": "attack", "defender": "defense"}
 MOVED_TIMES = 3  # later rounds from another zone before we say where a faded habit went
 
 

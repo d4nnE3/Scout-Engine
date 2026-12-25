@@ -80,6 +80,12 @@ def test_a_second_build_reads_nothing_and_changes_nothing(folder):
     assert len(before["rounds"]) == len(before["casts"]) == 2 and all("no ability supplement" in why for *_, why in before["skipped"])
 
 
+def test_a_league_reads_only_its_own_matches(folder, tmp_path):
+    other = store.League("gc-br-2026", "Game Changers BR", "2026")
+    assert store.build_store(folder, tmp_path / "br.duckdb", other) == []
+    assert sorted(store.build_store(folder, tmp_path / "na.duckdb")) == ["a", "b"]
+
+
 def test_only_a_changed_feed_is_read_again(folder):
     update(folder)
     write_feed(folder, "b", casts=3)

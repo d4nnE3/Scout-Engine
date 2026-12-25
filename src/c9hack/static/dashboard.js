@@ -1,7 +1,8 @@
 // The first page: how Cloud9 is doing. Every match is a card, oldest on the left.
 import { h, meter, plural, tile, title } from "./dom.js";
+import { openLeague } from "./league.js";
 import { openMatch, openTeam, outcome } from "./opponents.js";
-import { CLEAR, go, screen, state } from "./state.js";
+import { CLEAR, go, here, screen, state } from "./state.js";
 
 const THIN = 2; // a map played this often or less says very little, so it is drawn faintly
 const percent = (n, of) => `${n}/${of} (${Math.round((100 * n) / of)}%)`;
@@ -16,19 +17,40 @@ export function render() {
   }
   const { record: r, covers } = data, lostMaps = r.maps - r.maps_won;
   screen.replaceChildren(h("div", { class: "page" },
+    whichTeam(),
     h("div", { class: "page-head" }, h("h2", {}, data.team.name), h("p", { class: "muted" }, `${covers.events}, ${covers.from} to ${covers.to}`),
       h("p", { class: "until" }, `Match data up to ${data.data_until}`)),
     h("div", { class: "stats" },
       stat("Matches played", r.played, plural(r.maps, "map")), stat("Matches won", `${r.won}/${r.played}`, `${r.maps_won}/${r.maps} maps won`),
       stat("Matches lost", `${r.lost}/${r.played}`, `${lostMaps}/${r.maps} maps lost`), stat("Win rate", percent(r.won, r.played), "of matches")),
     h("section", { class: "panel" }, h("h3", { class: "group" }, "Match by match"),
-      h("p", { class: "muted" }, "Oldest on the left. Wins sit high, losses sit low."), h("div", { class: "season" }, data.matches.toReversed().map(match))),
+      h("p", { class: "muted", id: "season-says" }, "Oldest on the left. Wins sit high, losses sit low."), h("div", { class: "season" }, data.matches.toReversed().map(match))),
+    (data.since.length > 0 || data.covered > 0) && since(data),
     h("div", { class: "home-body" },
       h("section", { class: "panel" }, h("h3", { class: "group" }, "Maps, most played first"), maps(data.maps)),
       h("div", { class: "home-middle" }, h("section", { class: "panel" }, h("h3", { class: "group" }, "Rounds won by side"), sides(data.sides)),
         h("section", { class: "panel" }, h("h3", { class: "group" }, "Upcoming events"), events(data.events, data.past_events))),
       h("section", { class: "panel" }, h("h3", { class: "group" }, "Toughest opponents"), tough(data.tough)))));
+  const strip = screen.querySelector(".season"); // a long season is wider than the page, so open it at the newest matches
+  if (strip.scrollWidth > strip.clientWidth) {
+    strip.scrollLeft = strip.scrollWidth;
+    document.getElementById("season-says").append(" Scroll left for older matches.");
+  }
 }
+
+/** Cloud9 has two teams. They are never added together, so this page shows one at a time. */
+const whichTeam = () => h("div", { class: "choices home-team", role: "group", "aria-label": "Cloud9 team" }, state.leagues.filter((x) => x.home).map((x) => h("button", {
+  type: "button", id: `home-${x.id}`, "aria-pressed": String(x.id === here().league), onclick: async () => { await openLeague(x.id, { view: "dashboard" }); document.getElementById(`home-${x.id}`)?.focus(); },
+}, h("b", {}, x.home), `, ${x.name}`)));
+
+/** Results a person typed in, for matches we have no rounds for. Kept apart, so they never look like part of the totals. */
+const since = (data) => h("section", { class: "panel since" }, h("h3", { class: "group" }, "Since the match data ends"),
+  h("p", { class: "muted" }, "Added by hand. Not part of any total, habit or chance."),
+  data.covered > 0 && h("p", { class: "muted" }, `${plural(data.covered, "score")} in results.toml left out, dated on or before ${data.data_until}, when the match data ends.`),
+  h("ul", { class: "coming" }, data.since.map((m) => h("li", {}, h("b", {}, m.date),
+    h("div", {}, h("p", {}, h("b", {}, `${m.maps_won === m.maps_lost ? "Drew" : m.maps_won > m.maps_lost ? "Won" : "Lost"} ${m.maps_won}-${m.maps_lost}`), ` vs ${m.opponent}. ${m.event}`),
+      h("p", { class: "muted" }, `${m.maps.map((g) => `${title(g.map)} ${g.score}-${g.against}`).join(", ")}. `, h("a", { href: m.source, target: "_blank", rel: "noreferrer" }, "Source"))),
+    h("span", { class: "tag" }, "Score only")))));
 
 const stat = (label, value, more) => h("section", { class: "stat" }, h("h3", {}, label), h("p", { class: "big" }, String(value)), h("p", { class: "muted" }, more));
 const mapList = (m) => h("span", { class: "scores" }, m.maps.map((g) => h("span", { class: g.won ? "won" : null }, title(g.map), h("b", {}, `${g.score}-${g.against}`))));

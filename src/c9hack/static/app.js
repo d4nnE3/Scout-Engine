@@ -1,37 +1,28 @@
 // The frame around every view: tabs, choices, loading and problems.
 import { face, h, plural, title } from "./dom.js";
+import { choices, get, openLeague } from "./league.js";
 import * as motion from "./motion.js";
 import * as opponents from "./opponents.js";
 import * as dashboard from "./dashboard.js";
 import * as prep from "./prep.js";
 import * as print from "./print.js";
-import { CLEAR, FILTERS, START, VIEWS, go, here, onChange, screen, state, team } from "./state.js";
+import { CLEAR, FILTERS, START, VIEWS, go, here, league, onChange, screen, state, team } from "./state.js";
+import { HEAT } from "./kills.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
 
 const $ = (id) => document.getElementById(id);
 const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, print };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
+const KILLS = ["team", "map", "of", "who", "half", "rounds"]; // what the heat map counts
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
   prep: HABITS, us: HABITS, print: HABITS, dashboard: ["dashboard", []],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
 };
-const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match"]] : now.open ? ["opponent", ["team"]] : ["opponents", []]);
+const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match", ...KILLS]] : now.open ? ["opponent", KILLS] : ["opponents", []]);
 let asked = 0;
 let shown = ""; // the view on screen
-
-async function get(address) {
-  let answer;
-  try {
-    answer = await fetch(address);
-  } catch {
-    throw { title: "The app is not running.", fix: "Start it again, then reload this page:\n  uv run c9hack app" };
-  }
-  const body = await answer.json().catch(() => ({ title: "The app gave an answer this page could not read.", fix: "Stop it with Ctrl+C, start it again, then reload this page:\n  uv run c9hack app" }));
-  if (!answer.ok) throw body;
-  return body;
-}
 
 function problem({ problem: kind, title: what, fix, suggest }) {
   screen.replaceChildren(h("section", { class: "problem", role: "alert" },
@@ -39,6 +30,7 @@ function problem({ problem: kind, title: what, fix, suggest }) {
     fix && (suggest ? h("p", {}, fix) : h("pre", {}, fix)),
     suggest && h("button", { onclick: () => go({ ...CLEAR, map: suggest.map, side: suggest.side }) }, `Show ${title(suggest.map)} ${suggest.side}`),
     kind === "not held" && h("button", { onclick: () => go({ view: "opponents", open: "", match: "" }) }, "See every team"),
+    kind === "not read" && h("button", { onclick: () => go({ ...CLEAR, ...HEAT, ...START, view: here().view, us: "", open: "" }) }, `Back to ${league(START.league)?.name}`),
     kind === "no rounds" && !suggest && h("button", { onclick: () => go({ ...CLEAR, ...START, us: "" }) }, "Back to the start")));
 }
 
@@ -48,25 +40,32 @@ const option = (value, text, chosen) => h("option", { value, selected: chosen },
 function openTab(view) {
   const now = here(), us = view === "us" || (view === "print" && now.us) ? "1" : "";
   // A match to check against belongs to one team, so it does not cross over.
-  return go({ view, us, tell: "", zone: "", open: "", match: "", ...(us !== now.us && { check: "" }) });
+  return go({ view, us, tell: "", zone: "", open: "", match: "", ...HEAT, ...(us !== now.us && { check: "" }) });
 }
 
 function fillChoices() {
   const now = here(), us = now.us === "1", focused = document.activeElement?.closest("#tabs button")?.dataset.view;
-  $("tabs").replaceChildren(...Object.entries(VIEWS).map(([id, words]) => h("button", {
+  const teams = state.all?.teams ?? [];
+  $("league-label").hidden = now.view === "dashboard"; // the Dashboard has its own choice of team
+  $("league").replaceChildren(...state.leagues.map((x) => option(x.id, x.read ? x.name : `${x.name} (not read yet)`, x.id === now.league)));
+  const about = league(now.league), notes = about && now.view !== "dashboard" && [about.id !== START.league && !["opponents"].includes(now.view) && `Only ${about.name}. Teams are compared with others in this league and season.`,
+    about.low_rate && "Positions were recorded once a second here, so places are less precise."].filter(Boolean);
+  $("league-note").hidden = !notes?.length || !state.all;
+  $("league-note").textContent = notes ? notes.join(" ") : "";
+  $("tabs").replaceChildren(...Object.entries(VIEWS).filter(([id]) => id !== "us" || !state.all || teams.some((t) => t.us)).map(([id, words]) => h("button", {
     type: "button", "data-view": id, "aria-current": id === now.view ? "page" : null, onclick: () => openTab(id),
   }, words)));
   if (focused) $("tabs").querySelector(`[data-view="${focused}"]`).focus(); // the tabs were rebuilt under the keyboard
   $("team-label").hidden = us;
-  $("team").replaceChildren(...state.all.teams.filter((t) => !t.us).map((t) => option(t.id, t.name, t.id === now.team)));
-  const maps = team()?.maps ?? [];
+  $("team").replaceChildren(...teams.filter((t) => !t.us).map((t) => option(t.id, t.name, t.id === now.team)));
+  const maps = (state.all && team()?.maps) ?? [];
   const all = maps.some((m) => m.map === now.map) ? maps : [{ map: now.map, matches: 0 }, ...maps];
   $("map").replaceChildren(...all.toSorted((a, b) => a.map.localeCompare(b.map))
     .map((m) => option(m.map, `${title(m.map)} (${plural(m.matches, "match", "matches")})`, m.map === now.map)));
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
-  $("choice").hidden = ["dashboard", "opponents"].includes(now.view); // these two are not about one map and side
+  $("choice").hidden = !state.all || ["dashboard", "opponents"].includes(now.view); // these two are not about one map and side
   if (now.view !== "opponents") opponents.leave();
 }
 
@@ -111,14 +110,19 @@ function focusTop() {
 async function show() {
   const mine = ++asked;
   try {
-    if (!state.all) {
-      state.all = await get("/api/choices");
+    state.leagues ??= (await get("/api/leagues")).leagues;
+    if (state.all?.league_id !== here().league) {
+      state.all = null;
+      fillChoices();
+      const found = await choices(here().league);
+      if (mine !== asked) return;
+      state.all = found;
       document.title = state.all.app;
       $("app-name").textContent = state.all.app;
     }
     const now = here(), [question, also] = asks(now);
     fillChoices();
-    const query = `/api/${question}?${new URLSearchParams(also.map((k) => [k, k === "team" ? team()?.id ?? now.team : now[k]]))}`;
+    const query = `/api/${question}?${new URLSearchParams(also.map((k) => [k, k === "team" ? team()?.id ?? now.team : now[k]]).concat([["league", now.league]]))}`;
     if (state.data?.query !== query) {
       screen.setAttribute("aria-busy", "true");
       const found = await get(query);
@@ -150,6 +154,7 @@ $("team").addEventListener("change", (e) => {
   const map = maps.some((m) => m.map === here().map) ? here().map : maps[0].map;
   go({ ...CLEAR, team: e.target.value, map });
 });
+$("league").addEventListener("change", (e) => openLeague(e.target.value));
 $("map").addEventListener("change", (e) => go({ ...CLEAR, map: e.target.value }));
 for (const radio of document.getElementsByName("side")) {
   radio.addEventListener("change", () => go({ ...CLEAR, match: here().match, side: radio.value })); // a match has both sides

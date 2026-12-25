@@ -2,7 +2,7 @@
 
 Compares every match, map, score, round, team, player, cast, weapon holder and holder position in all matches used.
 The `ground` table is not checked: it only draws the map and is never counted.
-Run after `c9hack build`: uv run python scripts/check_build.py [database]
+Run after `c9hack build`: uv run python scripts/check_build.py [league]
 """
 
 import csv
@@ -21,6 +21,18 @@ import duckdb
 from c9hack.config import DERIVED, data_dir
 
 GUNS = {"operator", "odin"}
+LEAGUES = {  # which events each league's database must hold
+    "gc-na-2026": ("Game Changers NA - ", "2026"), "gc-br-2026": ("Game Changers BR - ", "2026"),
+    "gc-emea-2026": ("Game Changers EMEA - ", "2026"), "gc-jpn-2026": ("Game Changers JPN - ", "2026"),
+    "gc-kr-2026": ("Game Changers KR - ", "2026"), "gc-latam-2026": ("Game Changers LATAM - ", "2026"),
+    "gc-na-2025": ("Game Changers NA - ", "2025"), "vct-americas-2025": ("VCT Americas - ", "2025"),
+}
+
+
+def folder_of(league: str) -> Path:
+    return DERIVED if league == "gc-na-2026" else DERIVED / "leagues" / league
+
+
 OTHER_PRIMARIES = {"ares", "bucky", "bulldog", "guardian", "judge", "marshal", "outlaw", "phantom", "spectre",
                    "stinger", "vandal"} | GUNS
 DEATH = ("player-killed-player", "player-selfkilled-player", "player-teamkilled-player")
@@ -42,13 +54,14 @@ SHEET_QUERIES = {
 }
 
 
-def from_sheets() -> dict[str, Counter]:
+def from_sheets(league: str) -> dict[str, Counter]:
     """What the sheets alone say should be stored."""
     def rows(name: str) -> list[dict]:
         with open(data_dir() / name, newline="", encoding="utf-8") as f:
             return list(csv.DictReader(f))
 
-    wanted = [s for s in rows("val/series.csv") if s["event"].startswith("Game Changers NA - ") and s["event"].endswith("2026")]
+    region, year = LEAGUES[league]
+    wanted = [s for s in rows("val/series.csv") if s["event"].startswith(region) and s["event"].endswith(year)]
     ids = {s["series_id"] for s in wanted}
     games = [g for g in rows("meta/games.csv") if g["series_id"] in ids and g["session_valid"] == "True"]
     used = {g["series_id"] for g in games}
@@ -108,7 +121,7 @@ def follow(block: list, live: int, won: int, who: str, gun: str) -> tuple[int, s
     died = next((i for i in range(live, round_end + 1) if block[i][1]["type"] in DEATH and block[i][1]["to"] == who),
                 len(block))
     hits = {}
-    for i in range(live, min(died, won + 1)):
+    for i in range(live, min(died, round_end + 1)):
         e = block[i][1]
         if e["type"] == "player-damaged-player" and e["who"] == who:
             dealt = e["raw"]["actor"].get("stateDelta", {}).get("round", {}).get("damageDealtSources", [])
@@ -116,7 +129,7 @@ def follow(block: list, live: int, won: int, who: str, gun: str) -> tuple[int, s
     full = {i: gun in block[i][1]["items"].get(who, ()) for i in range(live, min(died, round_end + 1))
             if "items" in block[i][1] and block[i][1]["type"] in
             ("round-ended-freezetime", "player-completed-plantBomb", "game-ended-round")}
-    proofs = [i for i, has in full.items() if has] + [i for i, used in hits.items() if gun in used]
+    proofs = [i for i, has in full.items() if has] + [i for i, used in hits.items() if gun in used]  # a hit just after the win proves it was still held at the win
     signs = []  # (where the sign appears, where to stop)
     if gun == "operator":
         for a, b in zip(here, here[1:]):
@@ -124,7 +137,7 @@ def follow(block: list, live: int, won: int, who: str, gun: str) -> tuple[int, s
                 signs.append((b, a))
                 break
     for i in [i for i, has in full.items() if not has] + [
-        i for i, used in hits.items() if gun not in used and used & OTHER_PRIMARIES
+        i for i, used in hits.items() if i <= won and gun not in used and used & OTHER_PRIMARIES
     ]:
         signs.append((i, max(p for p in proofs if p < i)))
     if signs:
@@ -144,13 +157,14 @@ def raw(series: str) -> dict[str, list]:
         for e in row["events"]
     ]
     starts = [i for i, (_, e) in enumerate(feed) if e["type"] == "game-started-round"]
+    abandoned = {e["to"] for _, e in feed if e["type"] == "series-!started-game"}  # started, then dropped by GRID
     blocks = {}
     for a, b in zip(starts, [*starts[1:], len(feed)], strict=True):
         blocks[feed[a][1]["who"], feed[a][1]["to"]] = feed[a:b]
     out = {name: [] for name in QUERIES}
     for (game, name), block in blocks.items():
         kinds = [e["type"] for _, e in block]
-        if "team-won-round" not in kinds:
+        if "team-won-round" not in kinds or game in abandoned:
             continue
         key = game, int(name.removeprefix("round-"))
         live, won = kinds.index("round-ended-freezetime"), kinds.index("team-won-round")
@@ -194,11 +208,11 @@ def raw(series: str) -> dict[str, list]:
 
 
 def main() -> None:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DERIVED / "matches.duckdb"
-    with duckdb.connect(path, read_only=True) as db:
+    league = sys.argv[1] if len(sys.argv) > 1 else "gc-na-2026"
+    with duckdb.connect(folder_of(league) / "matches.duckdb", read_only=True) as db:
         db.execute("SET TimeZone = 'UTC'")
         ours = {name: Counter(db.execute(sql).fetchall()) for name, sql in (SHEET_QUERIES | QUERIES).items()}
-    found: dict[str, Counter] = from_sheets() | {name: Counter() for name in QUERIES}
+    found: dict[str, Counter] = from_sheets(league) | {name: Counter() for name in QUERIES}
     ids = [row[0] for row in found["matches"] if row[-1]]
     with ProcessPoolExecutor() as pool:
         for part in pool.map(raw, ids):

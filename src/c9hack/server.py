@@ -21,12 +21,14 @@ import duckdb
 from c9hack.analysis import library, places, record, screen, tells
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
+from c9hack.analysis.kills import CHOICES, RAW, busiest, heat
 from c9hack.analysis.operator import operator
 from c9hack.analysis.shapes import areas, cast_squares, ground_of, map_shape
 from c9hack.analysis.utility import utility
 from c9hack.analysis.wording import nice, player_name
 from c9hack.analysis.zones import CELL_CM, Zones, load_zones
 from c9hack.config import APP_NAME, DERIVED, DataMissing, data_dir
+from c9hack.pipeline.leagues import BY_ID, DEFAULT, LEAGUES, League
 from c9hack.pipeline.store import open_store
 
 HOST = "127.0.0.1"
@@ -35,6 +37,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator"}  # what the page may ask
 
 
 class Problem(Exception):
@@ -46,13 +49,26 @@ class Problem(Exception):
 
 
 class Answers:
-    """One database connection, used by one request at a time."""
+    """One league's database connection, used by one request at a time. The first one also hands out the others."""
 
-    def __init__(self, folder: Path = DERIVED):
-        self.folder, self.lock = folder, threading.Lock()
+    def __init__(self, folder: Path = DERIVED, league: League = DEFAULT):
+        self.derived, self.league = folder, league
+        self.folder, self.lock = league.folder(folder), threading.Lock()
+        self.others: dict[str, Answers] = {league.id: self}
         self.db: duckdb.DuckDBPyConnection | None = None
         self.maps: dict = {}
         self.owner: dict = {}  # the named place each square belongs to
+
+    def of(self, league: str) -> Answers:
+        """The same answers for another league. Each has its own database, so nothing is ever added across them."""
+        if league and league not in BY_ID:
+            raise Problem(HTTPStatus.NOT_FOUND, "not read", "We do not have this league.", "The address may be mistyped.")
+        return self.others.setdefault(league or self.league.id, Answers(self.derived, BY_ID.get(league, self.league)))
+
+    def leagues(self, _: dict[str, str]) -> dict:
+        """Every league the app can show, and which have been read. `home` is the Cloud9 team that played in it."""
+        return {"leagues": [{"id": x.id, "name": x.name, "home": x.us and library.OUR_NAMES[x is not DEFAULT], "low_rate": x.low_rate,
+                             "read": (x.folder(self.derived) / "matches.duckdb").is_file()} for x in LEAGUES]}
 
     def ready(self) -> duckdb.DuckDBPyConnection:
         """Open the database on first use, so the page can explain a missing one instead of not starting."""
@@ -65,6 +81,9 @@ class Answers:
             except DataMissing as missing:
                 title, _, fix = str(missing).partition("\n")
                 raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "no data", title, fix) from missing
+            if self.league is not DEFAULT:
+                raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "not read", f"{self.league.name} has not been read yet.",
+                              f"Run this in another terminal window, then reload this page:\n  {self.command}")
             raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "no database", "No matches have been read yet.",
                           "Stop the app, run this, then start it again:\n  uv run c9hack build")
         try:
@@ -74,17 +93,20 @@ class Answers:
             self.maps, self.owner = drawing(db, zones)
         except duckdb.Error as error:
             raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "no database", "The match database could not be opened.",
-                          "If a build is running, wait for it. Otherwise delete derived/matches.duckdb and run:\n"
-                          "  uv run c9hack build") from error
+                          f"If a build is running, wait for it. Otherwise delete {path} and run:\n  {self.command}") from error
         self.db = db
         return db
+
+    @property
+    def command(self) -> str:
+        return "uv run c9hack build" + ("" if self.league is DEFAULT else f" --league {self.league.id}")
 
     def choices(self, _: dict[str, str]) -> dict:
         db = self.ready()
         file = self.folder / "held-up.json"
         fresh = file.is_file() and file.stat().st_mtime >= (self.folder / "matches.duckdb").stat().st_mtime
         league = json.loads(file.read_text(encoding="utf-8")) if fresh else None
-        return {"app": APP_NAME, "teams": screen.choices(db), "league": league, **self.maps}
+        return {"app": APP_NAME, "league_id": self.league.id, "teams": screen.choices(db), "league": league, **self.maps}
 
     def prep(self, asked: dict[str, str]) -> dict:
         db, (team, side, map_name) = self.ready(), self.choice(asked)
@@ -130,11 +152,17 @@ class Answers:
     def dashboard(self, _: dict[str, str]) -> dict:
         db = self.ready()
         try:
-            coming, past = library.events(date.today())
+            ours = library.OUR_NAMES[self.league is not DEFAULT]
+            coming, past = library.events(date.today(), ours)
+            found = record.dashboard(db)
+            since, covered = library.results(ours, found.pop("newest", None))
         except (ValueError, TypeError) as error:
             raise bad_file(error) from error
         ids = {name.casefold(): team for team, names in record.team_names(db).items() for name in names}
-        return {**record.dashboard(db), "past_events": past, "events": [
+        return {**found, "past_events": past, "covered": covered, "since": [
+            {"date": record.day(r["date"]), "event": r["event"], "source": r["source"], "opponent": r["opponent"],
+             "maps": [{"map": m.lower(), "score": us, "against": them} for m, us, them in r["maps"]],
+             "maps_won": (won := sum(us > them for _, us, them in r["maps"])), "maps_lost": len(r["maps"]) - won} for r in since], "events": [
             {"date": record.day(e["date"]), "event": e["event"], "source": e["source"], "opponent": e.get("opponent"),
              "team": ids.get(e.get("opponent", "").casefold())} for e in coming]}
 
@@ -143,10 +171,27 @@ class Answers:
         return {"teams": record.opponents(db), "covers": record.everything(db)}
 
     def opponent(self, asked: dict[str, str]) -> dict:
-        return record.opponent(self.ready(), asked.get("team", "")) or self.not_held("team")
+        found = record.opponent(self.ready(), asked.get("team", "")) or self.not_held("team")
+        return {**found, "heat": self.heat(asked, found["id"], [m["map"] for m in found["maps"]])}
 
     def match(self, asked: dict[str, str]) -> dict:
-        return record.match(self.ready(), asked.get("match", "")) or self.not_held("match")
+        """The heat map is about the team chosen on it, or the one this page was opened from, or whichever is not ours."""
+        found = record.match(self.ready(), asked.get("match", "")) or self.not_held("match")
+        teams = [t["id"] for t in sorted(found["teams"], key=lambda t: t["us"])]
+        team = next((t for t in (asked.get("of"), asked.get("team")) if t in teams), teams[0])
+        return {**found, "heat": self.heat(asked, team, [g["map"] for g in found["games"]], found["id"])}
+
+    def heat(self, asked: dict[str, str], team: str, maps: list[str], series: str = "") -> dict:
+        """Kills and deaths for one team on one map. A choice that does not exist here falls back to everything."""
+        map_name = asked["map"] if asked.get("map") in maps else maps[0]
+        rounds, side = asked.get("rounds", ""), asked.get("half", "")
+        rounds = rounds if rounds in CHOICES or (series and rounds.isdigit()) else ""
+        choice = team, map_name, series, asked.get("who", ""), side if side in RAW else ""
+        found = heat(self.ready(), *choice, rounds)
+        if rounds.isdigit() and int(rounds) not in found["numbers"]:
+            found = heat(self.ready(), *choice, "")  # this map had no such round
+        owner = self.owner.get(map_name, {})
+        return {**found, "places": busiest(found["events"], lambda x, y: places.at(owner, x, y)) if owner else {}}
 
     @staticmethod
     def not_held(what: str) -> NoReturn:
@@ -225,14 +270,12 @@ def make_handler(answers: Answers) -> type[BaseHTTPRequestHandler]:
             if not url.path.startswith("/api/"):
                 return self.page(url.path)
             asked = {name: values[-1] for name, values in parse_qs(url.query).items()}
-            question = {"/api/choices": answers.choices, "/api/prep": answers.prep, "/api/utility": answers.utility,
-                        "/api/operator": answers.operator, "/api/dashboard": answers.dashboard, "/api/opponents": answers.opponents,
-                        "/api/opponent": answers.opponent, "/api/match": answers.match}.get(url.path)
             try:
-                if question is None:
+                if url.path.removeprefix("/api/") not in QUESTIONS:
                     raise Problem(HTTPStatus.NOT_FOUND, "bad choice", "There is nothing at this address.")
-                with answers.lock:
-                    status, body = HTTPStatus.OK, question(asked)
+                league = answers.of(asked.get("league", ""))
+                with league.lock:
+                    status, body = HTTPStatus.OK, getattr(league, url.path.removeprefix("/api/"))(asked)
             except Problem as problem:
                 status, body = problem.status, problem.body
             except Exception as error:  # say what broke, so the page never blames the wrong thing

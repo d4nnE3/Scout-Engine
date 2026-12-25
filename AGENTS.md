@@ -25,6 +25,8 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.
   Python 3.14+ has `compression.zstd`.
+- Each league and season has its own database (`pipeline/leagues.py`): the default in `derived/`, the others in `derived/leagues/`.
+  Never add numbers across them. Changing `match.py`, `sheets.py` or `store.py` makes every one be read again.
 - Choose matches from `val/series.csv` and `meta/*.csv`; do not open every feed.
 - `round-ended-freezetime` carries a full state (`includesFullState: true`). In
   `seriesState.games[-1].teams[].players[]` it has `character.id`, `inventory.items[].id`,
@@ -34,10 +36,14 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
   round from `round-ended-freezetime`.
 - Use only `participation_status == "active"` rows from `rosters.csv` for compositions.
 - Round number is `segments[].sequenceNumber` where `type == "round"`.
+- The second half does not always start at round 13. GRID can skip the number of a round that was replayed (7 maps in 2025). Find the
+  half by the first switch of sides (`kills.pistols`).
 - Seconds into the live round = event `occurredAt` minus that round's
   `round-ended-freezetime` `occurredAt`. Negative means cast during the buy phase. Keep
   these: they are often setup utility.
 - `team-won-round`: the winner is `actor.id`; the reason is `actor.state.round.winType`.
+- Kills are `player-killed-player`: killer is `actor`, victim is `target`, both with `state.game.position`. The weapon is the key in
+  `actor.stateDelta.round.weaponKills`, empty for about 1 in 22 kills. GRID also counts a death for some self kills; we do not.
 - When GRID does not know the planter it sends `team-completed-plantBomb`, with no position.
 - `player-pickedUp-item` and `player-dropped-item` only ever cover the spike (all 76 usable GC NA 2026
   matches). No event says a gun changed hands. Signs that it did: a living Operator holder's
@@ -70,5 +76,5 @@ when you normally would, and keep working if the user asked you to.
 Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.py` (standard library only, reachable
 from this computer only) and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
 Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
-may edit are in `src/c9hack/library/` (counters and zone names). Add packages with `uv add`, dev tools with `uv add --dev`.
+may edit are in `src/c9hack/library/` (counters, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

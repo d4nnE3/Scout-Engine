@@ -2,7 +2,7 @@
 import { h, of, plural, points } from "./dom.js";
 import { sheetMap } from "./map.js";
 import { adviceLabel, coverage, known, later, name, setting } from "./prep.js";
-import { here, mapName, screen, state, team, teamName, namedFor, tellPlace } from "./state.js";
+import { here, league as leagueOf, mapName, namedFor, screen, state, team, teamName, tellPlace } from "./state.js";
 
 const lower = (words) => words[0].toLowerCase() + words.slice(1);
 const list = (label, tells, count) => tells.length > 0 && h("div", { class: "sheet-less" }, h("p", {}, h("b", {}, label)),
@@ -28,7 +28,7 @@ export function render() {
     h("div", { class: "sheet-bar" }, h("button", { onclick: () => print() }, "Print or save as PDF"),
       h("p", { class: "muted" }, "One page, A4 or Letter. It holds match data, so keep it within the team.")),
     h("article", { class: "sheet", "aria-label": "Print sheet" },
-      h("header", {}, h("h2", {}, teamName()), h("p", {}, `${mapName()}, when ${team().us ? "we" : "they"} ${side}`)),
+      h("header", {}, h("h2", {}, teamName()), h("p", {}, `${mapName()}, when ${team().us ? "we" : "they"} ${side}. ${leagueOf().name}`)),
       h("div", { class: "sheet-map" }, sheetMap(state.all.shapes[data.map], state.all.starts[data.map], [...plan, ...care], tellPlace)),
       h("section", {},
         part(team().us ? "What opponents can expect" : "Plan for", plan),

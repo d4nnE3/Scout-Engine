@@ -25,7 +25,7 @@ export function panel(data, who) {
     h("div", { class: "economy-chart" }),
     h("div", { class: "economy-foot" },
       points(["Average loadout per player:", "the team's total divided by five. It is the gear they carry, not money in the bank."],
-        ["Buy levels", "are our own cut-offs, not the game's. Rounds 1 and 13 are pistol rounds."]),
+        ["Buy levels", "are our own cut-offs, not the game's. The first round of each half is a pistol round."]),
       h("details", { class: "as-table" }, h("summary", { class: "lively" }, "Show as a table"), table(data))));
 }
 

@@ -14,6 +14,7 @@
     <div class="bar">
       <h1 id="app-name">SCOUT ENGINE</h1>
       <nav id="tabs" aria-label="Views"></nav>
+      <label id="league-label" hidden><span>League</span> <select id="league"></select></label>
     </div>
     <form id="choice" aria-label="Choose a match-up">
       <label id="team-label"><span>Opponent</span> <select id="team"></select></label>
@@ -24,6 +25,7 @@
       </fieldset>
       <div id="more"></div>
     </form>
+    <p id="league-note" hidden></p>
   </header>
   <main id="screen" aria-busy="true"><p class="loading" role="status">Loading matches…</p></main>
   <footer class="legal">SCOUT ENGINE isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Maps and agent portraits belong to Riot Games.</footer>

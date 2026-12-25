@@ -22,7 +22,9 @@ PLANT = "player-completed-plantBomb"
 TEAM_PLANT = "team-completed-plantBomb"  # sent instead when GRID does not know who planted, or where
 GAME_START = "series-started-game"
 ROUND_ENDED = "game-ended-round"
-DEATHS = {"player-killed-player", "player-selfkilled-player", "player-teamkilled-player"}
+KILL = "player-killed-player"
+OTHER_DEATHS = {"player-selfkilled-player": "self", "player-teamkilled-player": "team"}  # never counted as kills
+DEATHS = {KILL, *OTHER_DEATHS}
 HIT = "player-damaged-player"
 SESSION_START = "grid-started-feed"
 TRACKED = {ROUND_START, LIVE_START, ROUND_WON, CAST, PLANT, TEAM_PLANT, GAME_START, ROUND_ENDED} | DEATHS
@@ -78,6 +80,21 @@ class Hold:
     seen: tuple[tuple[float, float, float], ...]  # seconds, x, y
 
 
+@dataclass(frozen=True)
+class Kill:
+    """One player killing an opponent, with where both were in the event itself."""
+
+    event_id: str
+    seconds: float
+    phase: str  # live, or after (the round was already won)
+    killer_id: str
+    victim_id: str
+    weapon: str | None  # None when GRID does not name one
+    first: bool  # the first kill of the round that still stands
+    killer_at: tuple[float, float] | None
+    victim_at: tuple[float, float] | None
+
+
 @dataclass
 class Round:
     session: int
@@ -97,6 +114,8 @@ class Round:
     planted: bool = False
     planted_at: tuple[float, float] | None = None  # None with planted=True: GRID gave no position
     holds: list[Hold] = field(default_factory=list)  # only filled when asked for
+    kills: list[Kill] = field(default_factory=list)
+    other_deaths: list[tuple[str, str]] = field(default_factory=list)  # who died, and "self" or "team"
 
     def holders(self, team_id: str, weapon: str) -> list[Player]:
         """Players on this team who had the weapon at round start."""
@@ -211,7 +230,9 @@ def _slim(event: dict) -> dict:
     if kind == ROUND_ENDED:
         return {"holding": _holding(event)}
     if kind in DEATHS:
-        return {"player": event["target"]["id"]}
+        used = event["actor"].get("stateDelta", {}).get("round", {}).get("weaponKills") or {}
+        return {"player": event["target"]["id"], "killer": event["actor"]["id"], "id": event["id"], "weapon": next(iter(used), None),
+                "killer_at": _stood(event["actor"]), "victim_at": _stood(event["target"])}
     if kind == CAST:
         actor = event["actor"]["state"]
         return {
@@ -221,6 +242,11 @@ def _slim(event: dict) -> dict:
             "position": (actor.get("game") or {}).get("position"),
         }
     return {}
+
+
+def _stood(person: dict) -> tuple[float, float] | None:
+    spot = ((person.get("state") or {}).get("game") or {}).get("position")
+    return (spot["x"], spot["y"]) if spot else None
 
 
 def _positions(node: object) -> Iterator[tuple[float, float]]:
@@ -400,6 +426,23 @@ def _follow_one(
     return Hold(player.id, player.team_id, weapon, (group[end].at - rnd.live_at).total_seconds(), ended, on)
 
 
+def _add_deaths(group: list[_Record], won: int, rnd: Round, match: Match) -> None:
+    """Kills and other deaths in one round, in the order they happened."""
+    for i, record in enumerate(group):
+        if record.type not in DEATHS:
+            continue
+        e = record.event
+        killer, victim = rnd.players.get(e["killer"]), rnd.players.get(e["player"])
+        if killer is None or victim is None:
+            match.warnings.append(f"a kill by or of a player not in round {rnd.number}: {e['killer']} and {e['player']}")
+        elif record.type != KILL or killer.team_id == victim.team_id:
+            rnd.other_deaths.append((victim.id, OTHER_DEATHS.get(record.type, "team")))
+        else:
+            spots = [at if at and on_map(*at, rnd.bounds) else None for at in (e["killer_at"], e["victim_at"])]
+            rnd.kills.append(Kill(e["id"], (record.at - rnd.live_at).total_seconds(), "after" if i > won else "live",
+                                  killer.id, victim.id, e["weapon"], not rnd.kills, *spots))
+
+
 def _split_rounds(records: list[_Record]) -> Iterator[list[_Record]]:
     """Group records from one round start to the next."""
     group: list[_Record] = []
@@ -449,6 +492,7 @@ def build(
         live_index = group.index(live)
         if with_holds:
             rnd.holds = _follow(group, live_index, won_at, rnd)
+        _add_deaths(group, won_at, rnd, match)
         for i, record in enumerate(group):
             if record.type != CAST:
                 continue

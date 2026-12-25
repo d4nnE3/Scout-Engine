@@ -113,7 +113,7 @@ def test_one_match_adds_up(season):
         for team, side in game["teams"].items():
             assert side["attack"]["rounds"] + side["defense"]["rounds"] == side["score"] == sum(r["winner"] == team for r in game["rounds"])
             assert side["attack"]["of"] + side["defense"]["of"] == len(game["rounds"])
-            assert side["players"] == [{"id": f"{team}-1", "name": f"{team} one", "agent": "Jett"}]
+            assert side["players"] == [{"id": f"{team}-1", "name": f"{team} one", "agent": "Jett", "kills": 0, "deaths": 0, "first": 0, "kd": None}]
     assert [r["attack"] for r in found["games"][0]["rounds"]] == [BLUE, C9, BLUE]
 
 
@@ -131,7 +131,7 @@ def test_players_have_one_name_on_every_page(season):
 
 def test_an_empty_database_does_not_break_the_dashboard():
     found = record.dashboard(Season().db)
-    assert found == {"team": None, "data_until": None}
+    assert found == {"team": None, "data_until": None, "newest": None}
 
 
 def test_the_economy_marks_every_round_a_weapon_was_held(season):
@@ -146,8 +146,10 @@ def test_the_economy_marks_every_round_a_weapon_was_held(season):
     assert found["brought"] == {"attack": {"full": {"rounds": 0, "of": 2}, "less": {"rounds": 0, "of": 0}},
                                 "defense": {"full": {"rounds": 1, "of": 1}, "less": {"rounds": 0, "of": 0}}}
     assert (found["opponent"]["id"], found["opponent"]["initials"]) == (C9, "C9")
-    assert found["rounds"][1]["ours"] == {"total": 20000, "each": 4000, "level": "Full buy"}
-    assert found["rounds"][1]["theirs"] == {"total": 4000, "each": 800, "level": "Save"}
+    # Round 2 is the first after the sides switch, so it is a pistol round whatever the loadouts. Round 3 is an ordinary one.
+    assert found["rounds"][1]["ours"] == {"total": 20000, "each": 4000, "level": "Pistol round"}
+    assert found["rounds"][1]["theirs"] == {"total": 4000, "each": 800, "level": "Pistol round"}
+    assert found["rounds"][2]["ours"]["level"] == "Full buy"
     # A holder filter takes the mark away but still says who had it.
     for other in (Filters(player="x"), Filters(agent="sage")):
         filtered = economy.timeline(season.db, "m2", "haven", BLUE, "operator", other)
@@ -156,11 +158,11 @@ def test_the_economy_marks_every_round_a_weapon_was_held(season):
     assert economy.timeline(season.db, "m2", "summit", BLUE, "operator", Filters()) is None
 
 
-@pytest.mark.parametrize(("each", "number", "name"), [
-    (3900, 2, "Full buy"), (3899.8, 2, "Half buy"), (2600, 2, "Half buy"), (2599, 2, "Eco"), (1500, 2, "Eco"), (1499, 2, "Save"),
-    (850, 1, "Pistol round"), (850, 13, "Pistol round"), (850, 25, "Save")])
-def test_buy_levels(each, number, name):
-    assert economy.level(each, number) == name
+@pytest.mark.parametrize(("each", "pistol", "name"), [
+    (3900, False, "Full buy"), (3899.8, False, "Half buy"), (2600, False, "Half buy"), (2599, False, "Eco"), (1500, False, "Eco"), (1499, False, "Save"),
+    (850, True, "Pistol round"), (850, False, "Save")])
+def test_buy_levels(each, pistol, name):
+    assert economy.level(each, pistol) == name
 
 
 @pytest.fixture
@@ -202,3 +204,51 @@ def test_a_mistake_in_the_events_file_is_named(events, text, told):
     with pytest.raises(ValueError, match="events.toml") as problem:
         events(f"[[event]]\n{text}")
     assert told in str(problem.value)
+
+
+@pytest.fixture
+def results(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "FOLDER", tmp_path)
+
+    def read(text, team="Cloud9 GC"):
+        (tmp_path / "results.toml").write_text(text)
+        return library.results(team, date(2025, 9, 2))
+    return read
+
+
+RESULT = '[[result]]\ndate = {}\nevent = "Cup"\nopponent = "{}"\nmaps = {}\nsource = "https://example.com"\n'
+
+
+def test_scores_added_by_hand_stay_with_their_own_team_newest_first(results):
+    text = RESULT.format("2025-10-01", "Old", '[["haven", 13, 9]]') + RESULT.format("2025-11-01", "New", '[["haven", 1, 13]]')
+    text += RESULT.format("2025-12-01", "Men", '[["haven", 13, 9]]') + 'team = "Cloud9"\n'
+    assert [r["opponent"] for r in results(text)[0]] == ["New", "Old"]
+    assert [r["opponent"] for r in results(text, "Cloud9")[0]] == ["Men"]
+    assert results("# none") == ([], 0)
+
+
+@pytest.mark.parametrize(("day", "maps", "told"), [
+    ("2099-01-01", '[["haven", 13, 9]]', "has not come yet"),
+    ("2025-10-01", "[]", "write maps like"), ("2025-10-01", '[["haven", 13]]', "write maps like"),
+    ("2025-10-01", '[["haven", 13, 13]]', "write maps like"), ("2025-10-01", '[["haven", "13", 9]]', "write maps like")])
+def test_a_mistake_in_the_results_file_is_named(results, day, maps, told):
+    with pytest.raises(ValueError, match="results.toml") as problem:
+        results(RESULT.format(day, "x", maps))
+    assert told in str(problem.value)
+
+
+def test_a_score_the_match_data_has_caught_up_with_is_left_out_not_a_mistake(results):
+    found, covered = results(RESULT.format("2025-09-02", "Known", '[["haven", 13, 9]]') + RESULT.format("2025-09-03", "New", '[["haven", 13, 9]]'))
+    assert ([r["opponent"] for r in found], covered) == (["New"], 1)
+
+
+def test_an_event_shows_for_its_own_team_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "FOLDER", tmp_path)
+    one = '[[event]]\ndate = 2027-01-20\nevent = "{}"\nsource = "https://example.com"\n'
+    (tmp_path / "events.toml").write_text(one.format("GC") + one.format("VCT") + 'team = "Cloud9"\n')
+    assert [[e["event"] for e in library.events(date(2027, 1, 10), team)[0]] for team in library.OUR_NAMES] == [["GC"], ["VCT"]]
+
+
+def test_a_result_for_a_team_that_is_not_ours_is_refused(results):
+    with pytest.raises(ValueError, match="the team must be"):
+        results(RESULT.format("2025-10-01", "x", '[["haven", 13, 9]]') + 'team = "Sentinels"\n')

@@ -1,9 +1,12 @@
 """Say a tell in plain words, with a count beside every claim."""
 
+from datetime import datetime
+
 import duckdb
 
 from c9hack.analysis.tells import Tell, newest_match, player_has_left, rounds_of
 
+SIDE = {"attacker": "attack", "defender": "defense"}
 WHEN = {
     "setup": "before the round starts",
     "0-20s": "in the first 20 seconds",
@@ -13,6 +16,10 @@ WHEN = {
 }
 NAMES = {"kay/o": "KAY/O", "frag-ment": "FRAG/ment", "flash-drive": "FLASH/drive", "zero-point": "ZERO/point"}
 COMMON, RARE = 0.7, 0.15  # only for notes: they never change what is found, its order or its verdict
+
+
+def day(at: datetime) -> str:
+    return f"{at:%b} {at.day}, {at.year}"
 
 
 def nice(raw_id: str) -> str:

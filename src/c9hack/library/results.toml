@@ -1,0 +1,13 @@
+# Cloud9 results from after the match data ends, for the Dashboard. Edit freely, and reload the page after a change.
+# They are shown apart, marked "Score only". They are never added to any total, habit or chance, because we have no rounds
+# for them. One dated before the match data ends is left out, so no match shows twice. Only add a result you have checked yourself. Do not copy pages from VLR or Liquipedia automatically.
+#
+# `maps` lists each map, our score, then theirs. `source` is a link to where you found the result.
+# `team` is "Cloud9 GC" when left out. Write "Cloud9" for the VCT team.
+#
+# [[result]]
+# date = 2026-10-31
+# event = "Name of the event"
+# opponent = "Name of the team"
+# maps = [["haven", 13, 9], ["lotus", 7, 13], ["split", 13, 11]]
+# source = "https://example.com/where-you-found-the-result"

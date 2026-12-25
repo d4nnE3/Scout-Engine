@@ -133,8 +133,23 @@ the habits in the match against Cloud9.
 
 **The economy chart** in the Operator view shows one match. A team's loadout is divided by five, because the feed gives a team
 total and every round we use has five players a side. It is the value of what they carry when the round goes live, not money.
-Buy levels are our own cut-offs per player: full 3,900, half 2,600, eco 1,500, and below that a save. Rounds 1 and 13 are
-pistol rounds. Rounds marked with the weapon are the same rounds the table counts.
+Buy levels are our own cut-offs per player: full 3,900, half 2,600, eco 1,500, and below that a save. The first round of
+each half is a pistol round. That is usually 1 and 13, but on 7 maps from 2025 GRID skipped the number of a replayed round, so the
+second half starts later. We find it by the first switch of sides. Rounds marked with the weapon are the same rounds the table counts.
+
+**Kills, deaths and the heat map** count GRID's kill events, without the ones it took back.
+- A kill is drawn where the killer stood, and a death where the victim stood, both from the kill event itself.
+- Kills after a round was won count, as on the game's own scoreboard. Self kills and team kills never do. A match page says how
+  many were left out. GRID adds a death to its own totals for a few of them, so its deaths can be 1 or 2 higher than ours.
+- The first kill is the earliest kill of an opponent in the round. A self or team kill before it does not take its place.
+- K/D is kills divided by deaths. With no deaths it says so, because there is no ratio.
+- GRID names no weapon for some kills. We say "not named" and do not guess.
+- Shading counts what happened within 4.5 m. Full strength needs at least 5, so two or three kills never look like a hot spot.
+
+**Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them: a Brazilian team
+is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or
+without the others. VCT Americas 2025 positions were recorded once a second, so its places are less precise.
+Scores in `results.toml` are typed in by a person, marked "Score only", and never part of a total.
 
 **Limits.** Cast positions, not landing spots. Operator positions come from event samples, not a
 continuous track. The feed does not say when a gun changes hands, so we follow a round-start holder

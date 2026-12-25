@@ -43,6 +43,11 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
 If the data is somewhere else, set `STL_DATA_DIR` to its folder. The last command installs what it needs
 (uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 30 seconds on our laptop, and opens the app at
 FlyQuest Red on Haven. Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
+
+That covers Game Changers North America 2026. To add the other seven leagues and seasons, about 4 minutes, run
+`uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
+their numbers are never mixed. `uv run c9hack update` asks before it fetches newer data from the organizers.
+
 Everything runs on your computer and nothing is uploaded.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
@@ -50,8 +55,8 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 ## What is in it
 | View | What it answers |
 |---|---|
-| **Dashboard** | How is Cloud9 doing? Every match, maps and sides won, and who beat us. Add coming matches in [`events.toml`](src/c9hack/library/events.toml). |
-| **Opponents** | Who are they? Every team, its record and matches, then one match round by round. |
+| **Dashboard** | How is Cloud9 doing? Every match, maps and sides won, and who beat us. Pick Cloud9 GC (2026) or the VCT team (2025). Add coming matches in [`events.toml`](src/c9hack/library/events.toml), and scores from after the data ends in [`results.toml`](src/c9hack/library/results.toml). |
+| **Opponents** | Who are they? Every team, its record and matches, then one match round by round, with kills, deaths and K/D. A heat map shows where a team or player gets kills and dies. |
 | **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
@@ -88,13 +93,15 @@ Minimaps and agent portraits are Riot's. The print sheet uses our own outline, m
 
 ## Check our work
 ```sh
-uv run pytest                              # 314 tests
+uv run pytest                              # 364 tests
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
-uv run python scripts/check_views.py       # recounts Utility and Operator for every team, map and side
+uv run python scripts/check_views.py       # recounts Utility, Operator and the heat map for every team, map and side
+uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds
 ```
+`check_build.py`, `check_kills.py` and `check_views.py` also take a league, such as `gc-na-2025`.
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 

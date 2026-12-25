@@ -2,21 +2,34 @@
 import { title } from "./dom.js";
 
 export const screen = document.getElementById("screen");
-export const state = { all: null, data: null };
+export const state = { leagues: null, all: null, data: null };
 export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", utility: "Utility", operator: "Operator", us: "Us", print: "Print sheet" };
-export const START = { view: "dashboard", team: "52324", map: "haven", side: "defense" };
+export const START = { view: "dashboard", league: "gc-na-2026", team: "52324", map: "haven", side: "defense" };
 /** Choices that belong to one team and map. */
 export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "" };
 export const FILTERS = ["player", "agent", "patch", "five"];
 
+export const league = (id = here().league) => state.leagues?.find((x) => x.id === id);
+/** The team and map to open on: the usual ones, or in a league without them, the opponent with most matches on one map. */
+function first() {
+  const teams = state.all?.teams ?? [];
+  if (!teams.length || teams.some((t) => t.id === START.team)) return { team: START.team, map: START.map };
+  const top = teams.filter((t) => !t.us).toSorted((a, b) => b.maps[0].matches - a.maps[0].matches)[0];
+  return { team: top.id, map: top.maps[0].map };
+}
+
 // The address holds every choice, so a view can be shared or reloaded.
 export function here() {
+  const start = first();
   const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "",
-    ...START, ...Object.fromEntries(new URLSearchParams(location.search)) };
+    of: "", who: "", half: "", rounds: "", tab: "", show: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
   if (!VIEWS[now.view]) now.view = "dashboard";
+  // The Dashboard is about Cloud9, so it only opens on a league a Cloud9 team played in.
+  if (now.view === "dashboard" && state.leagues && !league(now.league)?.home) Object.assign(now, { league: START.league, team: START.team, map: START.map });
   // An address naming our own team is about us. The opponent choice stays an opponent.
-  if (state.all?.teams.some((t) => t.us && t.id === now.team)) Object.assign(now, { us: "1", team: START.team, view: ["prep", "opponents"].includes(now.view) && !now.match ? "us" : now.view });
+  if (state.all?.teams.some((t) => t.us && t.id === now.team)) Object.assign(now, { us: "1", team: start.team, view: ["prep", "opponents"].includes(now.view) && !now.match ? "us" : now.view });
   if (now.view === "us") now.us = "1";
+  if (now.us && state.all && !state.all.teams.some((t) => t.us)) Object.assign(now, { us: "", view: now.view === "us" ? "prep" : now.view });
   if (!/^[0-3]$/.test(now.when)) now.when = "";
   return now;
 }

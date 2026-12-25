@@ -2,7 +2,7 @@
 # requires-python = ">=3.14"
 # dependencies = ["pillow"]
 # ///
-"""Download Riot's minimaps and agent portraits into the app. Only needed when a map or an agent is added.
+"""Download the minimaps and agent portraits the app does not have yet. Only needed when a map or an agent is added.
 
     uv run scripts/fetch_riot_art.py
 
@@ -44,12 +44,15 @@ def main() -> None:
         name = found["displayName"].lower()
         if name in wanted:
             across, down = found["xMultiplier"], -found["yMultiplier"]
-            picture(found["displayIcon"], 1024).save(maps / f"{name}.png", optimize=True)
+            if not (maps / f"{name}.png").is_file():
+                picture(found["displayIcon"], 1024).save(maps / f"{name}.png", optimize=True)
             lines.append(f"{name} = {{ left = {-found['xScalarToAdd'] / across:.0f}, top = {found['yScalarToAdd'] / down:.0f}, "
                          f"width = {1 / across:.0f}, height = {1 / down:.0f} }}")
     (APP / "library" / "map_images.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for found in json.loads(get(SOURCE + "agents?isPlayableCharacter=true"))["data"]:
-        picture(found["displayIcon"], 160).save(agents / f"{re.sub('[^a-z]', '', found['displayName'].lower())}.png", optimize=True)
+        file = agents / f"{re.sub('[^a-z]', '', found['displayName'].lower())}.png"
+        if not file.is_file():
+            picture(found["displayIcon"], 160).save(file, optimize=True)
 
 
 if __name__ == "__main__":

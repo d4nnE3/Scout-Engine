@@ -7,6 +7,7 @@ breeze = { left = -6645, top = 11901, width = 14286, height = 14286 }
 corrode = { left = -7517, top = 7143, width = 14286, height = 14286 }
 fracture = { left = -7140, top = 14819, width = 12821, height = 12821 }
 haven = { left = -14579, top = 8570, width = 13333, height = 13333 }
+icebox = { left = -6392, top = 4232, width = 13889, height = 13889 }
 lotus = { left = -6317, top = 12747, width = 13889, height = 13889 }
 pearl = { left = -6160, top = 11744, width = 12821, height = 12821 }
 split = { left = -10797, top = 8943, width = 12821, height = 12821 }

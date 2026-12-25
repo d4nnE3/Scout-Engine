@@ -143,6 +143,7 @@ def test_the_dashboard_links_an_event_to_a_team_by_any_of_its_names(own_library,
     (own_library / "events.toml").write_text(
         '[[event]]\ndate = 2099-01-02\nevent = "Final"\nopponent = "old NAME"\nsource = "https://example.com"\n'
         '[[event]]\ndate = 2099-01-01\nevent = "Semi"\nsource = "https://example.com"\n')
+    (own_library / "results.toml").write_text("")
     answers = server.Answers(tmp_path)
     monkeypatch.setattr(answers, "ready", lambda: None)
     monkeypatch.setattr(server.record, "team_names", lambda db: {"7": ["New name", "Old name"]})
@@ -167,3 +168,49 @@ def test_the_operator_view_shows_the_match_asked_for_or_the_newest(monkeypatch, 
     monkeypatch.setattr(server, "timeline", lambda db, series, *_: series)
     found = [answers.operator({**asked, "match": m}) for m in ("old", "gone", "")]
     assert [(f["timeline"], f["instead"]) for f in found] == [("old", False), ("new", True), ("new", False)]
+
+
+def test_a_league_that_was_not_read_says_how_to_read_it(ask):
+    status, body = ask("/api/choices?league=gc-br-2026")
+    told = json.loads(body)
+    assert status == 503 and told["problem"] == "not read" and "uv run c9hack build --league gc-br-2026" in told["fix"]
+
+
+@pytest.mark.parametrize("league", ["nope", "../..", "gc-na-2026/../x"])
+def test_an_unknown_league_never_reaches_the_disk(ask, league):
+    status, body = ask(f"/api/choices?league={league}")
+    assert status == 404 and json.loads(body)["title"] == "We do not have this league."
+
+
+def test_each_league_has_its_own_folder_and_answers(tmp_path):
+    answers = server.Answers(tmp_path)
+    other = answers.of("gc-na-2025")
+    assert answers.of("") is answers.of("gc-na-2026") is answers and answers.of("gc-na-2025") is other
+    assert (answers.folder, other.folder) == (tmp_path, tmp_path / "leagues" / "gc-na-2025")
+    (tmp_path / "matches.duckdb").touch()
+    assert [x["id"] for x in answers.leagues({})["leagues"] if x["read"]] == ["gc-na-2026"]
+
+
+def test_an_event_belongs_to_one_league_at_most():
+    from c9hack.pipeline.leagues import LEAGUES
+    events = ["Game Changers NA - Split 1 2026", "Game Changers NA - Split 1 2025", "VCT Americas - Kickoff 2025", "Game Changers Championship - 2025"]
+    assert [[x.id for x in LEAGUES if x.has(e)] for e in events] == [["gc-na-2026"], ["gc-na-2025"], ["vct-americas-2025"], []]
+
+
+@pytest.mark.parametrize(("asked", "used"), [
+    ({"map": "haven", "rounds": "5", "half": "attack"}, ("haven", "m", "", "attack", "5")),
+    ({"map": "nowhere", "rounds": "best", "half": "left", "who": "7"}, ("lotus", "m", "7", "", ""))])
+def test_a_mistyped_heat_map_choice_falls_back_to_everything(monkeypatch, tmp_path, asked, used):
+    answers, seen = server.Answers(tmp_path), []
+    monkeypatch.setattr(answers, "ready", lambda: None)
+    monkeypatch.setattr(server, "heat", lambda db, team, *rest: seen.append(rest) or {"events": [], "numbers": [5]})
+    answers.heat(asked, "1", ["lotus", "haven"], "m")
+    assert seen == [used]
+
+
+def test_a_round_this_map_did_not_have_falls_back_to_every_round(monkeypatch, tmp_path):
+    answers, seen = server.Answers(tmp_path), []
+    monkeypatch.setattr(answers, "ready", lambda: None)
+    monkeypatch.setattr(server, "heat", lambda *asked: seen.append(asked[-1]) or {"events": [], "numbers": [1, 2]})
+    answers.heat({"rounds": "99"}, "1", ["lotus"], "m")
+    assert seen == ["99", ""]

@@ -1,4 +1,4 @@
-"""Read every Game Changers NA 2026 match into one local DuckDB file, rereading only what changed.
+"""Read every match of one league and season into one local DuckDB file, rereading only what changed.
 
 Nothing is dropped silently: whatever is left out, taken back by the feed or less precise is explained in
 `skipped`.
@@ -13,10 +13,10 @@ from statistics import median
 
 import duckdb
 
-from c9hack.pipeline.match import CAST, ROUND_START, DamagedFile, Match, read_match
-from c9hack.pipeline.sheets import Row, games_in_event, read_sheet, valid_games
+from c9hack.pipeline.leagues import DEFAULT, League
+from c9hack.pipeline.match import CAST, GAME_START, ROUND_START, DamagedFile, Match, read_match
+from c9hack.pipeline.sheets import Row, read_sheet, valid_games
 
-REGION, YEAR = "Game Changers NA", "2026"
 UNREADABLE = "could not read"
 
 TABLES = {
@@ -39,6 +39,10 @@ TABLES = {
     "until DOUBLE, ended TEXT",
     "hold_positions": "series_id TEXT, game_id TEXT, round INTEGER, player_id TEXT, weapon TEXT, "
     "seconds DOUBLE, x DOUBLE, y DOUBLE",
+    # Kills of an opponent only. Team kills and self kills go in other_deaths, so they are counted but never mixed in.
+    "kills": "series_id TEXT, game_id TEXT, round INTEGER, event_id TEXT, seconds DOUBLE, phase TEXT, killer_id TEXT, killer_team TEXT, "
+    "victim_id TEXT, victim_team TEXT, weapon TEXT, first BOOLEAN, kx DOUBLE, ky DOUBLE, vx DOUBLE, vy DOUBLE",
+    "other_deaths": "series_id TEXT, game_id TEXT, round INTEGER, player_id TEXT, team_id TEXT, kind TEXT",
     # 1.5 m squares where anyone was seen in any event. Only for drawing the map, never for counting.
     "ground": "series_id TEXT, game_id TEXT, cx INTEGER, cy INTEGER",
 }
@@ -75,6 +79,10 @@ def match_rows(match: Match, games: list[Row]) -> Rows:
             f"the feed took back {match.undone[ROUND_START]} round starts and {match.undone[CAST]} casts"
             f"{rounds_back}; only what stands is counted"
         )
+        rows["skipped"].append((sid, None, "detail", why))
+    if match.undone[GAME_START]:
+        n = match.undone[GAME_START]
+        why = f"GRID started {n} map{'s' if n > 1 else ''} and then abandoned {'them' if n > 1 else 'it'}, so nothing from {'them' if n > 1 else 'it'} is counted"
         rows["skipped"].append((sid, None, "detail", why))
     unplaced = [f"{r.map} {r.number}" for r in match.rounds if r.planted and not r.planted_at]
     if unplaced:
@@ -113,6 +121,12 @@ def match_rows(match: Match, games: list[Row]) -> Rows:
             rows["round_players"] += [
                 (*key, p.team_id, p.id, p.name, p.agent, sorted(p.items)) for p in r.players.values()
             ]
+            rows["kills"] += [
+                (*key, k.event_id, k.seconds, k.phase, k.killer_id, r.players[k.killer_id].team_id, k.victim_id,
+                 r.players[k.victim_id].team_id, k.weapon, k.first, *(k.killer_at or (None, None)), *(k.victim_at or (None, None)))
+                for k in r.kills
+            ]
+            rows["other_deaths"] += [(*key, who, r.players[who].team_id, kind) for who, kind in r.other_deaths]
             for h in r.holds:
                 rows["holds"].append((*key, h.team_id, h.player_id, h.weapon, h.until, h.ended))
                 rows["hold_positions"] += [(*key, h.player_id, h.weapon, *seen) for seen in h.seen]
@@ -177,16 +191,17 @@ def _prepare(db: duckdb.DuckDBPyConnection) -> None:
     db.execute("COMMIT")
 
 
-def build_store(data: Path, path: Path) -> list[str]:
+def build_store(data: Path, path: Path, league: League = DEFAULT) -> list[str]:
     """Bring the database up to date and return the ids of the matches that were read again."""
     series = {
         s["series_id"]: s
         for s in read_sheet(data, "val/series.csv")
-        if s["event"].startswith(f"{REGION} - ") and s["event"].endswith(YEAR)
+        if league.has(s["event"])
     }
     games: dict[str, list[Row]] = {sid: [] for sid in series}
-    for g in games_in_event(read_sheet(data, "meta/games.csv"), list(series.values()), REGION, YEAR):
-        games[g["series_id"]].append(g)
+    for g in read_sheet(data, "meta/games.csv"):
+        if g["series_id"] in games:
+            games[g["series_id"]].append(g)
     prints = {sid: fingerprint(data, s, games[sid]) for sid, s in series.items()}
     path.parent.mkdir(parents=True, exist_ok=True)
     with open_store(path, read_only=False) as db:
@@ -213,7 +228,7 @@ def build_store(data: Path, path: Path) -> list[str]:
     return todo
 
 
-def report(path: Path) -> str:
+def report(path: Path, league: League = DEFAULT) -> str:
     """What was used, what was left out and why. Holds team names, so it stays in `derived/`."""
     with open_store(path) as db:
         def one(sql: str) -> tuple:
@@ -225,7 +240,7 @@ def report(path: Path) -> str:
         listed, used = count("matches"), count("matches", "used")
         first, last = one("SELECT min(scheduled_start)::DATE, max(scheduled_start)::DATE FROM matches WHERE used")
         lines = [
-            f"# Build report: {REGION} {YEAR}",
+            f"# Build report: {league.name}",
             "",
             f"Used {used} of {listed} matches ({first} to {last}): {count('games')} maps, "
             f"{count('rounds')} rounds, {count('casts')} casts.",
@@ -259,6 +274,14 @@ def report(path: Path) -> str:
                 f"({won}), or the weapon was gone ({gone}). No position after the "
                 f"start: {unseen}."
             )
+        with_kill, unnamed, unplaced, late = one(
+            "SELECT count(DISTINCT (game_id, round)), count(*) FILTER (weapon IS NULL), count(*) FILTER (kx IS NULL OR vx IS NULL), "
+            "count(*) FILTER (phase = 'after') FROM kills")
+        own, team = one("SELECT count(*) FILTER (kind = 'self'), count(*) FILTER (kind = 'team') FROM other_deaths")
+        lines += ["", "## Kills", "",
+                  f"- {count('kills')} kills in {with_kill} of {count('rounds')} rounds. {unnamed} have no weapon named, {unplaced} have "
+                  f"no usable position, and {late} came after the round was won.",
+                  f"- Not counted as kills: {own} self kills and {team} team kills."]
         by_source = db.execute("SELECT position_from, count(*) FROM casts GROUP BY 1 ORDER BY 2 DESC").fetchall()
         lines += ["", "## Cast positions", "", *(f"- {source}: {n}" for source, n in by_source)]
     return "\n".join(lines) + "\n"

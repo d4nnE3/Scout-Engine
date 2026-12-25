@@ -51,8 +51,12 @@ def of_spots(owner: dict[Cell, str], spots: list[list[int]]) -> str | None:
     """The place some casts came from. A spot just off the drawn floor counts for the nearest square."""
     if not owner or not spots:
         return None
-    cells = [(int(x // CELL_CM), int(y // CELL_CM)) for x, y in spots]
-    return most(Counter(owner[c if c in owner else min(owner, key=lambda o: (dist(o, c), o))] for c in cells))
+    return most(Counter(at(owner, *spot) for spot in spots))
+
+
+def at(owner: dict[Cell, str], x: float, y: float) -> str:
+    cell = int(x // CELL_CM), int(y // CELL_CM)
+    return owner[cell if cell in owner else min(owner, key=lambda o: (dist(o, cell), o))]
 
 
 def on_floor(places: list[dict], floor: set[Cell]) -> dict[str, Cell]:

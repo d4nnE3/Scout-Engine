@@ -1,4 +1,4 @@
-"""Command line: `c9hack study`, `build`, `app`, `demo`, `tells`, `league`, `match` and `map`."""
+"""Command line: `c9hack study`, `build`, `update`, `app`, `demo`, `tells`, `league`, `match` and `map`."""
 
 import argparse
 import re
@@ -16,10 +16,12 @@ from c9hack.analysis.spot_map import SIDE_WORD, render
 from c9hack.analysis.wording import count, evidence, notes, subject
 from c9hack.analysis.zones import Zones, load_zones
 from c9hack.config import DERIVED, REPO_ROOT, DataMissing, data_dir
+from c9hack.pipeline.leagues import BY_ID, DEFAULT, LEAGUES, League
 from c9hack.pipeline.match import read_match
 from c9hack.pipeline.sheets import read_sheet, valid_games
 from c9hack.pipeline.store import build_store, open_store, report
 from c9hack.pipeline.study import run_study, to_markdown
+from c9hack.pipeline.update import CannotUpdate, look, size, take
 from c9hack.server import drawing, serve
 
 
@@ -41,25 +43,77 @@ def study(_: argparse.Namespace) -> None:
     print(f"Wrote {out}")
 
 
-def build(_: argparse.Namespace) -> None:
+def build(args: argparse.Namespace) -> None:
+    """The default league, one other, or all of them. Each goes in its own database."""
+    chosen = LEAGUES if getattr(args, "all", False) else [BY_ID[getattr(args, "league", DEFAULT.id)]]
+    for league in chosen:
+        read_league(data_dir(), league)
+
+
+def read_league(data: Path, league: League) -> list[str]:
     began = time.perf_counter()
-    path = DERIVED / "matches.duckdb"
-    data = data_dir()
+    folder = league.folder(DERIVED)
+    path = folder / "matches.duckdb"
     try:
-        read = build_store(data, path)
-        text = report(path)
+        read = build_store(data, path, league)
+        text = report(path, league)
     except duckdb.IOException as problem:
         sys.exit(
             f"Could not open {path}\nClose any other program using it, such as PyCharm's database view. "
             f"If that does not help, delete the file and build again.\nDetails: {problem}"
         )
-    out = DERIVED / "build-report.md"
+    out = folder / "build-report.md"
     out.write_text(text, encoding="utf-8")
     print(text)
-    if read or not (DERIVED / "held-up.json").is_file():
-        whole_league.save(_open_tells()[0], DERIVED)
+    if read or not (folder / "held-up.json").is_file():
+        whole_league.save(_open_tells(league)[0], folder)
     print(f"Updated {len(read)} matches in {time.perf_counter() - began:.0f} seconds; the rest had not changed.")
     print(f"Wrote {path} and {out}. They hold match data, so keep them on this computer.")
+    return read
+
+
+def yes(question: str) -> bool:
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:  # nobody is there to answer
+        return False
+
+
+def update(args: argparse.Namespace) -> None:
+    """Get newer match data, but only after asking, and read what is new in every league already read."""
+    data = data_dir()
+    try:
+        if not (args.yes or yes("Ask GitHub whether the organizers have newer match data?")):
+            sys.exit("Nothing was checked or downloaded.")
+        files = look(data)
+        if files:
+            feeds = sum(name.startswith("val/") and name.endswith(".zst") for name in files)
+            print(f"New or changed: {count(feeds, 'match feed', 'match feeds')} and {len(files) - feeds} other files, about {size(data, files) / 1e6:.0f} MB judging by the ones you have.")
+            if not (args.yes or yes(f"Download them into {data}?")):
+                sys.exit("Nothing was downloaded.")
+            take(data)
+        else:
+            print("The organizers have nothing newer.")
+    except CannotUpdate as problem:
+        sys.exit(str(problem))
+    said = []
+    for league in LEAGUES:
+        path = league.folder(DERIVED) / "matches.duckdb"
+        if league is DEFAULT or path.is_file():
+            before = held(path)[0]
+            read_league(data, league)
+            now, newest = held(path)
+            said.append(f"{league.name}: {len(now - before)} matches added, {len(now)} in all. Newest match: {newest}.")
+    print("\n" + "\n".join(said))
+
+
+def held(path: Path) -> tuple[set[str], str]:
+    """The matches a database uses, and the date of the newest."""
+    if not path.is_file():
+        return set(), "none"
+    with open_store(path) as db:
+        rows = db.execute("SELECT series_id, scheduled_start FROM matches WHERE used ORDER BY 2").fetchall()
+    return {series for series, _ in rows}, f"{rows[-1][1]:%B} {rows[-1][1].day}, {rows[-1][1].year}" if rows else "none"
 
 
 def run_demo(args: argparse.Namespace) -> None:
@@ -72,18 +126,19 @@ def run_app(args: argparse.Namespace) -> None:
     serve(args.port, not args.no_open)
 
 
-def _open_tells() -> tuple[duckdb.DuckDBPyConnection, Zones]:
-    path = DERIVED / "matches.duckdb"
+def _open_tells(league: League = DEFAULT) -> tuple[duckdb.DuckDBPyConnection, Zones]:
+    folder = league.folder(DERIVED)
+    path = folder / "matches.duckdb"
     if not path.is_file():
-        sys.exit("No matches have been read yet. Run this first: uv run c9hack build")
+        sys.exit(f"No matches have been read yet. Run this first: uv run c9hack build{'' if league is DEFAULT else f' --league {league.id}'}")
     db = open_store(path)
-    zones = load_zones(db, DERIVED / "zones.json")
+    zones = load_zones(db, folder / "zones.json")
     tells.prepare(db, zones)
     return db, zones
 
 
 def show_tells(args: argparse.Namespace) -> None:
-    db, zones = _open_tells()
+    db, zones = _open_tells(BY_ID[args.league])
     side = next(raw for raw, word in SIDE_WORD.items() if word == args.side)
     map_name = args.map.lower()
     plan = tells.split(db, args.team, side, map_name, args.check)
@@ -131,8 +186,9 @@ def _no_rounds(db: duckdb.DuckDBPyConnection, team: str, map_name: str, check: s
     return f"Team {team} has not played {map_name}. Teams that have:\n" + "\n".join(f"  {t} {n}" for t, n in teams)
 
 
-def show_league(_: argparse.Namespace) -> None:
-    print(whole_league.save(_open_tells()[0], DERIVED))
+def show_league(args: argparse.Namespace) -> None:
+    league = BY_ID[args.league]
+    print(whole_league.save(_open_tells(league)[0], league.folder(DERIVED)))
 
 
 def _valid_match(data: Path, series_id: str):
@@ -179,7 +235,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="c9hack")
     commands = parser.add_subparsers(required=True)
     commands.add_parser("study", help="check the data sheets, write docs/DATA_STUDY.md").set_defaults(run=study)
-    commands.add_parser("build", help="read every Game Changers NA 2026 match, rereading only what changed").set_defaults(run=build)
+    reading = commands.add_parser("build", help=f"read every {DEFAULT.name} match, or another league, rereading only what changed")
+    which = reading.add_mutually_exclusive_group()
+    which.add_argument("--league", choices=BY_ID, default=DEFAULT.id, help="read this league instead")
+    which.add_argument("--all", action="store_true", help="read every league and season the app can show")
+    reading.set_defaults(run=build)
+    newer = commands.add_parser("update", help="get newer match data from the organizers, after asking, and read what is new")
+    newer.add_argument("--yes", action="store_true", help="do not ask first")
+    newer.set_defaults(run=update)
     for name, run, words in (("app", run_app, "open the app in your browser"),
                              ("demo", run_demo, "read the matches, then open the app at FlyQuest Red on Haven")):
         app = commands.add_parser(name, help=words)
@@ -191,8 +254,11 @@ def main() -> None:
     show.add_argument("--map", required=True)
     show.add_argument("--side", required=True, choices=sorted(SIDE_WORD.values()))
     show.add_argument("--check", metavar="SERIES", help="use only matches before this one, then check against it")
+    show.add_argument("--league", choices=BY_ID, default=DEFAULT.id)
     show.set_defaults(run=show_tells)
-    commands.add_parser("league", help="how many tells held up, across every team").set_defaults(run=show_league)
+    whole = commands.add_parser("league", help="how many tells held up, across every team")
+    whole.add_argument("--league", choices=BY_ID, default=DEFAULT.id)
+    whole.set_defaults(run=show_league)
     one = commands.add_parser("match", help="read one match and print its totals")
     one.add_argument("series")
     one.set_defaults(run=show_match)

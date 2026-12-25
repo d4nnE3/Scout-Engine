@@ -5,19 +5,14 @@ Counts come from maps we read in full. A match GRID marked invalid is never coun
 
 import re
 from collections import Counter, defaultdict
-from datetime import datetime
 
 import duckdb
 
-from c9hack.analysis.wording import nice, player_name
+from c9hack.analysis.kills import not_counted, scoreboard
+from c9hack.analysis.wording import SIDE, day, nice, player_name
 from c9hack.config import OUR_TEAMS
 
-SIDE = {"attacker": "attack", "defender": "defense"}
 WON_BY = {"opponentEliminated": "elimination", "bombExploded": "spike exploded", "bombDefused": "spike defused", "timeExpired": "time ran out"}
-
-
-def day(at: datetime) -> str:
-    return f"{at:%b} {at.day}, {at.year}"
 
 
 def initials(name: str) -> str:
@@ -137,10 +132,10 @@ def dashboard(db: duckdb.DuckDBPyConnection) -> dict:
     newest = db.execute("SELECT max(scheduled_start) FROM matches WHERE used").fetchone()[0]
     until = f"{newest:%B} {newest.day}, {newest.year}" if newest else None
     if not ours:
-        return {"team": None, "data_until": until}
+        return {"team": None, "data_until": until, "newest": newest and newest.date()}
     found = results(db, ours[0])
     return {
-        "team": {"id": ours[0], "name": names[ours[0]][0]}, "data_until": until, "covers": covers(found), "record": tally(found),
+        "team": {"id": ours[0], "name": names[ours[0]][0]}, "data_until": until, "newest": newest and newest.date(), "covers": covers(found), "record": tally(found),
         "maps": by_map(found), "sides": sides(db, ours[0]), "tough": tough(found), "matches": found,
         "left_out": left_out(db, names[ours[0]]),
     }
@@ -199,13 +194,16 @@ def match(db: duckdb.DuckDBPyConnection, series: str) -> dict | None:
         half = entry["teams"][team][SIDE[side]]
         half["of"] += 1
         half["rounds"] += winner == team
+    scores, others = scoreboard(db, series), not_counted(db, series)
+    for game, entry in games.items():
+        entry["not_counted"] = others[game]
     names: dict[str, str] = {}  # the newest name, as every other page shows
     for game, team, player, agent in db.execute(
         "SELECT game_id, team_id, player_id, mode(agent) FROM round_players WHERE series_id = ? GROUP BY 1, 2, 3 ORDER BY 3", [series]
     ).fetchall():
         name = names.setdefault(player, player_name(db, player))
-        games[game]["teams"][team]["players"].append({"id": player, "name": name, "agent": nice(agent)})
+        games[game]["teams"][team]["players"].append({"id": player, "name": name, "agent": nice(agent), **scores[game, player]})
     for side in (s for g in games.values() for s in g["teams"].values()):
-        side["players"].sort(key=lambda p: p["name"].casefold())
+        side["players"].sort(key=lambda p: (-p["kills"], p["deaths"], p["name"].casefold()))
     event, stage, at = head
     return {"id": series, "event": event, "stage": stage, "date": day(at), "teams": list(teams.values()), "games": list(games.values())}

@@ -1,4 +1,4 @@
-"""The files people edit: counters, zone names and upcoming events."""
+"""The files people edit: counters, zone names, upcoming events and scores."""
 
 import tomllib
 from datetime import date, datetime
@@ -12,7 +12,7 @@ from c9hack.analysis.zones import CELL_CM, Zones
 
 ASKS = {"action", "group", "window", "kind", "side"}
 WORDS = {"ability", "zone", "player", "when"}
-EVENT = {"date", "event", "opponent", "source"}
+OUR_NAMES = ("Cloud9 GC", "Cloud9")
 FOLDER = Path(__file__).parents[1] / "library"
 
 
@@ -56,25 +56,56 @@ def zone_names(zones: Zones) -> dict[str, dict[int, str]]:
     return out
 
 
-def events(today: date) -> tuple[list[dict], int]:
-    """Upcoming events a person added, soonest first, and how many are past. Read each time, so an edit shows after a reload."""
-    file = FOLDER / "events.toml"
+def _entries(file_name: str, word: str, needed: set[str], optional: set[str]) -> list[dict]:
+    """The [[word]] blocks of a file people edit. A mistake is named by its place in the file, never skipped."""
+    file = FOLDER / file_name
     if not file.is_file():
-        raise ValueError(f"events.toml is missing. Make an empty file at {file}")
+        raise ValueError(f"{file_name} is missing. Make an empty file at {file}")
     asked = tomllib.loads(file.read_text(encoding="utf-8"))
-    found = asked.get("event", [])
-    if set(asked) - {"event"} or not isinstance(found, list) or not all(isinstance(e, dict) for e in found):
-        raise ValueError("events.toml: start each event with a line that says [[event]], with two brackets on each side")
-    for number, event in enumerate(found, 1):
-        if wrong := set(event) - EVENT:
-            raise ValueError(f"events.toml, event {number}: unknown word {sorted(wrong)[0]!r}")
-        if missing := EVENT - {"opponent"} - set(event):
-            raise ValueError(f"events.toml, event {number}: it has no {sorted(missing)[0]}")
-        if isinstance(event["date"], datetime) or not isinstance(event["date"], date):
-            raise ValueError(f"events.toml, event {number}: write the date like 2027-01-31, without quotes")
-        if wrong := next((k for k in ("event", "opponent", "source") if not isinstance(event.get(k, ""), str)), None):
-            raise ValueError(f"events.toml, event {number}: write the {wrong} in quotes")
-        if not event["source"].startswith(("https://", "http://")):
-            raise ValueError(f"events.toml, event {number}: the source must be a link that starts with https://")
+    found = asked.get(word, [])
+    if set(asked) - {word} or not isinstance(found, list) or not all(isinstance(e, dict) for e in found):
+        raise ValueError(f"{file_name}: start each {word} with a line that says [[{word}]], with two brackets on each side")
+    for number, entry in enumerate(found, 1):
+        where = f"{file_name}, {word} {number}"
+        if wrong := set(entry) - needed - optional:
+            raise ValueError(f"{where}: unknown word {sorted(wrong)[0]!r}")
+        if missing := needed - set(entry):
+            raise ValueError(f"{where}: it has no {sorted(missing)[0]}")
+        if isinstance(entry["date"], datetime) or not isinstance(entry["date"], date):
+            raise ValueError(f"{where}: write the date like 2027-01-31, without quotes")
+        if wrong := next((k for k in ("event", "opponent", "team", "source") if not isinstance(entry.get(k, ""), str)), None):
+            raise ValueError(f"{where}: write the {wrong} in quotes")
+        if entry.get("team", OUR_NAMES[0]) not in OUR_NAMES:
+            raise ValueError(f"{where}: the team must be {' or '.join(map(repr, OUR_NAMES))}")
+        if not entry["source"].startswith(("https://", "http://")):
+            raise ValueError(f"{where}: the source must be a link that starts with https://")
+    return found
+
+
+def events(today: date, team: str = OUR_NAMES[0]) -> tuple[list[dict], int]:
+    """Upcoming events a person added for one Cloud9 team, soonest first, and how many are past. Read each time, so an edit shows after a reload."""
+    found = [e for e in _entries("events.toml", "event", {"date", "event", "source"}, {"opponent", "team"}) if e.get("team", OUR_NAMES[0]) == team]
     coming = sorted((e for e in found if e["date"] >= today), key=lambda e: e["date"])
     return coming, len(found) - len(coming)
+
+
+def results(team: str, newest: date | None) -> tuple[list[dict], int]:
+    """Scores a person added for one Cloud9 team, newest first, and how many are from before our data ends.
+
+    Those are left out so no match is shown twice. It is not a mistake: newer match data often catches up with a typed score.
+    """
+    found = _entries("results.toml", "result", {"date", "event", "opponent", "maps", "source"}, {"team"})
+    for number, entry in enumerate(found, 1):
+        where = f"results.toml, result {number}"
+        if not entry["maps"] or not isinstance(entry["maps"], list) or not all(_is_score(m) for m in entry["maps"]):
+            raise ValueError(f'{where}: write maps like [["haven", 13, 9], ["lotus", 7, 13]], our score first')
+        if entry["date"] > date.today():
+            raise ValueError(f"{where}: its date has not come yet. Put it in events.toml instead")
+    mine = [e for e in found if e.get("team", OUR_NAMES[0]) == team]
+    later = [e for e in mine if not newest or e["date"] > newest]
+    return sorted(later, key=lambda e: e["date"], reverse=True), len(mine) - len(later)
+
+
+def _is_score(entry: object) -> bool:
+    return (isinstance(entry, list) and len(entry) == 3 and isinstance(entry[0], str) and bool(entry[0])
+            and all(type(n) is int and n >= 0 for n in entry[1:]) and entry[1] != entry[2])
