@@ -57,13 +57,16 @@ That covers Game Changers North America 2026. To add the other seven leagues and
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
-Everything runs on your computer, and nothing is uploaded.
+Everything runs on your computer, and nothing is uploaded unless you press the AI button on the Report page.
 
 **Signing in.** A coach can make one account on the first run. It keeps a scrypt hash of the password in `derived/account.json`, never the password, and a session ends
 when the app stops. Forgot the password? Delete that file and reload the page. **Signing in does not make the app safe to host.** The demo button lets anyone in,
 the account does not protect the files on disk, and there is no encryption between browser and app. It answers this computer only. Keep it that way.
 
-The app makes no AI calls: it needs no API key and sends nothing out.
+**The AI report is optional.** Every page works without it. On the Report page, **Generate report** asks Claude to rewrite the three sections. Set your own key before starting the app:
+`export ANTHROPIC_API_KEY=...` (or sign in with `ant auth login`, from the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)). Only when you press the button, the app sends Anthropic
+counts with map, agent, ability and place names. It never sends team or player names, dates, positions or match files, and the page shows the exact text under **What the AI button sends**.
+Each press is billed to your account, and can take two requests. It uses Claude Haiku 5.5, a small, low-priced model. How long Anthropic keeps a request depends on your terms with them.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -76,7 +79,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. Heat maps show casts, kills and deaths. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
 | **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, what they cast next, and a heat map of kills and deaths. Where our test found a board does not help predict something, it shows the normal rate and says so. |
-| **Report** | What we saw, what it may mean, and what to try, each point with the counts it rests on. Prints on one page, or two when there is a lot to say. |
+| **Report** | What we saw, what it may mean, and what to try, each point with the counts it rests on. A button asks Claude to write it instead, if you set up a key. Prints on one page, or two when there is a lot to say. |
 | **Us** | How predictable are we? The same check on Cloud9. |
 
 Every page reads from the top down, one box for each question. On Prep and Utility the map has its data beside it.
@@ -106,18 +109,18 @@ view can be bookmarked.
 
 [The story of that build-and-critique loop](AI_SHOWCASE.md), including what it got wrong.
 
-The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs one package, DuckDB.
+The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs two packages: DuckDB, and Anthropic's for the optional AI report.
 Minimaps and agent portraits are Riot's. The report's small map uses our own outline, made from where players stood.
 
 ## Check our work
 ```sh
-uv run pytest                              # 595 tests; 15 are skipped without the match data
+uv run pytest                              # 622 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
 uv run python scripts/check_views.py       # recounts Utility, Operator and the kill heat maps for every team, map and side
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
-uv run python scripts/check_report.py      # recounts the report's totals, and checks its sentences against our rules
+uv run python scripts/check_report.py      # recounts the report's totals, checks its sentences, and looks for names in what the AI would be sent
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
 uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds

@@ -97,7 +97,7 @@ function fillMore() {
       h("label", { class: "check", title: five.agents.join(", ") },
         h("input", { type: "checkbox", id: "five", checked: now.five === "1", onchange: (e) => go({ five: e.target.checked ? "1" : "", tell: "", zone: "" }) }),
         `Usual five agents (${five.games}/${five.of} maps)`),
-      h("div", { class: "agents", role: "group", "aria-label": "Agent" }, h("span", {}, "Agent"), agents.map((a) => h("button", {
+      h("div", { class: "agents", role: "group", "aria-label": "Agent" }, agents.map((a) => h("button", {
         type: "button", id: `agent-${a.id.replace(/[^a-z]/g, "")}`, "aria-pressed": String(a.id === now.agent), title: `${a.name}, ${plural(a.rounds, "round")}`,
         "aria-label": `${a.name}, ${plural(a.rounds, "round")}`, onclick: () => go({ agent: a.id === now.agent ? "" : a.id, tell: "", zone: "", ability: "" }),
       }, face(a.name))), now.agent && !agents.some((a) => a.id === now.agent) && h("span", {}, "Chosen agent not on this map")));

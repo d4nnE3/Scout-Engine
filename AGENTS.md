@@ -10,16 +10,18 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
    (default `../stl-hackathon-2026-grid-starter`). Derived files go in `derived/`, which is ignored.
 2. Never use `git add -A` or `git add .`. Run `sh scripts/check_no_data.sh` before committing.
 3. The judged build runs locally on the judge's own copy of the data. Never upload match data or
-   files derived from it. A hosted demo needs the organizers' OK, a login and aggregates only.
+   files derived from it (rule 9 has the one exception). A hosted demo needs the organizers' OK, a login and aggregates only.
 4. Riot's minimaps and agent portraits are allowed: the owner says we have the rights (Dec 23, 2026). They are in
    `src/c9hack/static/riot/`, fetched by `scripts/fetch_riot_art.py`, and are not under our MIT license. No other Riot
    art, no Riot or VALORANT logo, no team logos, and no drawn scenery: the owner turned that down.
 5. Every number shown to a coach has its count beside it ("14/19 rounds").
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
-8. A probability must come from counted rounds, with its count beside it.
-9. The app makes no AI calls and shows no AI-written notes: the owner took both out on Dec 25, 2026. Do not add them back.
-   The report's sentences name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`).
+8. A probability must come from counted rounds, with its count beside it. AI never makes one up.
+9. The only AI is the "AI Coaching Report" button on the Report page, which the owner asked for late on Dec 25, 2026. All AI calls go through `src/c9hack/ai.py`,
+   only when the coach presses it. It may send counts and rates with map, agent, ability and place names: never raw events, database rows, dates, coordinates, or player
+   or team names. Never store, log or send the API key to the page. The report without AI is always there. Do not add AI notes or AI anywhere else: the owner took those out.
+   Every report's sentences, ours or the AI's, name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`).
 10. Every page is one centered column of boxes, one under another (`dom.js`: `box`), with no large banner of numbers on top: the owner took those out. Name a box for its purpose, not "Heat map: ...". Only Prep and Utility put two boxes side by side: the map, with the list it is read against (`.beside`). The owner asked for both, so keep it that way. One topic in each box. Longer explanations go at the end of the page, and "How to read this" is its own box there (`dom.js`: `howTo`). Warnings about thin data stay beside the count they are about.
 
 ## Data facts (checked against series 2972936)

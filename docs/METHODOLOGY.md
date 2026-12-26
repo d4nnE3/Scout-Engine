@@ -168,6 +168,8 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
   counted on every map is only something to watch for if the team holds one less than most on this map and side.
 - Tests hold these sentences to the same rules: no evidence that is not there, no number of its own in digits or in words ("twice", "every round"), and no claim the data
   cannot show ("landed", "bought", "caused").
+- The AI version, asked for with a button, gets the same evidence list and must pass the same check. If it fails, it gets one more try, then ours stays. Digits, sources and IDs are
+  checked fully. Words are checked against a list, so an unusual phrase could slip through, and no check can judge whether the AI's reading is wise. That is why it is labelled as AI's.
 
 **The What If board** finds past rounds that look like a situation the coach sets up, and says what happened in them.
 - A piece is a condition on a round: an agent seen in a zone, an ability cast from a zone, an Operator at round start, or a buy level.

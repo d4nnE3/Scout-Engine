@@ -55,12 +55,20 @@ def test_another_website_cannot_post_to_the_app(ask, monkeypatch, origin):
     assert ask("/api/report", how="POST", **({"Origin": origin} if origin else {}))[0] == 403
 
 
-def test_a_question_is_asked_with_get_in_its_own_league_and_never_with_post(ask, monkeypatch):
+def test_our_own_page_can_ask_the_ai_for_a_report_and_nothing_else(ask, monkeypatch):
+    monkeypatch.setattr(server.Answers, "ai_report", lambda self, asked: {"league": self.league.id, **asked})
+    status, body = ask("/api/report?side=attack&league=gc-br-2026", host="localhost:5", how="POST", Origin="http://localhost:5")
+    assert status == 200 and json.loads(body) == {"league": "gc-br-2026", "side": "attack"}
+    for path in ("/api/prep", "/api/board", "/api/ai_report"):
+        assert ask(path, host="localhost:5", how="POST", Origin="http://localhost:5")[0] == 404
+
+
+def test_opening_the_report_never_asks_the_ai(ask, monkeypatch):
+    monkeypatch.setattr(server.Answers, "ai_report", lambda *_: pytest.fail("the AI was asked"))
     monkeypatch.setattr(server.Answers, "report", lambda self, asked: {"league": self.league.id, **asked})
     status, body = ask("/api/report?side=attack&league=gc-br-2026", host="localhost:5")
     assert status == 200 and json.loads(body) == {"league": "gc-br-2026", "side": "attack"}
-    for path in ("/api/report", "/api/prep"):
-        assert ask(path, host="localhost:5", how="POST", Origin="http://localhost:5")[0] == 404
+    assert ask("/api/ai_report", host="localhost:5")[0] == 404
 
 
 @pytest.mark.parametrize("path", ["/../secret.txt", "/%2e%2e/secret.txt", "/..%2fsecret.txt", "//etc/passwd", "/nope.js"])

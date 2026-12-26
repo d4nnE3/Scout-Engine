@@ -1,7 +1,7 @@
 """The local web app: a small server from Python's standard library, reachable only from this computer.
 
-It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer: nothing here
-sends anything out.
+It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is the AI
+coaching report: only when the coach presses its button, `ai.py` sends counts and rates with no team or player names in them.
 """
 
 import json
@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack import signin, window
+from c9hack import ai, signin, window
 from c9hack.analysis import board, board_test, library, places, record, report, screen, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, choose, options
@@ -147,12 +147,32 @@ class Answers:
         return found["name"], found["us"]
 
     def report(self, asked: dict[str, str]) -> dict:
-        """The coaching report, from our own counts."""
+        """The coaching report from our own counts, and what would be sent if the coach asked for one with AI."""
         found, facts, names = self.brief(asked)
         name, us = self.about(found["team"])
         return {**{k: found[k] for k in ("map", "earlier", "checked", "any_map")},
                 "habits": [{k: t[k] for k in ("number", "zone", "place", "any_map")} | {"name": " ".join(filter(None, [t["agent"], t["action"]]))} for t in found["tells"]],
-                "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name)}
+                "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name),
+                "ai": {"model": ai.MODEL, "sends": sending([report.message(facts, found["map"], asked["side"], us)])}}
+
+    def ai_report(self, asked: dict[str, str]) -> dict:
+        """The same report written by AI. The lock is let go before asking, so the rest of the app still works meanwhile."""
+        with self.lock:
+            found, facts, names = self.brief(asked)
+            name, us = self.about(found["team"])
+        words, sent = report.message(facts, found["map"], asked["side"], us), []
+
+        def ask(messages: list[dict]) -> object:
+            sent.append(messages[0]["content"])
+            return ai.ask(report.SYSTEM, messages, report.SCHEMA)
+
+        try:
+            written, _, wrong = report.with_ai(facts, names, words, ask)
+        except ai.NoAnswer as error:
+            return {"sections": None, "why": str(error), "sent": None if isinstance(error, ai.NotSent) else sending(sent)}
+        if not written:
+            return {"sections": None, "why": f"The AI's report did not pass our checks, twice. The last problem: {wrong[0]}", "sent": sending(sent)}
+        return {"sections": report.finish(written, facts, names, name), "why": "", "sent": sending(sent)}
 
     def area(self, map_name: str) -> Callable[[float, float], str] | None:
         return places.site_of(places.listed().get(map_name, []))
@@ -336,6 +356,12 @@ class Answers:
                       suggest={"team": team, "map": other["maps"][0]["map"], "side": asked["side"]} if other else None)
 
 
+def sending(messages: list[str]) -> dict:
+    """What goes to the AI service, laid out for the coach to read. Each message is one try."""
+    whole = ai.request(report.SYSTEM, [], report.SCHEMA)
+    return {"instructions": whole.pop("system"), "messages": messages, "settings": json.dumps({k: v for k, v in whole.items() if k != "messages"}, indent=1)}
+
+
 def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
     """What the page needs to draw and name every map, and the place each square belongs to."""
     ground, starts, typed = ground_of(db), screen.starts(db), names(zones)
@@ -412,7 +438,7 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
             self.answer(url.query, found)
 
         def do_POST(self) -> None:
-            """Signing in and out. Another website must not be able to start either."""
+            """Signing in and out, and asking the AI, which sends counts out and costs money. Another website must not be able to start either."""
             url, origin, size = urlsplit(self.path), self.headers.get("Origin", ""), self.headers.get("Content-Length") or "0"
             body = self.rfile.read(min(int(size), 1 << 16)) if size.isdecimal() else b""
             if not self.ours():
@@ -421,7 +447,11 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 return self.send(HTTPStatus.FORBIDDEN, b"Only this app's own page may ask for that", ".txt")
             if url.path in ("/sign-in", "/sign-up", "/demo", "/sign-out"):
                 return self.sign(url.path, body)
-            self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
+            if url.path.startswith("/api/") and self.who() is None:
+                return self.tell(HTTPStatus.UNAUTHORIZED, SIGNED_OUT)
+            if url.path != "/api/report":
+                return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
+            self.answer(url.query, lambda asked: answers.of(asked.get("league", "")).ai_report(asked))
 
         def token(self) -> str:
             return signin.token_in(self.headers.get("Cookie", ""), self.server.server_port)

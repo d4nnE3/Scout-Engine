@@ -65,16 +65,20 @@ def test_every_address_that_answers_questions_refuses_a_stranger(ask, question):
         assert (status, body["problem"]) == (401, "signed out")
 
 
-@pytest.mark.parametrize("path", ["/api/prep", "/api/report", "/api/plan"])
-def test_posting_to_the_app_asks_nothing(ask, monkeypatch, path):
-    """Only signing in and out takes a post. The app once asked an AI service this way, and must not any more."""
+def test_a_stranger_cannot_ask_the_ai(ask, monkeypatch):
     monkeypatch.setattr(server.Answers, "of", lambda *_: pytest.fail("it was asked"))
-    for cookie in ("", kept(ask("/demo", "POST")[2])):
-        assert ask(path, "POST", cookie=cookie)[0] == 404
+    status, body, _ = ask("/api/report", "POST")
+    assert (status, body["problem"]) == (401, "signed out")
 
 
-def test_the_app_has_nothing_that_can_send_match_data_out():
-    code = "\n".join(f.read_text(encoding="utf-8") for f in (server.STATIC.parent).rglob("*.py")).lower()
+@pytest.mark.parametrize("path", ["/api/prep", "/api/board", "/api/plan"])
+def test_only_the_report_takes_a_post(ask, monkeypatch, path):
+    monkeypatch.setattr(server.Answers, "of", lambda *_: pytest.fail("it was asked"))
+    assert ask(path, "POST", cookie=kept(ask("/demo", "POST")[2]))[0] == 404
+
+
+def test_only_the_ai_file_can_send_anything_out():
+    code = "\n".join(f.read_text(encoding="utf-8") for f in server.STATIC.parent.rglob("*.py") if f.name != "ai.py").lower()
     page = "\n".join(f.read_text(encoding="utf-8") for f in server.STATIC.glob("*.js"))
     assert not re.search(r"^\s*(import|from) (anthropic|httpx2?|requests|urllib\.request|http\.client|smtplib|ftplib)\b", code, re.M) and "api_key" not in code
     assert "https://" not in page.replace("http://www.w3.org", "") and "sendBeacon" not in page and "WebSocket" not in page

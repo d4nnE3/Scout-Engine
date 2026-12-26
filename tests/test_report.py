@@ -1,9 +1,14 @@
-"""The coaching report: nothing on it may be a number we did not count."""
+"""The coaching report: nothing on it may be a number we did not count, whoever wrote the words."""
 
+import json
+import os
 from copy import deepcopy
 
+import anthropic
+import httpx2
 import pytest
 
+from c9hack import ai, server
 from c9hack.analysis import report
 from tests.test_record import BLUE, C9, RED, Season, won
 
@@ -129,6 +134,30 @@ def test_habits_that_held_up_come_first_and_the_rest_are_labelled():
     some = [bullet("In {e%d}." % n, [f"e{n}"]) for n in (1, 2, 3, 4)]
     found = report.finish({**GOOD, "evidence": some}, facts, {}, "T")[0]["bullets"]
     assert [b["verdicts"] for b in found] == [["held up"], [], ["faded"], ["not tested yet"]]
+
+
+class Model:
+    """Gives these answers in turn and keeps what it was asked."""
+
+    def __init__(self, *answers):
+        self.answers, self.asked = list(answers), []
+
+    def __call__(self, messages):
+        self.asked.append(messages[0]["content"])
+        return self.answers.pop(0)
+
+
+def test_a_rejected_report_is_tried_once_more_and_told_why():
+    model = Model(changed(text="They did it 14 times."), GOOD)
+    written, sent, wrong = report.with_ai(FACTS, NAMES, "the evidence", model)
+    assert (written, wrong) == (GOOD, []) and sent == model.asked and len(sent) == 2
+    assert sent[0] == "the evidence" and "a number of its own" in sent[1]
+
+
+def test_two_rejections_end_it():
+    model = Model(None, changed(text="See {e9}."), GOOD)
+    written, sent, wrong = report.with_ai(FACTS, NAMES, "the evidence", model)
+    assert written is None and len(sent) == 2 and "e9" in wrong[0]
 
 
 @pytest.mark.parametrize(("ours", "others", "says"), [((40, 50), (250, 500), 1), ((10, 50), (250, 500), -1), ((27, 50), (250, 500), 0), ((9, 9), (250, 500), 0), ((40, 50), (3, 9), 0)])
@@ -260,3 +289,114 @@ def test_a_name_with_a_number_and_a_dated_doubt_cannot_put_a_number_in_the_words
     facts = report.of_habit(tell, names, str)
     assert names == {"Player 1": "p1ayer 9"} and {f["name"] for f in facts} == {"Player 1: Fade Prowler"}
     assert {f["doubt"] for f in facts} == {"Played Sova on Haven lately, not Fade"}
+
+
+def test_what_is_sent_has_no_names_and_no_dates():
+    tell = {"number": 1, "player": "leelee", "agent": "Fade", "action": "Prowler", "zone": None, "place": None, "group": "recon", "when": "in the first 20 seconds",
+            "needs": None, "verdict": "held up", "counter": "Shoot it.", "dependable": False, "moved": [], "basis": "rounds on Fade",
+            "doubt": "Played Sova on Haven since Jul 20, not Fade", "earlier": {"rounds": 5, "of": 9}, "later": {"rounds": 3, "of": 4}, "others": {"rounds": 1, "of": 8}}
+    names = {}
+    facts = [{"id": f"e{n}", **f} for n, f in enumerate(report.of_habit(tell, names, str), 1)]
+    said = report.message(facts, "haven", "attack", False)
+    assert names == {"Player 1": "leelee"} and "leelee" not in said and "Jul" not in said
+    assert json.loads(said)["careful"] == ["Player 1: Fade Prowler: Played Sova on Haven lately, not Fade"]
+    assert json.loads(said)["evidence"][0] == {"id": "e1", "what": "Player 1: Fade Prowler, on any map, in the first 20 seconds (in earlier matches)",
+                                               "shown_as": "5/9 rounds on Fade", "result": "held up"}
+
+
+# ---- the AI service, answered by a fake one
+
+def reply(status=200, stop="end_turn", text=json.dumps(GOOD)):
+    body = {"id": "m", "type": "message", "role": "assistant", "model": ai.MODEL, "stop_reason": stop, "stop_sequence": None,
+            "content": [{"type": "text", "text": text}] if text else [], "usage": {"input_tokens": 1, "output_tokens": 1}}
+    return httpx2.Response(status, json=body if status == 200 else {"type": "error", "error": {"type": "api_error", "message": "secret detail"}})
+
+
+def asked(monkeypatch, answer, key="a-key"):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", key)
+    seen = []
+
+    def handle(request):
+        seen.append(request)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handle))
+    return seen, lambda: ai.ask("rules", [{"role": "user", "content": "evidence"}], report.SCHEMA, http)
+
+
+def test_the_request_is_the_one_shown_to_the_coach(monkeypatch):
+    seen, ask = asked(monkeypatch, reply())
+    assert ask() == GOOD
+    body, shown = json.loads(seen[0].content), ai.request("rules", [{"role": "user", "content": "evidence"}], report.SCHEMA)
+    assert body == shown and body["model"] == "claude-haiku-5-5"
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    (httpx2.ReadTimeout("slow"), "longer than 60 seconds"), (httpx2.ConnectError("offline"), "Check the internet"),
+    (reply(401), "key was not accepted"), (reply(403), "key was not accepted"), (reply(429), "limiting requests"),
+    (reply(500), "having trouble"), (reply(529), "having trouble"), (reply(400), "error 400"), (reply(stop="refusal", text=""), "declined"),
+])
+def test_every_failure_has_a_plain_message(monkeypatch, answer, why):
+    seen, ask = asked(monkeypatch, answer)
+    with pytest.raises(ai.NoAnswer, match=why) as told:
+        ask()
+    assert "secret detail" not in str(told.value) and "a-key" not in str(told.value) and len(seen) == 1  # no hidden retries
+
+
+@pytest.mark.parametrize("answer", [reply(stop="max_tokens"), reply(stop="schema_enforcement_failed", text=""), reply(text="{"), reply(text="")])
+def test_an_unreadable_answer_counts_as_a_rejected_try(monkeypatch, answer):
+    assert asked(monkeypatch, answer)[1]() is None
+
+
+@pytest.mark.parametrize("key", ["half\nhalf", "two words", "k\u00e9y"])
+def test_a_broken_key_is_named_as_the_problem(monkeypatch, key):
+    seen, ask = asked(monkeypatch, reply(), key=key)
+    with pytest.raises(ai.NoAnswer, match="odd character"):
+        ask()
+    assert not seen
+
+
+def test_with_nothing_set_up_nothing_is_sent(monkeypatch, tmp_path):
+    for name in [n for n in os.environ if n.startswith("ANTHROPIC_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(tmp_path))  # so a sign-in on this computer is not found
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    seen, ask = asked(monkeypatch, reply(), key=" ")
+    with pytest.raises(ai.NotSent, match="not set up on this computer"):
+        ask()
+    assert not seen
+
+
+@pytest.fixture
+def answers(monkeypatch, tmp_path):
+    found = server.Answers(tmp_path)
+    monkeypatch.setattr(found, "brief", lambda asked: ({"team": "7", "map": "haven", "tells": [], "earlier": {}, "checked": {}, "any_map": {}}, FACTS, NAMES))
+    monkeypatch.setattr(found, "about", lambda team: ("Blue Team", False))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key")
+    return found
+
+
+def test_the_page_never_gets_the_key(answers):
+    told = answers.report({"side": "attack"})
+    assert "a-key" not in json.dumps(told)
+    assert "Blue Team" not in json.dumps(told["ai"]) and "leelee" not in json.dumps(told["ai"])
+
+
+def test_an_ai_report_keeps_the_app_free_while_it_waits(answers, monkeypatch):
+    monkeypatch.setattr(ai, "ask", lambda *_: GOOD if not answers.lock.locked() else pytest.fail("the app was locked"))
+    told = answers.ai_report({"side": "attack"})
+    assert [s["name"] for s in told["sections"]] == list(report.SECTIONS) and len(told["sent"]["messages"]) == 1
+
+
+def test_a_broken_key_says_nothing_was_sent(answers, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "half\nhalf")
+    told = answers.ai_report({"side": "attack"})
+    assert told["sent"] is None and "odd character" in told["why"]
+
+
+def test_a_failed_ai_report_says_why_and_shows_what_was_sent(answers, monkeypatch):
+    monkeypatch.setattr(ai, "ask", lambda *_: changed(text="They did it 14 times."))
+    told = answers.ai_report({"side": "attack"})
+    assert told["sections"] is None and "twice" in told["why"] and len(told["sent"]["messages"]) == 2

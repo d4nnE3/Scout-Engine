@@ -1,9 +1,11 @@
-"""Recount the coaching report's own totals, and check its advice, for every team, map and side.
+"""Recount the coaching report's own totals, check its advice, and look for a name in what the AI would be sent, for every team, map and side.
 
 The totals are counted here with plain loops, not the report's query. The habits in it are Prep's, which check_tells.py checks.
 Run: uv run python scripts/check_report.py [league]
 """
 
+import json
+import re
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -11,8 +13,9 @@ from concurrent.futures import ProcessPoolExecutor
 import duckdb
 
 from c9hack.analysis.library import OUR_NAMES
+from c9hack.analysis.library import rules as rules_file
 from c9hack.analysis.report import check as rules
-from c9hack.analysis.report import write
+from c9hack.analysis.report import message, write
 from c9hack.config import DERIVED
 from c9hack.pipeline.leagues import BY_ID
 from c9hack.server import Answers, Problem
@@ -48,10 +51,14 @@ def recount(db: duckdb.DuckDBPyConnection) -> tuple[dict, dict]:
     return out, newest
 
 
-def check(league: str, part: int) -> tuple[list, int]:
+def check(league: str, part: int) -> tuple[list, int, Counter]:
     app = Answers(league=BY_ID[league])
-    db, wrong, checked = app.ready(), [], 0
+    db, wrong, seen, checked = app.ready(), [], Counter(), 0
     counts, newest = recount(db)
+    named = {n for (n,) in db.execute("SELECT DISTINCT player FROM round_players UNION SELECT DISTINCT name FROM teams").fetchall()}
+    # Some players share a name with a word we use ("angle") or with a stand-in ("Player 1"). Finding those proves nothing.
+    ordinary = " ".join([*(r["text"] for r in rules_file()), *(f"Player {n}" for n in range(1, 10))])
+    named = {n for n in named if not re.search(rf"(?<!\w){re.escape(n)}(?!\w)", ordinary)}
     ours = {t for (t,) in db.execute("SELECT DISTINCT team_id FROM teams WHERE name IN (?, ?)", list(OUR_NAMES)).fetchall()}
     choices = sorted((team, map_name, side) for (map_name, side), teams in counts.items() for team in teams)
     for team, map_name, side in choices[part::PARTS]:
@@ -86,8 +93,12 @@ def check(league: str, part: int) -> tuple[list, int]:
                 wrong.append((*where, "moved to the same place", b))
             if any(f["verdict"] == "faded" and (f["habit"], "moved") in habits and habits[f["habit"], "moved"] not in rests for f in rests):
                 wrong.append((*where, "a habit that moved is called gone", b))
+        words = " ".join(json.dumps(v, ensure_ascii=False) for v in json.loads(message(facts, map_name, side, us)).values())
+        seen.update(n for n in named if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", words))
+        if dated := re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d|\d{4}-\d|-?\d+\.\d", words):
+            wrong.append((*where, "a date or a coordinate would be sent", dated[0]))
         checked += 1
-    return wrong, checked
+    return wrong, checked, seen
 
 
 def main() -> None:
@@ -96,11 +107,12 @@ def main() -> None:
         sys.exit(f"{league} has not been read. Run: uv run c9hack build --league {league}")
     with ProcessPoolExecutor(PARTS) as pool:
         found = list(pool.map(check, [league] * PARTS, range(PARTS)))
-    wrong = [line for part, _ in found for line in part]
-    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n in found)} reports: totals recounted, and our own words pass every rule")
+    wrong, seen = [line for part, _, _ in found for line in part], sum((s for *_, s in found), Counter())
+    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, _ in found)} reports: totals recounted, our own words pass every rule, nothing dated would be sent")
+    print(f"{'ok  ' if not seen else 'LOOK'} names of a player or team in what the AI would be sent: {dict(seen) or 'none'}")
     for line in wrong[:10]:
         print("    ", line)
-    sys.exit(bool(wrong))
+    sys.exit(bool(wrong or seen))
 
 
 if __name__ == "__main__":
