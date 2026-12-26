@@ -2,7 +2,7 @@
 
 A sentence names evidence by its ID, such as {e3}, and never holds a number. `check`
 says what is wrong with a report, and `finish` puts the counts and the real names in. So no number on the page can come from anywhere
-but the evidence. AI notes are kept apart from all of this: they are general, and hold no counts (`library.note`).
+but the evidence.
 """
 
 import re
@@ -29,7 +29,7 @@ NUMBER = (r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twel
           r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)")
 COUNTED = r"(?:rounds?|times?|match(?:es)?|games?|maps?|kills?|deaths?)"
 WHICH = r"(?:(?:more|other|new|newer|newest|latest|last|recent|early|earlier|straight|consecutive|different|separate|single|whole|pistol|gun|full|of the|of their|of our|their|our|the) )*"
-# Counts written as words. Words can hide a count in more ways than any list, so this catches the usual ones. The AI notes are held to it too.
+# Counts written as words. Words can hide a count in more ways than any list, so this catches the usual ones.
 SPELLED = re.compile(
     r"%|\bper ?cent\b|\b(?:thrice|dozens?|majority|coin[ -]?(?:flip|toss)|toss[ -]?up|tripled)\b|\bdoubled\b(?! up)|\b(?:double|triple) (?:the|that|what|their)\b"
     r"|(?<!first )(?<!second )(?<!each )\b(?:half|halves)\b(?![ -]?(?:buy|time))|\b(?:thirds|quarters|fifths|sixths|sevenths|eighths|ninths|tenths)\b"

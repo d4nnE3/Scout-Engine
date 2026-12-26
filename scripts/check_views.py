@@ -9,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from check_build import folder_of
 
-from c9hack.analysis import tells
+from c9hack.analysis import kills, tells
 from c9hack.analysis.abilities import GROUP_OF
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters
@@ -117,6 +117,10 @@ def check(league: str, part: int) -> tuple[list, int, int]:
             checked += 1
             if got != want:
                 wrong.append((team, map_name, side, "heat", kind, who, got, want))
+            # The heat map on Prep, Utility and What If counts a list of rounds with a query of its own.
+            small = kills.spots([db], [(*r, team) for r in kills.rounds_for(db, team, map_name, side=SIDE[side], rounds=kind)], who=who)
+            if (got := tuple(small[x]["n"] for x in ("kills", "deaths", "first"))) != (k, d, f):
+                wrong.append((team, map_name, side, "small heat", kind, who, got, (k, d, f)))
         found = utility(db, team, side, map_name, Filters())
         got = {a["id"]: a["rounds"] for g in found["groups"] for a in g["abilities"]}
         want = {a: len(r) for (t, m, s, a), r in used.items() if (t, m, s) == (team, map_name, side)}

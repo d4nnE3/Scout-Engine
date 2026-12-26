@@ -1,5 +1,5 @@
 // Three levels: every team, one team, one match. The address says which: `open` for a team, `match` for a match.
-import { face, h, meter, plural, points, tile, title } from "./dom.js";
+import { box, face, h, meter, plural, points, tile, title } from "./dom.js";
 import { HEAT, heatMap, kd } from "./kills.js";
 import { CLEAR, go, here, screen, state } from "./state.js";
 
@@ -31,7 +31,7 @@ export function render() {
 }
 export const leave = () => { landed = ""; };
 
-const heading = (words, ...more) => h("div", { class: "page-head" }, h("h2", { tabindex: -1 }, words), ...more);
+const heading = (words, ...more) => h("div", { class: "hero page-head" }, h("h2", { tabindex: -1 }, words), ...more);
 const number = (label, value, ...more) => h("section", { class: "stat" }, h("h3", {}, label), h("p", { class: "big" }, value), ...more.filter(Boolean).map((m) => h("p", { class: "muted" }, m)));
 
 /* 1. All teams */
@@ -83,17 +83,17 @@ function oneTeam(team) {
       h("p", { class: "muted" }, team.was.length > 0 && `Was ${team.was.join(", ")}. `, `${covers.events}, ${covers.from} to ${covers.to}.`),
       h("div", { class: "actions" }, [["prep", "Open Prep"], ["utility", "Open Utility"], ["operator", "Open Operator"]]
         .map(([view, words]) => h("button", { type: "button", class: view === "prep" ? "main" : null, onclick: () => look(view, team.id) }, words)))),
-    h("div", { class: "stats" },
+    h("div", { class: "panel stats" },
       number("Matches won", `${r.won}/${r.played}`), number("Maps won", `${r.maps_won}/${r.maps}`),
       number("Attack rounds won", `${team.sides.attack.rounds}/${team.sides.attack.of}`), number("Defense rounds won", `${team.sides.defense.rounds}/${team.sides.defense.of}`),
       met.length === 1 ? number(`${ourName(met)} vs them`, `${outcome(flip(met[0]))} ${score(flip(met[0]))}`, met[0].date)
         : met.length ? number(`${ourName(met)} vs them`, `${met.filter((m) => m.won === false).length}/${met.length}`, "matches won by us") : state.all.teams.some((t) => t.us) && number("Against Cloud9", "Not met", "in the matches we have")),
-    tabs({ "": "Matches", heat: "Heat map" }),
+    tabs({ "": "Matches", heat: "Kills and deaths" }),
     here().tab === "heat" ? heatMap({ heat: team.heat, team, maps: team.maps }) : h("div", { class: "team-body" },
-      h("section", { class: "panel" }, h("h3", { class: "group" }, "Matches, newest first"), h("div", { class: "history" }, team.matches.map((m) => played(m, team))),
+      box("Matches, newest first", h("div", { class: "history" }, team.matches.map((m) => played(m, team))),
         team.left_out.length > 0 && h("div", { class: "left-out" }, h("h3", { class: "group" }, "Not counted"),
           points(...team.left_out.map((m) => [`${m.title}, ${m.date}:`, `${m.why}.`])))),
-      h("section", { class: "panel" }, h("h3", { class: "group" }, "Maps, most played first"),
+      box("Maps, most played first",
         h("table", { class: "plain" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Map"), h("th", { scope: "col" }, "Maps won"), h("td", {}))),
           h("tbody", {}, team.maps.map((m) => h("tr", {}, h("th", { scope: "row" }, title(m.map)), h("td", {}, h("b", {}, `${m.won}/${m.played}`)), h("td", { class: "squares-cell" }, meter(m.won, m.played))))))))];
 }
@@ -124,8 +124,8 @@ function oneMatch(data) {
       h("button", { type: "button", class: "back", onclick: () => economy(team, game, data) }, "See economy"));
     })),
     left > 0 && h("p", { class: "muted" }, `Not counted on this map: ${[self && plural(self, "self kill"), other && plural(other, "team kill")].filter(Boolean).join(" and ")}.`),
-    tabs({ "": "Heat map", rounds: "Rounds" }),
-    now.tab === "rounds" ? h("section", { class: "panel" }, h("h3", { class: "group" }, "Rounds"), rounds(game, pair))
+    tabs({ "": "Kills and deaths", rounds: "Rounds" }),
+    now.tab === "rounds" ? box("Rounds", rounds(game, pair))
       : heatMap({ heat: data.heat, team: pair.find((t) => t.id === data.heat.team), teams: pair })];
 }
 

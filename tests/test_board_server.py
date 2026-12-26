@@ -5,7 +5,7 @@ import json
 import pytest
 
 from c9hack import server
-from c9hack.analysis import library, tells
+from c9hack.analysis import tells
 from c9hack.analysis.board import Piece
 from tests.test_board import WALL, WALL_2, ZONES, Board
 from tests.test_tells import THEM, US
@@ -33,6 +33,7 @@ def test_a_board_is_counted_from_its_address(answers):
     assert (empty["rounds"], empty["scope"], empty["matched"]) == (30, "opponent", [])
     assert (one["rounds"], one["ignored"], one["matched"]) == (24, [], ["their Viper Toxic screen from B Site"])
     assert (one["events"]["win"]["k"], one["events"]["win"]["n"], one["events"]["win"]["normal"]["n"]) == (24, 24, 30)
+    assert (empty["heat"]["rounds"], one["heat"]["rounds"]) == (30, 24)  # the heat map is about the same rounds
     json.dumps(one)  # the page gets it as JSON
 
 
@@ -75,17 +76,3 @@ def test_an_unknown_team_or_map_is_explained(answers):
 def test_last_season_is_only_added_when_it_was_read(answers):
     found = answers.board({**ASKED, "wide": "1"})
     assert found["wide"]["on"] is False and found["wide"]["can"] is False
-
-
-def test_a_note_comes_for_their_abilities_only_and_for_the_part_and_side_asked(answers):
-    wall = lambda **more: answers.board({**ASKED, "board": SCREEN, **more})["notes"]  # noqa: E731
-    [found] = wall()
-    assert found == {"name": "Viper Toxic screen", **library.note("toxic-screen", "setup", "defense")}
-    assert wall(when="3") == [{"name": "Viper Toxic screen", **library.note("toxic-screen", "40s+", "defense")}] != [found]
-    for none in ("", "t:s:viper::1:0:0", "t:b:Eco", SCREEN.replace("t:", "o:", 1)):
-        assert answers.board({**ASKED, "board": none})["notes"] == []
-
-
-def test_their_operator_has_one_note_wherever_it_is(answers):
-    pieces = [Piece(True, "operator"), Piece(True, "hold", zone=1), Piece(False, "operator")]
-    assert answers.notes_for(pieces, "setup", "attack") == [{"name": "Operator", **library.note("operator", "start", "attack")}]

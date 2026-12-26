@@ -1,19 +1,16 @@
-"""Recount the coaching report's own totals, and check its advice and AI notes, for every team, map and side.
+"""Recount the coaching report's own totals, and check its advice, for every team, map and side.
 
 The totals are counted here with plain loops, not the report's query. The habits in it are Prep's, which check_tells.py checks.
 Run: uv run python scripts/check_report.py [league]
 """
 
-import re
 import sys
-import tomllib
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 
 import duckdb
 
-from c9hack.analysis.abilities import GROUP_OF
-from c9hack.analysis.library import FOLDER, OUR_NAMES
+from c9hack.analysis.library import OUR_NAMES
 from c9hack.analysis.report import check as rules
 from c9hack.analysis.report import write
 from c9hack.config import DERIVED
@@ -51,41 +48,17 @@ def recount(db: duckdb.DuckDBPyConnection) -> tuple[dict, dict]:
     return out, newest
 
 
-def notes_wrong(habits: list[dict], shown: list[dict], side: str, book: dict) -> list:
-    """An AI note must be written for the side the team is on and for that part of the round, and a habit that faded gets none."""
-    out = []
-    for t in habits:
-        if (t["note"] is None) != (t["verdict"] == "faded"):
-            out.append(("a note is missing, or given for a faded habit", t["claim"]))
-        if t["note"]:
-            action = next(a for a in book["ability"] if a.replace("-", "").replace("/", "") == re.sub(r"[ /-]", "", t["action"].lower()))
-            rule = next(r for r in book["when"] if r["watch"] == t["note"]["watch"])
-            fits = side in rule["side"] and t["window"] in rule.get("window", [t["window"]]) and (action in rule.get("action", ()) or GROUP_OF.get(action) in rule.get("group", ()))
-            if not fits or t["note"]["about"] != book["ability"][action] or t["note"]["practise"] != rule["practise"]:
-                out.append(("a note for another side, time or ability", t["claim"], t["note"]))
-    held = {(t["note"]["about"], t["note"]["watch"]) for t in [t for t in habits if t["verdict"] == "held up"][:3]}
-    same = len(shown) == len(held) and {(n["about"], n["watch"]) for n in shown} == held
-    return out + ([] if same else [("the report shows other notes than Prep, or one twice", held)])
-
-
-def check(league: str, part: int) -> tuple[list, int, int]:
+def check(league: str, part: int) -> tuple[list, int]:
     app = Answers(league=BY_ID[league])
-    db, wrong, noted, checked = app.ready(), [], 0, 0
-    book = tomllib.loads((FOLDER / "notes.toml").read_text(encoding="utf-8"))
+    db, wrong, checked = app.ready(), [], 0
     counts, newest = recount(db)
-    named = {n for (n,) in db.execute("SELECT DISTINCT player FROM round_players UNION SELECT DISTINCT name FROM teams").fetchall()}
-    said = " ".join([*book["ability"].values(), *(r[k] for r in book["when"] for k in ("watch", "practise"))])
-    # A player may be called "angle", or Viper like the agent. Finding a word like that proves nothing.
-    wrong += [("a team or player is named in an AI note", n) for n in named if not (n.islower() and n.isalpha()) and n not in ("Viper", "Fire") and re.search(rf"(?<!\w){re.escape(n)}(?!\w)", said)]
     ours = {t for (t,) in db.execute("SELECT DISTINCT team_id FROM teams WHERE name IN (?, ?)", list(OUR_NAMES)).fetchall()}
     choices = sorted((team, map_name, side) for (map_name, side), teams in counts.items() for team in teams)
     for team, map_name, side in choices[part::PARTS]:
         where = (team, map_name, side)
         try:
             asked = {"team": team, "map": map_name, "side": side}
-            prep, facts, names = app.brief(asked)
-            wrong += [(*where, *w) for w in notes_wrong(prep["tells"], app.report(asked)["notes"], side, book)]
-            noted += sum(t["note"] is not None for t in prep["tells"])
+            _, facts, names = app.brief(asked)
         except Problem as problem:
             wrong.append((*where, str(problem)))
             continue
@@ -114,7 +87,7 @@ def check(league: str, part: int) -> tuple[list, int, int]:
             if any(f["verdict"] == "faded" and (f["habit"], "moved") in habits and habits[f["habit"], "moved"] not in rests for f in rests):
                 wrong.append((*where, "a habit that moved is called gone", b))
         checked += 1
-    return wrong, checked, noted
+    return wrong, checked
 
 
 def main() -> None:
@@ -123,8 +96,8 @@ def main() -> None:
         sys.exit(f"{league} has not been read. Run: uv run c9hack build --league {league}")
     with ProcessPoolExecutor(PARTS) as pool:
         found = list(pool.map(check, [league] * PARTS, range(PARTS)))
-    wrong = [line for part, _, _ in found for line in part]
-    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, _ in found)} reports: totals recounted, our own words pass every rule, and {sum(n for *_, n in found)} AI notes fit their side, time and ability")
+    wrong = [line for part, _ in found for line in part]
+    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n in found)} reports: totals recounted, and our own words pass every rule")
     for line in wrong[:10]:
         print("    ", line)
     sys.exit(bool(wrong))

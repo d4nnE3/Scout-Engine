@@ -92,25 +92,21 @@ def test_missing_database_says_to_build(ask, own_data):
 
 @pytest.fixture
 def own_library(tmp_path, monkeypatch):
-    """An empty library folder. Rules and notes are kept after the first read, so forget them before and after."""
+    """An empty library folder. Rules are kept after the first read, so forget them before and after."""
     monkeypatch.setattr(server.library, "FOLDER", tmp_path)
-    for kept in (server.library.rules, server.library.notes):
-        kept.cache_clear()
+    server.library.rules.cache_clear()
     yield tmp_path
-    for kept in (server.library.rules, server.library.notes):
-        kept.cache_clear()
+    server.library.rules.cache_clear()
 
 
-@pytest.mark.parametrize(("counters", "notes", "names", "told"), [
-    ('[[rule]]\ntext = "Expect {abilty}."', "", "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
-    ('[[rule]]\nsides = ["attack"]\ntext = "x"', "", "", "counters.toml, rule 1: unknown word 'sides'"),
-    ('[[rule]]\nside = ["attack"]', "", "", "counters.toml, rule 1: it has no text"),
-    ("", '[ability]\nhuant = "An eye."', "", "no ability called 'huant'"),
-    ("", "", '[[haven]]\nname = "Garden"\ny = 1', "zone_names.toml: a place on haven has no x"),
+@pytest.mark.parametrize(("counters", "names", "told"), [
+    ('[[rule]]\ntext = "Expect {abilty}."', "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
+    ('[[rule]]\nsides = ["attack"]\ntext = "x"', "", "counters.toml, rule 1: unknown word 'sides'"),
+    ('[[rule]]\nside = ["attack"]', "", "counters.toml, rule 1: it has no text"),
+    ("", '[[haven]]\nname = "Garden"\ny = 1', "zone_names.toml: a place on haven has no x"),
 ])
-def test_a_mistake_in_a_file_people_edit_is_named(own_library, counters, notes, names, told):
+def test_a_mistake_in_a_file_people_edit_is_named(own_library, counters, names, told):
     (own_library / "counters.toml").write_text(counters)
-    (own_library / "notes.toml").write_text(notes)
     (own_library / "zone_names.toml").write_text(names)
     with pytest.raises(server.Problem) as problem:
         server.names({"haven": {(0, 0): 1}})

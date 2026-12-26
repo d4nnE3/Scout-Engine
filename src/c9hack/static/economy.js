@@ -1,32 +1,35 @@
 // One match on one map: what each team carried every round, and the rounds that started with an Operator (or Odin).
-import { h, of, points, portrait, s, title } from "./dom.js";
+import { bars, box, h, portrait, s, title } from "./dom.js";
 import { here, teamName } from "./state.js";
 
-const GUTTER = 176, RIGHT = 10, SIDES = 18, LANE = 34, PLOT = 150, ROW = 17, AXIS = 18;
-const TOP = SIDES + LANE, FLOOR = TOP + PLOT, HEIGHT = FLOOR + 10 + 2 * ROW + AXIS;
+const GUTTER = 214, RIGHT = 4, SIDES = 26, LANE = 62, PLOT = 250, GAP = 44, ROW = 26, AXIS = 32;
+const TOP = SIDES + LANE, FLOOR = TOP + PLOT, HEIGHT = FLOOR + GAP + 2 * ROW + AXIS;
+const pen = document.createElement("canvas").getContext("2d");
+const wide = (words, size = 15) => { pen.font = `700 ${size}px Barlow, sans-serif`; return pen.measureText(words).width; };
 const clip = (name) => (name.length > 19 ? `${name.slice(0, 18)}…` : name);
 const money = (n) => n.toLocaleString("en-US");
 let at = 0; // the round last looked at, so a redraw keeps the keyboard's place
 
 const weapon = (data) => (data.weapon === "odin" ? "Odin" : "Operator");
 
-/** The parts around the chart. `draw` fills in the chart once this is on the page and has a width. */
-export function panel(data, who) {
-  const { timeline: t } = data, sides = [here().side, here().side === "attack" ? "defense" : "attack"];
-  const held = (side) => { const all = t.rounds.filter((r) => r.side === side); return `${all.filter(marked).length}/${all.length} ${side} rounds`; };
-  const none = !t.rounds.some(marked), { full, less } = t.brought[here().side];
-  return h("section", { class: "economy", "aria-label": "Economy, round by round" },
-    h("div", { class: "economy-head" },
-      h("h2", {}, `Economy vs ${t.opponent.name}, ${t.date}`),
-      h("p", { class: "legend" }, h("span", {}, h("i", { class: "ours" }), teamName()), h("span", {}, h("i", { class: "theirs" }), t.opponent.name)),
-      h("p", {}, none ? `${who} had no ${weapon(data)} at the start of any round here: ` : `${who} had ${an(data)} at round start: `, h("b", {}, sides.map(held).join(", ")), ".")),
+/** The box with the chart. `draw` fills in the chart once this is on the page and has a width. */
+export function panel(data) {
+  const { timeline: t } = data;
+  return h("section", { class: "panel box economy", "aria-label": "Economy, round by round" },
+    h("h2", { class: "box-title" }, "Economy, round by round"), h("p", { class: "sub" }, `Against ${t.opponent.name}, ${t.date}.`),
+    h("p", { class: "legend" }, h("span", {}, h("i", { class: "ours" }), teamName()), h("span", {}, h("i", { class: "theirs" }), t.opponent.name)),
     data.instead && h("p", { class: "doubt" }, "The match you chose has no rounds with these filters. This is the newest one that does."),
-    !none && h("p", { class: "economy-find" }, `On ${here().side}, ${who.replace(/^A /, "a ")} had ${an(data)} in `, h("b", {}, of(full)), " full-buy rounds", less.of > 0 && [" and ", h("b", {}, of(less)), " cheaper ones"], "."),
     h("div", { class: "economy-chart" }),
-    h("div", { class: "economy-foot" },
-      points(["Average loadout per player:", "the team's total divided by five. It is the gear they carry, not money in the bank."],
-        ["Buy levels", "are our own cut-offs, not the game's. The first round of each half is a pistol round."]),
-      h("details", { class: "as-table" }, h("summary", { class: "lively" }, "Show as a table"), table(data))));
+    h("details", { class: "as-table" }, h("summary", { class: "lively" }, "Show as a table"), table(data)));
+}
+
+/** What the chart shows, counted: rounds with the weapon by side, then by buy level on the chosen side. */
+export function found(data, who) {
+  const { timeline: t } = data, now = here().side, { full, less } = t.brought[now], any = t.rounds.some(marked);
+  const sides = [now, now === "attack" ? "defense" : "attack"].map((side) => [t.rounds.filter((r) => r.side === side), side]).filter(([list]) => list.length);
+  return box(`${who} with ${an(data)} in this match`, h("p", { class: "sub" }, `Against ${t.opponent.name}, ${t.date}.`), bars([
+    ...sides.map(([list, side]) => ({ label: `All ${side} rounds`, n: list.filter(marked).length, of: list.length })),
+    ...(any ? [[full, "Full-buy"], [less, "Cheaper"]].filter(([c]) => c.of).map(([c, words]) => ({ label: `${words} ${now} rounds`, n: c.rounds, of: c.of })) : [])]));
 }
 
 const marked = (r) => r.holders.some((x) => x.chosen);
@@ -57,29 +60,40 @@ export function draw(section, data) {
   t.rounds.forEach((r, i) => { if (stretches.at(-1)?.side === r.side) stretches.at(-1).n += 1; else stretches.push({ side: r.side, from: i, n: 1 }); });
   const overtime = t.rounds.findIndex((r) => r.round > 24);
   const label = (px, py, words, extra = {}) => s("text", { x: px, y: py, ...extra }, words);
-  const size = Math.min(26, step - 3);
+  const size = Math.min(28, step - 3), edge = GUTTER - 14, middle = edge / 2; // the column of names, and its center
+  const head = (py, words) => [s("line", { class: "rule", x1: 0, x2: edge, y1: py - 17, y2: py - 17 }), label(middle, py, words, { class: "head" })];
+  const name = (py, words, ours) => {
+    const from = middle - (wide(clip(words)) + 20) / 2; // the mark and the name are centered together
+    return [ours ? s("circle", { class: "point ours", cx: from + 6, cy: py - 5, r: 5 }) : s("rect", { class: "point theirs", x: from + 1, y: py - 10, width: 10, height: 10 }), label(from + 20, py, clip(words), { class: "name" })];
+  };
+  // Each level's words sit on its line: the line runs through the middle of the letters.
+  const level = (at, words, least) => [label(0, at + 5, words, { class: "name" }), label(edge, at + 5, `${money(least)}+`, { class: "end" })];
+  /** The longest wording that fits, centered over its rounds. */
+  const over = (from, rounds, ...wordings) => {
+    const fits = wordings.find((w) => wide(w, 14) + 12 <= rounds * step);
+    return fits && label(left(from) + (rounds * step) / 2, 16, fits, { class: "stretch" });
+  };
   const holder = (r, i) => s("g", { class: "had" },
     s("line", { x1: x(i), x2: x(i), y1: TOP - 4, y2: y(r.ours.each) - 6 }),
     r.holders.filter((who) => who.chosen).map((who, k) => [
-      s("rect", { x: x(i) - size / 2 + k * 7 - 1, y: SIDES + 3 - 1, width: size + 2, height: size + 2, rx: 3 }),
-      s("image", { href: portrait(who.agent), x: x(i) - size / 2 + k * 7, y: SIDES + 3, width: size, height: size })]));
+      s("rect", { x: x(i) - size / 2 + k * 7 - 1, y: SIDES + 15 - 1, width: size + 2, height: size + 2, rx: 3 }),
+      s("image", { href: portrait(who.agent), x: x(i) - size / 2 + k * 7, y: SIDES + 15, width: size, height: size })]));
   const rows = [[teamName(), true], [t.opponent.name, false]];
   const svg = s("svg", { viewBox: `0 0 ${width} ${HEIGHT}`, width, height: HEIGHT, role: "group", "aria-label": "Economy chart. Left and right arrow keys move between rounds." },
     stretches.map((p) => p.side === side && s("rect", { class: "chosen-side", x: left(p.from), y: 0, width: p.n * step, height: HEIGHT })),
-    t.levels.map(({ least, name }) => [s("line", { class: "level", x1: GUTTER, x2: width - RIGHT, y1: y(least), y2: y(least) }),
-      label(GUTTER - 8, y(least) + 4, `${name} ${money(least)}+`, { class: "end" })]),
-    label(GUTTER - 8, FLOOR - 2, "Save", { class: "end" }), s("line", { class: "floor-line", x1: GUTTER, x2: width - RIGHT, y1: FLOOR, y2: FLOOR }),
+    t.levels.map(({ least, name: words }) => [s("line", { class: "level", x1: GUTTER, x2: width - RIGHT, y1: y(least), y2: y(least) }), level(y(least), words, least)]),
+    head(TOP + 14, "Average loadout"), level(FLOOR, "Save", 0), s("line", { class: "floor-line", x1: GUTTER, x2: width - RIGHT, y1: FLOOR, y2: FLOOR }),
     t.rounds.map((r, i) => marked(r) && holder(r, i)),
-    label(GUTTER - 8, SIDES + 13, clip(teamName()), { class: "end" }), label(GUTTER - 8, SIDES + 28, `had ${an(data)}`, { class: "end" }),
+    label(middle, SIDES + 24, `Had ${an(data)}`, { class: "head" }), name(SIDES + 44, teamName(), true), head(FLOOR + GAP - 10, "Round won by"),
     line("theirs"), line("ours"), dots,
-    rows.map(([name, ours], k) => [label(GUTTER - 8, FLOOR + 10 + k * ROW + 12, `${clip(name)} won`, { class: "end" }),
-      t.rounds.map((r, i) => r.won === ours && s("rect", { class: `win ${ours ? "ours" : "theirs"}`, x: left(i) + 2, y: FLOOR + 10 + k * ROW + 2, width: step - 4, height: ROW - 5, rx: 2 }))]),
-    label(GUTTER - 8, HEIGHT - 5, "Round", { class: "end" }), t.rounds.map((r, i) => label(x(i), HEIGHT - 5, String(r.round), { class: "mid" })),
+    rows.map(([who, ours], k) => [name(FLOOR + GAP + k * ROW + 16, who, ours),
+      t.rounds.map((r, i) => r.won === ours && s("rect", { class: `win ${ours ? "ours" : "theirs"}`, x: left(i) + 2, y: FLOOR + GAP + k * ROW + 3, width: step - 4, height: ROW - 9, rx: 3 }))]),
+    label(middle, HEIGHT - 8, "Round", { class: "head" }), t.rounds.map((r, i) => label(x(i), HEIGHT - 8, String(r.round), { class: "mid" })),
     // Rounds on the other side stay readable but step back.
     stretches.map((p) => p.side !== side && s("rect", { class: "veil", x: left(p.from), y: 0, width: p.n * step, height: HEIGHT })),
-    stretches.map((p, k) => [k > 0 && s("line", { class: "switch", x1: left(p.from), x2: left(p.from), y1: 0, y2: HEIGHT - AXIS }),
-      p.n * step > 120 && (overtime < 0 || p.from < overtime) && label(left(p.from) + 6, 13, `${teamName()} on ${p.side}${k === 1 ? " (sides switched)" : ""}`, { class: "stretch" })]),
-    overtime > 0 && step * (t.rounds.length - overtime) > 50 && label(left(overtime) + 6, 13, step * (t.rounds.length - overtime) > 250 ? "Overtime, sides switch every round" : "Overtime", { class: "stretch" }));
+    stretches.map((p, k) => [k > 0 && s("line", { class: "switch", x1: left(p.from), x2: left(p.from), y1: overtime > 0 && p.from > overtime ? SIDES : 0, y2: HEIGHT - AXIS }), // under the overtime title, not through it
+      (overtime < 0 || p.from < overtime) && over(p.from, Math.min(p.n, (overtime < 0 ? t.rounds.length : overtime) - p.from), ...(k === 1 ? [`${teamName()} on ${p.side} (sides switched)`] : []), `${teamName()} on ${p.side}`, p.side === "attack" ? "Attack" : "Defense")]),
+    overtime > 0 && over(overtime, t.rounds.length - overtime, "Overtime, sides switch every round", "Overtime", "OT"));
   const tip = h("div", { class: "tip", role: "status", hidden: true });
   const hits = t.rounds.map((r, i) => s("rect", { class: "hit", x: left(i), y: 0, width: step, height: HEIGHT, role: "img", tabindex: i === Math.min(at, t.rounds.length - 1) ? 0 : -1,
     "aria-label": words(data, r).flat().join(" "), onmouseenter: () => show(i), onfocus: () => show(i), onblur: hide, onmouseleave: hide,

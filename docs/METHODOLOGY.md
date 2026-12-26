@@ -145,6 +145,11 @@ second half starts later. We find it by the first switch of sides. Rounds marked
 - K/D is kills divided by deaths. With no deaths it says so, because there is no ratio.
 - GRID names no weapon for some kills. We say "not named" and do not guess.
 - Shading counts what happened within 4.5 m. Full strength needs at least 5, so two or three kills never look like a hot spot.
+- Prep, Utility and What If show the same kind of map for the rounds they are about. Prep uses every match on that map and side.
+  Utility follows the player, agent, patch and line-up chosen, but not the ability, because an ability has no kills of its own.
+  What If uses the similar rounds, from start to end. When those come from the whole league, it follows whichever team is on their side.
+
+**The utility heat map** counts, for each spot, the rounds with a cast within 4.5 m. Several casts in one round count once.
 
 **The coaching report** is written from a numbered list of evidence: each habit in older matches, in the newest ones and for other
 teams, then rounds won, first kills, Operators at round start, and where the team most often loses its first player.
@@ -163,11 +168,6 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
   counted on every map is only something to watch for if the team holds one less than most on this map and side.
 - Tests hold these sentences to the same rules: no evidence that is not there, no number of its own in digits or in words ("twice", "every round"), and no claim the data
   cannot show ("landed", "bought", "caused").
-
-**AI notes** are general advice, not findings. Claude wrote them ahead of time, and nothing in them comes from the matches. A note joins what an ability does with what to
-watch for and what to practise, chosen by the side the team is on and the part of the round. The page marks each one as AI. The app refuses a note with a digit in it, and tests
-keep out counts in words, team names and player names. A habit that faded gets no note, because the advice would be about something they have stopped doing. No test can judge
-whether the advice is wise, so a coach should read [`notes.toml`](../src/c9hack/library/notes.toml) and change what they disagree with.
 
 **The What If board** finds past rounds that look like a situation the coach sets up, and says what happened in them.
 - A piece is a condition on a round: an agent seen in a zone, an ability cast from a zone, an Operator at round start, or a buy level.

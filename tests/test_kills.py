@@ -143,6 +143,27 @@ def test_a_player_is_counted_only_in_rounds_they_played(season):
     assert [(x["rounds"], x["total"]["kills"]) for x in (star, sub)] == [(2, 2), (1, 1)]
 
 
+def test_the_heat_of_some_rounds_follows_the_team_named_for_each(season):
+    mine = [(game, number, C9) for game, number in kills.rounds_for(season.db, C9, "haven", "m1")]
+    found, page = kills.spots([season.db], mine, lambda x, y: "right" if x > 0 else "left"), kills.heat(season.db, C9, "haven", "m1")
+    assert (found["rounds"], *(found[k]["n"] for k in ("kills", "deaths", "first"))) == (page["rounds"], *(page["total"][k] for k in ("kills", "deaths", "first")))
+    assert set(found["kills"]["spots"]) == {(100, 0)} and set(found["deaths"]["spots"]) == {(-100, 0)}
+    assert found["deaths"]["places"] == [{"place": "left", "n": 2}]
+    # In rounds taken from many teams, each round has its own team to follow.
+    mixed = kills.spots([season.db], [("m1-1", 1, SKY), ("m1-1", 2, C9)])
+    assert (mixed["kills"]["n"], mixed["deaths"]["n"], mixed["first"]["n"], mixed["kills"]["places"]) == (2, 2, 1, [])
+
+
+def test_the_heat_of_some_rounds_can_follow_one_player_or_agent_and_keeps_kills_with_no_place(season):
+    season.db.execute("UPDATE kills SET kx = NULL, ky = NULL WHERE game_id = 'm1-1' AND round = 2")
+    mine = [(game, number, C9) for game, number in kills.rounds_for(season.db, C9, "haven", "m1")]
+    found = kills.spots([season.db], mine, who=f"{C9}-1")
+    assert (found["kills"]["n"], len(found["kills"]["spots"]), found["deaths"]["n"]) == (3, 2, 2)
+    for nobody in ({"who": "x"}, {"agent": "x"}):
+        assert kills.spots([season.db], mine, **nobody)["kills"] == {"n": 0, "spots": [], "places": []}
+    assert kills.spots([season.db], [])["rounds"] == 0
+
+
 @pytest.mark.parametrize("choice", [{"rounds": "best"}, {"side": "left"}])
 def test_an_unknown_choice_is_refused_not_ignored(season, choice):
     with pytest.raises(ValueError):

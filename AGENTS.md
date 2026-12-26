@@ -18,9 +18,9 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
 8. A probability must come from counted rounds, with its count beside it.
-9. The app makes no AI calls: the owner replaced live AI with built-in notes on Dec 25, 2026. AI notes live in `src/c9hack/library/notes.toml`, are marked "AI note" wherever
-   they show, and hold no number, team or player name (`library.note`, `tests/test_notes.py`). `side` there is the side of the team with the habit; the reader plays against it.
-   A faded habit gets no note. The report's sentences name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`).
+9. The app makes no AI calls and shows no AI-written notes: the owner took both out on Dec 25, 2026. Do not add them back.
+   The report's sentences name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`).
+10. Every page is one centered column of boxes, one under another (`dom.js`: `box`), with no large banner of numbers on top: the owner took those out. Name a box for its purpose, not "Heat map: ...". Only Prep and Utility put two boxes side by side: the map, with the list it is read against (`.beside`). The owner asked for both, so keep it that way. One topic in each box. Longer explanations go at the end of the page, and "How to read this" is its own box there (`dom.js`: `howTo`). Warnings about thin data stay beside the count they are about.
 
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.
@@ -81,5 +81,5 @@ Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.
 from this computer only), shown in its own Chrome or Edge window by `window.py`, and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
 Check screens in Safari as well as Chrome: it ignores CSS filters inside an SVG (use the ones in `index.html`) and will not shrink a grid column of `1fr` below its picture.
 Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
-may edit are in `src/c9hack/library/` (counters, AI notes, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
+may edit are in `src/c9hack/library/` (counters, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

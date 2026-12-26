@@ -1,5 +1,5 @@
 // The first page: how Cloud9 is doing. Every match is a card, oldest on the left.
-import { h, meter, plural, tile, title } from "./dom.js";
+import { box, h, meter, plural, tile, title } from "./dom.js";
 import { openLeague } from "./league.js";
 import { openMatch, openTeam, outcome } from "./opponents.js";
 import { CLEAR, go, here, screen, state } from "./state.js";
@@ -15,22 +15,16 @@ export function render() {
       h("p", {}, "The matches we have read do not include a Cloud9 team."), h("button", { onclick: () => go({ view: "opponents" }) }, "See every team"))));
     return;
   }
-  const { record: r, covers } = data, lostMaps = r.maps - r.maps_won;
+  const { record: r, covers } = data;
   screen.replaceChildren(h("div", { class: "page" },
     whichTeam(),
-    h("div", { class: "page-head" }, h("h2", {}, data.team.name), h("p", { class: "muted" }, `${covers.events}, ${covers.from} to ${covers.to}`),
-      h("p", { class: "until" }, `Match data up to ${data.data_until}`)),
-    h("div", { class: "stats" },
-      stat("Matches played", r.played, plural(r.maps, "map")), stat("Matches won", `${r.won}/${r.played}`, `${r.maps_won}/${r.maps} maps won`),
-      stat("Matches lost", `${r.lost}/${r.played}`, `${lostMaps}/${r.maps} maps lost`), stat("Win rate", percent(r.won, r.played), "of matches")),
-    h("section", { class: "panel" }, h("h3", { class: "group" }, "Match by match"),
-      h("p", { class: "muted", id: "season-says" }, "Oldest on the left. Wins sit high, losses sit low."), h("div", { class: "season" }, data.matches.toReversed().map(match))),
+    box("Match by match", h("p", { class: "sub" }, `${data.team.name} won `, h("b", {}, `${r.won}/${r.played} matches`), ` (${Math.round((100 * r.won) / r.played)}%) and `, h("b", {}, `${r.maps_won}/${r.maps} maps`), `. ${covers.events}, ${covers.from} to ${covers.to}.`),
+      h("div", { class: "season" }, data.matches.toReversed().map(match)), h("p", { class: "muted", id: "season-says" }, `Oldest on the left. Wins sit high, losses sit low. Match data up to ${data.data_until}.`)),
     (data.since.length > 0 || data.covered > 0) && since(data),
-    h("div", { class: "home-body" },
-      h("section", { class: "panel" }, h("h3", { class: "group" }, "Maps, most played first"), maps(data.maps)),
-      h("div", { class: "home-middle" }, h("section", { class: "panel" }, h("h3", { class: "group" }, "Rounds won by side"), sides(data.sides)),
-        h("section", { class: "panel" }, h("h3", { class: "group" }, "Upcoming events"), events(data.events, data.past_events))),
-      h("section", { class: "panel" }, h("h3", { class: "group" }, "Toughest opponents"), tough(data.tough)))));
+    box("Rounds won by side", sides(data.sides)),
+    box("Maps, most played first", maps(data.maps)),
+    box("Toughest opponents", tough(data.tough)),
+    box("Upcoming events", events(data.events, data.past_events))));
   const strip = screen.querySelector(".season"); // a long season is wider than the page, so open it at the newest matches
   if (strip.scrollWidth > strip.clientWidth) {
     strip.scrollLeft = strip.scrollWidth;
@@ -44,7 +38,7 @@ const whichTeam = () => h("div", { class: "choices home-team", role: "group", "a
 }, h("b", {}, x.home), `, ${x.name}`)));
 
 /** Results a person typed in, for matches we have no rounds for. Kept apart, so they never look like part of the totals. */
-const since = (data) => h("section", { class: "panel since" }, h("h3", { class: "group" }, "Since the match data ends"),
+const since = (data) => box("Since the match data ends",
   h("p", { class: "muted" }, "Added by hand. Not part of any total, habit or chance."),
   data.covered > 0 && h("p", { class: "muted" }, `${plural(data.covered, "score")} in results.toml left out, dated on or before ${data.data_until}, when the match data ends.`),
   h("ul", { class: "coming" }, data.since.map((m) => h("li", {}, h("b", {}, m.date),
@@ -52,7 +46,6 @@ const since = (data) => h("section", { class: "panel since" }, h("h3", { class: 
       h("p", { class: "muted" }, `${m.maps.map((g) => `${title(g.map)} ${g.score}-${g.against}`).join(", ")}. `, h("a", { href: m.source, target: "_blank", rel: "noreferrer" }, "Source"))),
     h("span", { class: "tag" }, "Score only")))));
 
-const stat = (label, value, more) => h("section", { class: "stat" }, h("h3", {}, label), h("p", { class: "big" }, String(value)), h("p", { class: "muted" }, more));
 const mapList = (m) => h("span", { class: "scores" }, m.maps.map((g) => h("span", { class: g.won ? "won" : null }, title(g.map), h("b", {}, `${g.score}-${g.against}`))));
 const kind = (m) => (m.won == null ? "even" : m.won ? "won" : "lost");
 
@@ -87,12 +80,11 @@ function prepare(team) {
 
 function tough(list) {
   if (!list.length) return h("p", {}, "Nobody has beaten them in the matches we have.");
-  return [h("p", { class: "muted" }, "Heaviest loss first: by matches, then maps, then rounds."),
-    h("ul", { class: "tough" }, list.map(({ opponent, lost, of, matches }) => {
+  return [h("ul", { class: "tough" }, list.map(({ opponent, lost, of, matches }) => {
       const m = matches.find((x) => x.won === false);
       return h("li", {}, tile(opponent.initials), h("div", {},
         h("p", {}, h("b", {}, opponent.name), " ", h("span", { class: "outcome lost" }, of > 1 ? `Lost ${lost}/${of} matches` : `Lost ${m.maps_won}-${m.maps_lost}`)),
         h("p", { class: "muted" }, `${short(m.date)}: ${m.maps.map((g) => `${title(g.map)} ${g.score}-${g.against}`).join(", ")}`)),
       h("button", { type: "button", class: "back", "aria-label": `${of > 1 ? "Open team" : "Open match"}, ${opponent.name}`, onclick: () => (of > 1 ? openTeam(opponent.id) : openMatch(m, opponent.id)) }, of > 1 ? "Open team" : "Open match"));
-    }))];
+    })), h("p", { class: "muted" }, "Heaviest loss first: by matches, then maps, then rounds.")];
 }

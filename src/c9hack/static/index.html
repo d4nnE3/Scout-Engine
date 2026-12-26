@@ -18,6 +18,7 @@
       <feColorMatrix type="saturate" values=".75"/>
       <feColorMatrix values=".62 0 0 0 0  0 .62 0 0 0  0 0 .62 0 0  0 0 0 1 0"/>
     </filter>
+    <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="110"/></filter>
     <filter id="gray" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".2"/></filter>
   </svg>
   <header>
@@ -36,9 +37,9 @@
       </fieldset>
       <div id="more"></div>
     </form>
-    <p id="league-note" hidden></p>
   </header>
   <main id="screen" aria-busy="true"><p class="loading" role="status">Loading…</p></main>
+  <p id="league-note" hidden></p>
   <footer class="legal">SCOUT ENGINE isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Maps and agent portraits belong to Riot Games.</footer>
 </body>
 </html>

@@ -6,7 +6,7 @@ import { go, here, state } from "./state.js";
 
 /** The choices that belong to a heat map. They are cleared when another match or team is opened. */
 export const HEAT = { of: "", who: "", half: "", rounds: "", tab: "", show: "" };
-const SHOW = { kills: "Kills", deaths: "Deaths", first: "First kills", all: "All" };
+export const SHOW = { kills: "Kills", deaths: "Deaths", first: "First kills", all: "All" };
 const NEAR = 450; // 4.5 m: a square is shaded by how many events happened this close to it
 const CELL = 150;
 const fits = { kills: (e) => e.kind === "kill", deaths: (e) => e.kind === "death", first: (e) => e.kind === "kill" && e.first, all: () => true };
@@ -138,7 +138,7 @@ function draw(board, { map, picture, shape, places }, events, show) {
   board.onblur = out;
   const words = `Map with ${plural(events.length, "mark")}. The places with the most are listed beside it, and every one is in the table below.`;
   board.replaceChildren(s("svg", { viewBox: viewBox(view), role: "img", "aria-label": words }, ground(map, picture, shape, px(1.5)),
-    s("g", { ...trim(map, picture), class: `shades ${show}` }, cells.map(([i, j, n]) => s("rect", { x: j * CELL, y: -(i + 1) * CELL, width: CELL + 2, height: CELL + 2, "fill-opacity": (0.08 + 0.72 * (n / strong)).toFixed(2) }))),
+    s("g", trim(map, picture), s("g", { class: `shades ${show}` }, cells.map(([i, j, n]) => s("rect", { x: j * CELL, y: -(i + 1) * CELL, width: CELL + 2, height: CELL + 2, "fill-opacity": (0.08 + 0.72 * (n / strong)).toFixed(2) })))),
     placeLabels(places, px, [], view, []), s("g", { class: "kill-marks", "stroke-width": px(events.length > 250 ? 1.4 : 2) }, marks), line), tip);
   const note = board.closest(".kill-panel").querySelector(".shade-key span");
   if (note) note.textContent = most ? `Shading counts what is within 4.5 m. Strongest here: ${most}.` : "Nothing to shade.";

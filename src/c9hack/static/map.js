@@ -36,14 +36,19 @@ export function smallMap(map, picture, shape, spots = [], frame = null) {
     frame && s("rect", { x: frame.left, y: frame.top, width: frame.width, height: frame.height, "stroke-width": b.height / 60 }));
 }
 
-// Rounds with a cast per 1.5 m square. Several casts in one round count once.
+// For each 1.5 m square, the rounds with a cast within 4.5 m of its middle. Several casts in one round count once.
+const NEAR = 450;
 export function heatCells(casts, windowNumber) {
-  const cells = new Map();
+  const cells = new Map(), reach = Math.ceil(NEAR / CELL);
   for (const [x, y, when, turn] of casts) {
     if (windowNumber != null && when !== windowNumber) continue;
-    const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
-    if (!cells.has(key)) cells.set(key, new Set());
-    cells.get(key).add(turn);
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    for (let i = cx - reach; i <= cx + reach; i++) for (let j = cy - reach; j <= cy + reach; j++) {
+      if (Math.hypot((i + 0.5) * CELL - x, (j + 0.5) * CELL - y) > NEAR) continue;
+      const key = `${i},${j}`;
+      if (!cells.has(key)) cells.set(key, new Set());
+      cells.get(key).add(turn);
+    }
   }
   return [...cells].map(([key, turns]) => [...key.split(",").map(Number), turns.size]);
 }
@@ -109,11 +114,11 @@ export function drawMap({ board, map, picture, places = [], shape, starts = {}, 
   const px = (n) => n * unit;
 
   const cells = heatCells(data.casts, when);
-  const most = Math.max(1, ...cells.map((c) => c[2]));
+  const most = cells.reduce((top, c) => Math.max(top, c[2]), 1), strong = Math.max(most, 5); // two or three rounds never look like a hot spot
   const heat = cells.map(([cx, cy, n]) => s("rect", {
-    class: "heat", x: cy * CELL, y: -(cx + 1) * CELL, width: CELL, height: CELL,
-    "fill-opacity": ((open ? 0.45 : 0.8) * (0.12 + 0.88 * Math.sqrt(n / most))).toFixed(2),
-  }, s("title", {}, `Some utility cast from here in ${n}/${data.earlier.rounds} ${rounds}rounds`)));
+    class: "heat", x: cy * CELL, y: -(cx + 1) * CELL, width: CELL + 2, height: CELL + 2,
+    "fill-opacity": ((open ? 0.5 : 0.95) * (n / strong) ** 0.8).toFixed(2),
+  }, s("title", {}, `Some utility cast within 4.5 m in ${n}/${data.earlier.rounds} ${rounds}rounds`)));
 
   const shown = open ? [open] : data.tells;
   const byZone = Map.groupBy(shown.filter((t) => shape.zones[t.zone]), (t) => t.zone);
@@ -209,7 +214,7 @@ export function drawMap({ board, map, picture, places = [], shape, starts = {}, 
   if (open && view.width < wholeMap(shape).width) taken.push([view.left + view.width - px(130), view.top, px(130), px(130)]); // the small map sits here
   const said = [...shown.filter((t) => shape.zones[t.zone]).map(tellPlace), ...went.map(wentPlace)];
   const drawing = s("svg", { viewBox: viewBox(view), role: "group", "aria-label": label },
-    lamps, ground(map, picture, shape, px(2)), glows, heat, s("g", trim(map, picture), picks, wentAreas, marked), moved, begin(), placeLabels(places, px, taken, view, said), tags, dots);
+    lamps, ground(map, picture, shape, px(2)), glows, s("g", trim(map, picture), s("g", { class: "heats" }, heat)), s("g", trim(map, picture), picks, wentAreas, marked), moved, begin(), placeLabels(places, px, taken, view, said), tags, dots);
   board.replaceChildren(drawing);
   if (open && view.width < wholeMap(shape).width) {
     const whole = wholeMap(shape);

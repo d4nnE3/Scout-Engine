@@ -63,8 +63,7 @@ Everything runs on your computer, and nothing is uploaded.
 when the app stops. Forgot the password? Delete that file and reload the page. **Signing in does not make the app safe to host.** The demo button lets anyone in,
 the account does not protect the files on disk, and there is no encryption between browser and app. It answers this computer only. Keep it that way.
 
-**AI notes.** Prep, What If and the Report show short notes marked **AI note**: what an ability does, what to watch for and what to practise. Claude wrote them ahead of time
-and they ship with the app. They are general, so they never speak about one team or hold a number. The app has no live AI: it needs no API key and sends nothing out.
+The app makes no AI calls: it needs no API key and sends nothing out.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -73,17 +72,19 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 |---|---|
 | **Dashboard** | How is Cloud9 doing? Every match, maps and sides won, and who beat us. Pick Cloud9 GC (2026) or the VCT team (2025). Add coming matches in [`events.toml`](src/c9hack/library/events.toml), and scores from after the data ends in [`results.toml`](src/c9hack/library/results.toml). |
 | **Opponents** | Who are they? Every team, its record and matches, then one match round by round, with kills, deaths and K/D. A heat map shows where a team or player gets kills and dies. |
-| **Prep** | What do they keep doing, did it hold up, and what could we try? Open a habit to see every round behind it and an AI note about that ability. |
-| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. |
+| **Prep** | What do they keep doing, did it hold up, and what could we try? The habit to plan for comes first. Open any habit to see every round behind it. Heat maps show where they cast from, get kills and die. |
+| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. Heat maps show casts, kills and deaths. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
-| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. Where our test found a board does not help predict something, it shows the normal rate and says so. |
-| **Report** | What happened, what it could mean, and what to try, each point with the counts it rests on. Prints on one page, or two when there is a lot to say. |
+| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, what they cast next, and a heat map of kills and deaths. Where our test found a board does not help predict something, it shows the normal rate and says so. |
+| **Report** | What we saw, what it may mean, and what to try, each point with the counts it rests on. Prints on one page, or two when there is a lot to say. |
 | **Us** | How predictable are we? The same check on Cloud9. |
+
+Every page reads from the top down, one box for each question. On Prep and Utility the map has its data beside it.
 
 Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
 view can be bookmarked.
 
-![FlyQuest Red's Operator on Haven defense: how often, at what loadout, who holds it, and three maps by time](docs/images/operator.png)
+![FlyQuest Red's Operator on Haven defense: how often, at what loadout, where they were with it, and who held it](docs/images/operator.png)
 
 ## How far to trust it
 - Every number has its count beside it, and thin data says so.
@@ -94,7 +95,6 @@ view can be bookmarked.
   change any name in [`zone_names.toml`](src/c9hack/library/zone_names.toml).
 - Habits sit on the part of the round clock they belong to, not at an exact second.
 - Counters are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
-- AI notes are general advice too, in [`notes.toml`](src/c9hack/library/notes.toml). They say what an ability does, not what a team did, and hold no numbers.
 
 [How we count, and what we got wrong on the way](docs/METHODOLOGY.md) | [What the data sheets hold](docs/DATA_STUDY.md)
 
@@ -111,13 +111,13 @@ Minimaps and agent portraits are Riot's. The report's small map uses our own out
 
 ## Check our work
 ```sh
-uv run pytest                              # 815 tests; 16 are skipped without the match data
+uv run pytest                              # 595 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
-uv run python scripts/check_views.py       # recounts Utility, Operator and the heat map for every team, map and side
+uv run python scripts/check_views.py       # recounts Utility, Operator and the kill heat maps for every team, map and side
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
-uv run python scripts/check_report.py      # recounts the report's totals, and checks that every AI note fits its side and time
+uv run python scripts/check_report.py      # recounts the report's totals, and checks its sentences against our rules
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
 uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds

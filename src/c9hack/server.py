@@ -1,7 +1,7 @@
 """The local web app: a small server from Python's standard library, reachable only from this computer.
 
 It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer: nothing here
-sends anything out. The AI notes were written ahead of time and ship with the app (`library/notes.toml`).
+sends anything out.
 """
 
 import json
@@ -12,6 +12,7 @@ import traceback
 from collections import Counter
 from collections.abc import Callable
 from datetime import date
+from functools import cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,8 +25,8 @@ import duckdb
 from c9hack import signin, window
 from c9hack.analysis import board, board_test, library, places, record, report, screen, tells, whatif
 from c9hack.analysis.economy import timeline
-from c9hack.analysis.filters import Filters, options
-from c9hack.analysis.kills import CHOICES, RAW, busiest, heat
+from c9hack.analysis.filters import Filters, choose, options
+from c9hack.analysis.kills import CHOICES, RAW, busiest, heat, rounds_for, spots
 from c9hack.analysis.operator import operator
 from c9hack.analysis.shapes import areas, cast_squares, ground_of, map_shape
 from c9hack.analysis.utility import utility
@@ -43,7 +44,6 @@ WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
 QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board"}  # what the page may ask
 SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
-NOTED = 3  # habits a report gives an AI note for
 
 
 class Problem(Exception):
@@ -118,16 +118,26 @@ class Answers:
         league = json.loads(file.read_text(encoding="utf-8")) if fresh else None
         return {"app": APP_NAME, "league_id": self.league.id, "teams": screen.choices(db), "league": league, **self.maps}
 
-    def prep(self, asked: dict[str, str]) -> dict:
+    def find_habits(self, asked: dict[str, str]) -> dict:
         db, (team, side, map_name) = self.ready(), self.choice(asked)
         found = screen.prep(db, team, side, map_name, asked.get("check") or None)
         if not found:
             self.no_rounds(asked)
         return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}), self.maps["names"].get(map_name, {}))
 
+    def prep(self, asked: dict[str, str]) -> dict:
+        """The habits, and where the same team gets kills and dies on this map and side."""
+        found, team = self.find_habits(asked), asked["team"]
+        return {**found, "heat": self.where([(*r, team) for r in rounds_for(self.ready(), team, asked["map"], side=asked["side"])], asked["map"])}
+
+    def where(self, rounds: list[tuple[str, int, str]], map_name: str, older: duckdb.DuckDBPyConnection | None = None, **only: str) -> dict:
+        """The heat map of some rounds. A spot off the floor is looked up among every square, so each answer is kept."""
+        owner = self.owner.get(map_name, {})
+        return spots([db for db in (self.ready(), older) if db], rounds, cache(lambda x, y: places.at(owner, x, y)) if owner else None, **only)
+
     def brief(self, asked: dict[str, str]) -> tuple[dict, list[dict], dict[str, str]]:
         """What a report is written from: the Prep answer, the numbered evidence, and the names behind its stand-ins."""
-        found = self.prep(asked)
+        found = self.find_habits(asked)
         owner, called = self.owner.get(found["map"], {}), self.maps["names"].get(found["map"], {})
         return found, *report.evidence(self.db, found, asked["side"], (lambda x, y: places.at(owner, x, y)) if owner else None,
                                        lambda zone: called.get(zone, f"Zone {zone}"))
@@ -137,15 +147,12 @@ class Answers:
         return found["name"], found["us"]
 
     def report(self, asked: dict[str, str]) -> dict:
-        """The coaching report from our own counts, and the AI notes for the habits that held up."""
+        """The coaching report, from our own counts."""
         found, facts, names = self.brief(asked)
         name, us = self.about(found["team"])
-        noted = [t for t in found["tells"] if t["verdict"] == "held up"][:NOTED]
-        notes = [{"name": " ".join(filter(None, [t["agent"], t["action"]])), **t["note"]} for t in noted]
         return {**{k: found[k] for k in ("map", "earlier", "checked", "any_map")},
                 "habits": [{k: t[k] for k in ("number", "zone", "place", "any_map")} | {"name": " ".join(filter(None, [t["agent"], t["action"]]))} for t in found["tells"]],
-                "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name),
-                "notes": [n for i, n in enumerate(notes) if n not in notes[:i]]}
+                "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name)}
 
     def area(self, map_name: str) -> Callable[[float, float], str] | None:
         return places.site_of(places.listed().get(map_name, []))
@@ -208,19 +215,13 @@ class Answers:
                 "agents": self.keep(("agents", on.map, on.team, on.side), lambda: board.agents(on.db, on.map, on.team, on.side)),
                 "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found,
                 "examples": whatif.examples(on.rounds, some.rounds, on.side, called), "habits": self.habits_for(asked, on.part, on.pieces),
-                "notes": self.notes_for(on.pieces, on.part, asked["side"])}
-
-    @staticmethod
-    def notes_for(pieces: list[board.Piece], part: str, side: str) -> list[dict]:
-        """The AI note for each ability or Operator of theirs on the board. An agent or a buy level on its own has none."""
-        used = dict.fromkeys((p.agent, p.ability if p.kind == "cast" else "operator") for p in pieces if p.theirs and p.kind in ("cast", "operator", "hold"))
-        return [{"name": " ".join(nice(x) for x in (agent, action) if x), **library.note(action, part, side)} for agent, action in used]
+                "heat": self.where([(game, number, on.rounds.teams[i][on.side]) for i, (_, game, number) in enumerate(on.rounds.keys) if some.rounds >> i & 1], on.map, on.older)}
 
     def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
         """The opponent's habits in this part of the round, those on the board first."""
         asked = {k: asked[k] for k in ("team", "side", "map")}
         try:
-            found = self.keep(("prep", *asked.values()), lambda: self.prep(asked))
+            found = self.keep(("prep", *asked.values()), lambda: self.find_habits(asked))
         except Problem:
             return []  # the opponent never played this side here
         on = {(p.kind, p.agent, p.ability, p.zone) for p in pieces if p.theirs}
@@ -229,7 +230,13 @@ class Answers:
         return sorted(({k: v for k, v in t.items() if k not in ("evidence", "spots", "notes")} for t in rows), key=lambda t: (not t["on_board"], t["number"]))
 
     def utility(self, asked: dict[str, str]) -> dict:
-        return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
+        def view(db: duckdb.DuckDBPyConnection, where: tuple, filters: Filters) -> dict:
+            """The heat map follows every filter but the ability, because an ability has no kills of its own."""
+            turns, (team, _, map_name) = choose(db, *where, filters), where
+            rounds = db.execute("SELECT game_id, round FROM turns WHERE list_contains(?, turn) ORDER BY turn", [turns]).fetchall()
+            return {**utility(db, *where, filters), "heat": self.where([(*r, team) for r in rounds], map_name, who=filters.player, agent=filters.agent)}
+
+        return self.browse(asked, view)
 
     def operator(self, asked: dict[str, str]) -> dict:
         weapon = asked.get("weapon") or WEAPONS[0]
@@ -371,7 +378,6 @@ def names(zones: Zones) -> dict[str, dict[int, str]]:
     """Reads the files people edit by hand, so a mistake in any of them gets its own message."""
     try:
         library.rules()
-        library.notes()
         return library.zone_names(zones)
     except (ValueError, KeyError, TypeError) as error:
         raise bad_file(error) from error

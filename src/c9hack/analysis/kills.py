@@ -5,7 +5,7 @@ the game's own scoreboard. Team kills and self kills are never in these counts; 
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import duckdb
 
@@ -118,3 +118,33 @@ def heat(db: duckdb.DuckDBPyConnection, team: str, map_name: str, series: str = 
         "players": [{"id": p, "name": names.setdefault(p, player_name(db, p)), "rounds": n} for p, n in people],
         "numbers": [n for _, n in rounds_for(db, team, map_name, series)] if series else [],
     }
+
+
+def spots(dbs: Iterable[duckdb.DuckDBPyConnection], rounds: Iterable[tuple[str, int, str]], place_of: Callable[[float, float], str] | None = None,
+          who: str = "", agent: str = "") -> dict:
+    """Where the kills and deaths of these rounds happened: a kill where the killer stood, a death where the victim stood.
+
+    Each round is a map id, its number and the team to follow, because similar rounds can come from many teams. `who` and `agent` narrow it to one
+    player or one agent. `n` counts every event, also those with no usable place. The rounds may be spread over more than one database.
+    """
+    rounds = list(rounds)
+    games, numbers, teams = ([r[i] for r in rounds] for i in range(3))
+    found: dict[str, list] = {"kills": [], "deaths": [], "first": []}
+    for db in dbs:
+        for kill, first, x, y in db.execute(
+            "WITH chosen AS (SELECT unnest($games) AS game_id, unnest($numbers) AS round, unnest($teams) AS team), "
+            "e AS (SELECT game_id, round, killer_team = team AS kill, first, CASE WHEN killer_team = team THEN killer_id ELSE victim_id END AS player_id, "
+            "CASE WHEN killer_team = team THEN kx ELSE vx END AS x, CASE WHEN killer_team = team THEN ky ELSE vy END AS y "
+            "FROM chosen JOIN kills USING (game_id, round) WHERE team IN (killer_team, victim_team)) "
+            "SELECT kill, first, x, y FROM e JOIN round_players USING (game_id, round, player_id) WHERE $who IN ('', player_id) AND $agent IN ('', agent) ORDER BY ALL",
+            {"games": games, "numbers": numbers, "teams": teams, "who": who, "agent": agent}).fetchall():
+            spot = None if x is None else (round(x), round(y))
+            found["kills" if kill else "deaths"].append(spot)
+            if kill and first:
+                found["first"].append(spot)
+    out: dict = {"rounds": len(rounds)}
+    for kind, all_of in found.items():
+        placed = [s for s in all_of if s]
+        named = Counter(place_of(*s) for s in placed) if place_of else Counter()
+        out[kind] = {"n": len(all_of), "spots": placed, "places": [{"place": p, "n": n} for p, n in sorted(named.items(), key=lambda kv: (-kv[1], kv[0]))]}
+    return out

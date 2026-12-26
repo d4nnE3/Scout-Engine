@@ -1,5 +1,6 @@
 // What If: set up a situation on the map and see what happened in past rounds like it. Every move asks the app again.
-import { AI_NOTE, aiNotes, h, howTo, plural, points, portrait, s, title } from "./dom.js";
+import { box, h, howTo, plural, points, portrait, s, title } from "./dom.js";
+import { heatBox } from "./heat.js";
 import { at, ground, placeLabels, trim, viewBox, wholeMap } from "./map.js";
 import { go, here, league, mapKit, namedFor, screen, state, teamName, tellPlace, zoneName } from "./state.js";
 
@@ -293,7 +294,7 @@ function number(c, words, detail, of = "") {
 function sites(rows) {
   if (!rows.length) return null;
   const uses = rows.some((r) => r.uses === "board") ? "board" : rows[0].uses;
-  return h("div", { class: `sites ${{ board: "ours", "too few": "few" }[uses] ?? "usual"}` }, h("h3", {}, "If planted, where"),
+  return h("div", { class: `sites ${{ board: "ours", "too few": "few" }[uses] ?? "usual"}` },
     h("table", {}, h("thead", {}, h("tr", {}, ["Site", uses === "board" ? "Rate" : "Normal", "Likely", "Seen here", ...(uses === "board" ? ["Normal"] : [])].map((t) => h("th", { scope: "col" }, t)))),
       h("tbody", {}, rows.map((r) => {
         const own = r.uses === "board" ? r : r.normal;
@@ -315,33 +316,26 @@ function changed() {
 }
 const pool = () => (state.data.scope === "opponent" ? `${teamName()}'s own rounds` : "the whole league's rounds");
 
+/** Which past rounds the numbers come from, said above them. */
 function matched() {
   const { rounds, matches, matched: used, ignored, exact, scope } = state.data;
-  return h("div", { class: "similar" },
-    h("p", { class: "how-many" }, h("b", {}, String(rounds)), ` ${used.length ? "similar " : ""}${rounds === 1 ? "round" : "rounds"} in ${plural(matches, "match", "matches")}`),
-    h("p", { class: "muted" }, `${title(pool())}${state.data.wide.on ? `, ${state.data.wide.name} added` : ""}`),
+  return [
+    h("p", { class: "sub" }, h("b", {}, plural(rounds, used.length ? "similar round" : "round")), ` from ${plural(matches, "match", "matches")}: ${pool()}${state.data.wide.on ? `, ${state.data.wide.name} added` : ""}.`),
     !pieces().length && state.data.scope === "league" && h("p", { class: "exact" }, h("b", {}, exact.opponent ? `Only ${plural(exact.opponent, "round")} from ${teamName()}` : `${teamName()} has no rounds here`), ", so these are from every team."),
     ignored.length > 0 && h("p", { class: "exact" }, h("b", {}, exact.league ? `Only ${plural(exact.league, "round")} had everything on the board` : used.length ? "No round had everything on the board" : "Too few rounds had any of this"), exact.league ? ` (${exact.opponent} from ${teamName()}), so we left some out.` : used.length ? ", so we left some out." : `. These are all ${scope === "opponent" ? "their" : "the league's"} rounds here.`),
-    [["Matched", used], ["Ignored", ignored]].map(([words, list]) => list.length > 0 && h("div", { class: `tags ${words.toLowerCase()}` }, h("b", {}, words), h("ul", {}, list.map((t) => h("li", {}, t))))));
+    [["Matched", used], ["Ignored", ignored]].map(([words, list]) => list.length > 0 && h("div", { class: `tags ${words.toLowerCase()}` }, h("b", {}, words), h("ul", {}, list.map((t) => h("li", {}, t)))))];
 }
 
+/** One box for each question. A bright rate is the board's own; a grey one is the normal rate, and says so. */
 function results() {
   const { events, part, next, covered } = state.data, kill = ["setup", "0-20s"].includes(part) ? "first" : "next";
-  const three = [[events.win, "Our side wins"], [events.plant, "Spike planted", late()], [events.kill, `Our side gets the ${kill} kill`]];
-  const helped = three.filter(([c]) => c.uses === "board"), quiet = three.filter(([c]) => c.uses !== "board");
-  const plain = events.site.some((r) => r.uses === "board"), castsHelp = events.casts.some((c) => c.uses === "board");
-  // Whatever our test found a board can predict comes first.
-  const cast_next = next && [h("h2", { class: "group" }, `They cast next, ${PARTS[partOf() + 1].toLowerCase()}`), !castsHelp && events.casts.length > 0 && h("p", { class: "muted" }, events.casts.every((c) => c.uses === "untested") ? "Not tested for a board like this." : "The board did not help predict these."),
-    events.casts.length ? h("ol", { class: "casts" }, events.casts.map((c, i) => h("li", {}, h("span", { class: `next-number ${c.uses}` }, String(i + 1)), number(c, `${c.agent} ${c.ability}`, `cast from ${c.place}`, ` with ${c.agent}`))))
-      : h("p", { class: "muted" }, "Too few rounds to say.")];
-  return h("section", { class: "side list results", "aria-label": "What happened in similar rounds" }, h("div", { class: "scroll", tabindex: -1 },
-    changed(), matched(),
-    (helped.length > 0 || plain) && [h("h2", { class: "group" }, "In rounds like this"), helped.map(([c, words]) => number(c, words)), plain && sites(events.site)],
-    castsHelp && cast_next,
-    (quiet.length > 0 || !plain) && [h("h2", { class: "group" }, covered ? "Go by the normal rate" : "Beside the normal rate"), h("p", { class: "muted" }, notes()),
-      quiet.map(([c, words, more]) => number(c, words, more)), !plain && sites(events.site)],
-    !castsHelp && cast_next,
-    h("div", { class: "foot" }, tested())), footer());
+  const three = [[events.win, "Our side wins"], [events.plant, "Spike planted", late()], [events.kill, `Our side gets the ${kill} kill`]], quiet = three.some(([c]) => c.uses !== "board"), castsHelp = events.casts.some((c) => c.uses === "board");
+  return [
+    box("What tends to happen", matched(), quiet && h("p", { class: "sub" }, h("b", {}, covered ? "Grey: go by the normal rate. " : "Grey: the normal rate. "), notes()), h("div", { class: "numbers" }, three.map(([c, words, more]) => number(c, words, more)))),
+    events.site.length > 0 && box("If they plant, where", sites(events.site)),
+    next && box(`What they cast next, ${PARTS[partOf() + 1].toLowerCase()}`, !castsHelp && events.casts.length > 0 && h("p", { class: "sub" }, events.casts.every((c) => c.uses === "untested") ? "Not tested for a board like this." : "The board did not help predict these."),
+      events.casts.length ? h("ol", { class: "casts" }, events.casts.map((c, i) => h("li", {}, h("span", { class: `next-number ${c.uses}` }, String(i + 1)), number(c, `${c.agent} ${c.ability}`, `cast from ${c.place}`, ` with ${c.agent}`))))
+        : h("p", { class: "muted" }, "Too few rounds to say."))];
 }
 
 /** Why the normal rate is shown. A board our test never tried must not be called tested. */
@@ -367,23 +361,18 @@ function tested() {
     found.matches < SMALL_TEST && points(["A small test:", "with this few matches, it may be luck."])];
 }
 
-function footer() {
-  return h("footer", { class: "caution plan-buttons" },
-    h("button", { type: "button", id: "see-habits", onclick: () => jump("habits") }, "Habits and AI notes"),
-    howTo(
-      ["Similar rounds:", "past rounds with the same pieces. Under 20, we drop pieces in a fixed order and say which."],
-      ["Our side:", `whoever played ${teamName()} in those rounds, not only Cloud9.`],
-      ["Normal:", "every team's rounds on this map and side."],
-      ["The bright rate", "is pulled toward normal when rounds are few, so it can differ from the count beside it."],
-      ["Seen at:", "a player must be alive to be seen, so later parts favor whoever is still up."],
-      ["Not a cause:", "these rounds looked alike. That does not show the setup won or lost them."]));
-}
-const jump = (id) => { const node = document.getElementById(id); node?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); node?.focus({ preventScroll: true }); };
+const reading = () => howTo(
+  ["Similar rounds:", "past rounds with the same pieces. Under 20, we drop pieces in a fixed order and say which."],
+  ["Our side:", `whoever played ${teamName()} in those rounds, not only Cloud9.`],
+  ["Normal:", "every team's rounds on this map and side."],
+  ["The bright rate", "is pulled toward normal when rounds are few, so it can differ from the count beside it."],
+  ["Seen at:", "a player must be alive to be seen, so later parts favor whoever is still up."],
+  ["Not a cause:", "these rounds looked alike. That does not show the setup won or lost them."]);
 
-// ---- under the board: habits, AI notes, and rounds to watch
+// ---- under the board: habits, and rounds to watch
 function habits() {
   const VERDICT = { "held up": "Held up", faded: "Less often now" };
-  return h("section", { class: "panel" }, h("h2", { class: "group", id: "habits", tabindex: -1 }, "Their habits in this part"),
+  return box("Their habits in this part",
     state.data.habits.length ? h("ul", { class: "board-habits" }, state.data.habits.map((t) => h("li", { class: t.on_board ? "on" : null },
       h("h3", {}, [t.player && `${t.player}:`, t.agent, t.action].filter(Boolean).join(" "), " ", h("span", { class: `verdict ${{ "held up": "held", faded: "faded" }[t.verdict] ?? "unsure"}` }, VERDICT[t.verdict] ?? "Not tested yet")),
       h("p", { class: "muted" }, `${t.zone ? `${t.piece.kind === "h" ? "Seen at" : "Cast from"} ${tellPlace(t)}` : "On any map"}: ${t.earlier.rounds}/${t.earlier.of} ${t.basis}${t.later.of ? `, then ${t.later.rounds}/${t.later.of}` : ""}.`),
@@ -401,18 +390,10 @@ function addHabit({ piece }) {
 
 function rounds() {
   const { examples, rounds: all } = state.data;
-  return h("section", { class: "panel" }, h("h2", { class: "group" }, "Rounds to watch"),
-    h("p", { class: "muted" }, all > examples.length ? `The ${examples.length} newest of ${all} similar rounds.` : `All ${all}.`),
+  return box("Rounds to watch",
+    h("p", { class: "sub" }, all > examples.length ? `The ${examples.length} newest of ${all} similar rounds.` : `All ${all}.`),
     h("table", { class: "plain" }, h("thead", {}, h("tr", {}, ["Match", "Round", "Spike", `${here().side === "attack" ? "Attack" : "Defense"} won?`].map((t) => h("th", { scope: "col" }, t)))),
       h("tbody", {}, examples.map((r) => h("tr", {}, h("td", {}, h("b", {}, `${r.them} vs ${r.us}`), h("br"), h("span", { class: "muted" }, `${r.date}, match ${r.match}`)), h("td", {}, String(r.round)), h("td", {}, r.planted ? "Planted" : "No plant"), h("td", {}, r.won ? "No" : "Yes"))))));
-}
-
-/** General advice for what they have on the board. An agent or a buy level on its own has none. */
-function notesPanel() {
-  const { notes: found } = state.data;
-  return h("section", { class: "panel" }, h("h2", { class: "group" }, "AI notes"), h("p", { class: "muted" }, AI_NOTE),
-    found.length ? h("ul", { class: "board-habits" }, aiNotes(found))
-      : h("p", {}, "Put one of their abilities or an Operator on the board to see a note."));
 }
 
 let match_up_was = ""; // the match-up the open kits belong to
@@ -422,11 +403,12 @@ export function render() {
   const is = about(now);
   if (mine && mine.board !== is.board) forget(); else if (mine && mine.rest !== is.rest) change = null;
   mine = is;
-  const board = h("div", { class: "board" }), held = focusAfter ?? document.activeElement?.id, scrolled = screen.querySelector(".results .scroll")?.scrollTop ?? 0;
-  screen.replaceChildren(h("div", { class: "stage three what-if" }, tray(), h("div", { class: "left" }, board, clock()), results()),
-    h("div", { class: "under-board" }, habits(), notesPanel(), rounds()));
+  const board = h("div", { class: "board" }), held = focusAfter ?? document.activeElement?.id;
+  screen.replaceChildren(h("div", { class: "page what-if" },
+    box("Set up the round", changed() ?? h("p", { class: "sub" }, "Pick an agent, then drag it or an ability onto the map. Numbers on the map are what they may cast next."), clock(), h("div", { class: "set-up" }, tray(), board)),
+    results(), heatBox({ heat: state.data.heat, who: state.data.scope === "opponent" ? teamName() : `the team ${now.side === "attack" ? "attacking" : "defending"}`, scope: `The ${plural(state.data.rounds, "round")} counted above, from start to end` }),
+    habits(), rounds(), box("How the board was tested", tested()), reading()));
   drawBoard(board);
-  screen.querySelector(".results .scroll").scrollTop = scrolled;
   const to = held && document.getElementById(held); // a piece with no place cannot be moved, so go to its remove button
   if (to) (to.disabled ? to.nextElementSibling?.disabled === false ? to.nextElementSibling : screen.querySelector(".faces button") : to).focus({ preventScroll: held !== "place" });
   focusAfter = null;

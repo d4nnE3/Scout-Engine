@@ -24,7 +24,7 @@ that team's later matches. The app says whether it held up.
 
 **Changed on Dec 24, 2026:** the owner added AI (coaching report, What If plan, notes on probabilities), probabilities from
 counted rounds, and a sign-in for this computer. `docs/SCOUT_ENGINE_PROMPT.md` sets out how, and wins where the two differ.
-**Changed again on Dec 25, 2026:** the owner took live AI out. The app now ships with AI notes written ahead of time (`src/c9hack/library/notes.toml`).
+**Changed again on Dec 25, 2026:** the owner took live AI out. AI notes written ahead of time took its place for a few hours, and then the owner took those out too.
 
 ### Hackathon requirements (Category 1 and bonus)
 
@@ -134,6 +134,8 @@ Selections live in the URL, so a coach can share or reload a view. Changing tabs
 +--------------------------------------------------------------------------+
 ```
 (Numbers above are examples of format, not data.) Show at most 5 tells. The first is larger.
+
+(Changed on Dec 25, at the owner's request: every page is now one centered column, one box under another. Prep and Utility keep the map and its list side by side.)
 
 **Tell detail** opens over the right side and keeps the map visible. In order: the claim in one
 sentence; found-in and later counts; this team compared with all teams; the counter; the

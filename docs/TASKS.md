@@ -10,7 +10,7 @@ Text to paste: [SUBMISSION.md](SUBMISSION.md). What to say in the video: [VIDEO_
 
 Only a person can do these:
 - [ ] Open the Devpost submission form early and check every required field. The official rules have been read and checked
-- [ ] Ask a VALORANT player or coach to read `src/c9hack/library/counters.toml` and the AI notes in `src/c9hack/library/notes.toml`
+- [ ] Ask a VALORANT player or coach to read `src/c9hack/library/counters.toml`
 - [ ] Ask that person to check the place names on the maps too. Fix any in `src/c9hack/library/zone_names.toml`
 - [ ] Take two PyCharm screenshots: a green **Tests** run, and the inspection results (Code > Inspect Code). Add them to
   `AI_SHOWCASE.md`, with anything else you did there yourself. Add the same to `SUBMISSION.md`
