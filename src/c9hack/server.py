@@ -5,10 +5,10 @@ sends anything out. The AI notes were written ahead of time and ship with the ap
 """
 
 import json
+import socket
 import sys
 import threading
 import traceback
-import webbrowser
 from collections import Counter
 from collections.abc import Callable
 from datetime import date
@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack import signin
+from c9hack import signin, window
 from c9hack.analysis import board, board_test, library, places, record, report, screen, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
@@ -502,15 +502,31 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128  # the page asks for many files at once; the usual 5 drops some and leaves it half loaded
 
 
-def serve(port: int, open_page: bool = True) -> None:
+def already_open(port: int) -> bool:
+    """Whether this app is what answers there. It asks this computer only."""
+    try:
+        with socket.create_connection((HOST, port), timeout=2) as link:
+            link.sendall(f"GET /session HTTP/1.0\r\nHost: {HOST}:{port}\r\n\r\n".encode())
+            answer = b"".join(iter(lambda: link.recv(4096), b""))
+        return {"signed_in", "account", "damaged"} <= set(json.loads(answer.partition(b"\r\n\r\n")[2]))
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def serve(port: int, open_page: bool = True, own_window: bool = True) -> None:
     try:
         server = Server((HOST, port), make_handler(Answers(), signin.Gate(DERIVED)))
     except OSError:
-        sys.exit(f"Port {port} is in use. Is the app already open? To use another one: uv run c9hack app --port {port + 1}")
+        if already_open(port):
+            print(f"{APP_NAME} is already running at http://{HOST}:{port}")
+            if open_page:
+                window.show(f"http://{HOST}:{port}", own_window)
+            return
+        sys.exit(f"Port {port} is in use by another program. To use another one: uv run c9hack app --port {port + 1}")
     address = f"http://{HOST}:{server.server_port}"
     print(f"{APP_NAME} is running at {address}\nIt can only be reached from this computer. Press Ctrl+C to stop.")
     if open_page:
-        webbrowser.open(address)
+        window.show(address, own_window)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -10,6 +10,16 @@
   <script type="module" src="app.js"></script>
 </head>
 <body class="signed-out">
+  <!-- Colors for pictures inside our maps. Safari ignores CSS filters there, such as sepia(), but not these. -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <filter id="dim" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feColorMatrix values="0.6662 0.4229 0.1040 0 0  0.1919 0.8273 0.0924 0 0  0.1496 0.2937 0.5221 0 0  0 0 0 1 0"/>
+      <feColorMatrix type="hueRotate" values="178"/>
+      <feColorMatrix type="saturate" values=".75"/>
+      <feColorMatrix values=".62 0 0 0 0  0 .62 0 0 0  0 0 .62 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="gray" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".2"/></filter>
+  </svg>
   <header>
     <div class="bar">
       <h1 id="app-name">SCOUT ENGINE</h1>

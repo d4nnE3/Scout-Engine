@@ -1,7 +1,7 @@
 # Video script (2:42, limit 3:00)
 
-Before recording: run `uv run c9hack demo`, press **Open the demo**, open Prep on Haven, make the browser window 1440x900, hide bookmarks, and turn off notifications.
-Open the same Haven page in a second tab for the last shot: going back from Lotus would show the wrong map.
+Before recording: run `uv run c9hack demo`, press **Open the demo**, open Prep on Haven, make the app window 1440x900, and turn off notifications.
+Run `uv run c9hack app` in another terminal to get a second window, and open the same Haven page there for the last shot: going back from Lotus would show the wrong map.
 No music unless it is licensed. Speak at a normal pace; the words below take about 2:35.
 
 | Time | On screen | Say |
@@ -17,7 +17,7 @@ No music unless it is licensed. Speak at a normal pace; the words below take abo
 | 1:46 | Report tab | And a report to take into the room. |
 | 1:51 | Us tab, then Lotus and Attack | Now turn it around. How predictable is Cloud9? Attacking Lotus, they cast Viper's Toxic screen from A Lobby in 54 of 56 rounds. Then 20 out of 20. An opponent could find that too. |
 | 2:08 | PyCharm, with the project and `AI_SHOWCASE.md` open | We built it in PyCharm with Claude Code. Separate AI agents judged the designs blind, then tried to prove us wrong. One found our advice was written for the wrong side. |
-| 2:23 | Second tab, opened before recording: Prep, FlyQuest Red, Haven, Defense | Across the league, about half of the habits we could test held up. That is twice the rate for teams the habit was not about. So it is a lead, not a promise. And now you know which leads to trust. |
+| 2:23 | Second window, opened before recording: Prep, FlyQuest Red, Haven, Defense | Across the league, about half of the habits we could test held up. That is twice the rate for teams the habit was not about. So it is a lead, not a promise. And now you know which leads to trust. |
 
 **True as of Dec 25, 2026.** If the data, the counting or a place name changes, check every line here against the app.
 The rules allow no copyrighted material without permission, so show only our app and PyCharm: no game footage, logos or team art.

@@ -120,11 +120,11 @@ def held(path: Path) -> tuple[set[str], str]:
 def run_demo(args: argparse.Namespace) -> None:
     """Every habit is compared with all other teams, so the demo needs every match, not only its own."""
     build(args)
-    serve(args.port, not args.no_open)
+    serve(args.port, not args.no_open, not args.browser)
 
 
 def run_app(args: argparse.Namespace) -> None:
-    serve(args.port, not args.no_open)
+    serve(args.port, not args.no_open, not args.browser)
 
 
 def _open_tells(league: League = DEFAULT) -> tuple[duckdb.DuckDBPyConnection, Zones]:
@@ -244,11 +244,12 @@ def main() -> None:
     newer = commands.add_parser("update", help="get newer match data from the organizers, after asking, and read what is new")
     newer.add_argument("--yes", action="store_true", help="do not ask first")
     newer.set_defaults(run=update)
-    for name, run, words in (("app", run_app, "open the app in your browser"),
+    for name, run, words in (("app", run_app, "open the app"),
                              ("demo", run_demo, "read the matches, then open the app at FlyQuest Red on Haven")):
         app = commands.add_parser(name, help=words)
         app.add_argument("--port", type=int, default=8765)
-        app.add_argument("--no-open", action="store_true", help="do not open the browser")
+        app.add_argument("--no-open", action="store_true", help="do not open a window")
+        app.add_argument("--browser", action="store_true", help="open it in your normal browser, not in a window of its own")
         app.set_defaults(run=run)
     show = commands.add_parser("tells", help="one team's habits on a map and side, and whether they held up")
     show.add_argument("--team", required=True, help="GRID team id, such as 52324 for FlyQuest Red")

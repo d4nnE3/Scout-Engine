@@ -78,7 +78,8 @@ when you normally would, and keep working if the user asked you to.
 
 ## Stack
 Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.py` (standard library only, reachable
-from this computer only) and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
+from this computer only), shown in its own Chrome or Edge window by `window.py`, and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
+Check screens in Safari as well as Chrome: it ignores CSS filters inside an SVG (use the ones in `index.html`) and will not shrink a grid column of `1fr` below its picture.
 Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
 may edit are in `src/c9hack/library/` (counters, AI notes, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

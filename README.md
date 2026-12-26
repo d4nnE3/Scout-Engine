@@ -50,6 +50,9 @@ If the data is somewhere else, set `STL_DATA_DIR` to its folder. The last comman
 (uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 35 seconds on our laptop, and opens the app.
 **Press Open the demo: no account needed.** Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
 
+**Its own window.** With Chrome or Edge on the computer, the app opens in a window without tabs or an address bar. Without them, or with `--browser`, it opens in your normal browser.
+On a Mac you can also double-click `SCOUT ENGINE.command` instead of typing a command. It opens a Terminal window too: closing that one stops the app.
+
 That covers Game Changers North America 2026. To add the other seven leagues and seasons, about 4 minutes, run
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
@@ -108,7 +111,7 @@ Minimaps and agent portraits are Riot's. The report's small map uses our own out
 
 ## Check our work
 ```sh
-uv run pytest                              # 805 tests; 16 are skipped without the match data
+uv run pytest                              # 815 tests; 16 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
