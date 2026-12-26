@@ -48,7 +48,10 @@ async function write() {
 }
 
 const showOurs = () => { answers.delete(state.data.query); toStatus = true; render(); };
-const sparkle = () => s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, s("path", { d: "M11 4l1.9 5.1L18 11l-5.1 1.9L11 18l-1.9-5.1L4 11l5.1-1.9z" }), s("path", { d: "M19 3v4M17 5h4M19 17v3M17.5 18.5h3" }));
+/** A coach's clipboard with a play on it: an X, an O and the way between them. */
+const clipboard = () => s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" },
+  s("path", { d: "M9 4.5H6.5A1.5 1.5 0 0 0 5 6v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V6a1.5 1.5 0 0 0-1.5-1.5H15" }), s("rect", { x: 9, y: 2.5, width: 6, height: 4, rx: 1 }),
+  s("path", { d: "M8 15.5l3 3M11 15.5l-3 3" }), s("circle", { cx: 14.8, cy: 10.8, r: 1.7 }), s("path", { d: "M9.5 13c0-1.6.8-2.2 2.4-2.2" }));
 
 /** The button that asks the AI for the three sections under it. */
 function aiBox(answer) {
@@ -58,7 +61,7 @@ function aiBox(answer) {
     : answer ? [h("b", {}, "No AI report."), ` ${answer.why} The report below is ours.`]
     : "Claude rewrites the three sections below. Only counts are sent, with no team or player names.";
   return h("section", { class: "panel ai-box", "aria-label": "AI Coaching Report" },
-    h("header", {}, h("span", { class: "ai-icon" }, sparkle()), h("div", {}, h("h2", {}, "AI Coaching Report"), h("p", {}, "Generate insights for ", h("b", {}, mapName())))),
+    h("header", {}, h("span", { class: "ai-icon" }, clipboard()), h("div", {}, h("h2", {}, "AI Coaching Report"), h("p", {}, "Generate insights for ", h("b", {}, mapName())))),
     h("div", { class: "ai-ask" },
       h("button", { type: "button", id: "ai-write", disabled: waiting, onclick: write }, waiting && h("i", { class: "spinner", "aria-hidden": "true" }),
         waiting ? `Generating report for ${mapName()}…` : answer ? "Generate again" : "Generate report"),
