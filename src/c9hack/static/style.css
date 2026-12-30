@@ -87,10 +87,10 @@ fieldset:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .box .group { margin: 20px 0 8px; } .box > .box-title + .group, .box > .sub + .group { margin-top: 0; } .box > .tell + .tell { margin-top: 8px; }
 .big-board, .page div.board { position: relative; height: min(72vh, 620px); min-height: 440px; background: var(--ground); border: 0; border-radius: 6px; overflow: hidden; } .big-board > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* Prep and Utility: the map with its data beside it. The map stays in view while a longer list scrolls. */
+/* Prep and Utility: the map with its data beside it. Both scroll with the page: the owner did not want the map to move on its own. */
 .prep, .utility { width: min(1320px, 100%); }
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 20px; align-items: start; }
-.beside > .box:first-child { position: sticky; top: 12px; } .beside .board { height: clamp(400px, calc(100vh - 250px), 620px) !important; min-height: 0; }
+.beside .board { height: clamp(400px, calc(100vh - 250px), 620px) !important; min-height: 0; }
 .beside .tell, .beside .tell.first { padding: 9px 12px; gap: 0 12px; grid-template-columns: 28px minmax(0, 1fr) 88px; } .beside .tell:has(.face), .beside .tell.first:has(.face) { grid-template-columns: 28px 40px minmax(0, 1fr) 88px; }
 .beside .tell .face, .beside .tell.first .face { width: 40px; height: 40px; }
 .beside .tell h3, .beside .tell.first h3 { font-size: 17px; } .beside .tell p, .beside .tell .again, .beside .tell.first .again { font-size: 14px; } .beside .tell .result p { font-size: 13px; }
@@ -100,7 +100,7 @@ fieldset:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .from-zone { margin: 10px 0 8px; } .beside .group { margin: 12px 0 6px; } .beside .box > .choices + .sub { margin-top: 0; } .beside .box > .tell + .tell { margin-top: 6px; } .beside > .box { padding: 20px 20px 20px !important; }
 .beside .big-board { height: clamp(400px, calc(100vh - 210px), 660px); min-height: 0; } .beside .heat-under { display: block; margin: 0; } .beside .heat-under > * + .muted, .beside .heat-under .doubt { margin-bottom: 12px; } .beside .heat-under .sub { color: var(--muted); margin: -6px 0 16px; } .beside .sub b { color: var(--text); }
 .beside .bars li { grid-template-columns: minmax(0, 1fr) auto; } .beside .bars-line { grid-row: 2; grid-column: 1 / -1; height: 6px; } .key i.shade { width: 36px; height: 12px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--tint)); vertical-align: -1px; }
-@media (max-width: 1080px) { .beside { grid-template-columns: minmax(0, 1fr); } .beside > .box:first-child { position: static; } }
+@media (max-width: 1080px) { .beside { grid-template-columns: minmax(0, 1fr); } }
 
 /* Counts as bars */
 .bars { list-style: none; padding: 0; display: grid; gap: 14px; } .bars li { display: grid; grid-template-columns: minmax(150px, 250px) minmax(0, 1fr) 84px; gap: 2px 16px; align-items: center; }
@@ -270,13 +270,6 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .hold-name path { stroke: var(--text); }
 .hold-name text { fill: var(--text); text-anchor: middle; font-family: Barlow, sans-serif; }
 .hold-name .n { fill: var(--side-text); font-weight: 600; }
-.sure { font-size: 15px; margin-top: 14px; }
-.sure p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
-.track { display: flex; height: 9px; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
-.swatch { display: inline-block; width: 11px; height: 11px; margin-right: 5px; }
-.seen { background: var(--text); }
-.unsampled { background: repeating-linear-gradient(45deg, var(--unsure) 0 3px, var(--panel) 3px 6px); }
-.gone { background: var(--raised); border: 1px solid var(--muted); }
 
 /* Economy, round by round. Blue circles are the team on screen, amber squares the other one. */
 .legend { display: flex; gap: 20px; justify-content: center; font-weight: 600; margin-bottom: 12px; } .economy .as-table { margin-top: 16px; }

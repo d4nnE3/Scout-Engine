@@ -121,7 +121,7 @@ def test_two_habits_in_different_zones_never_share_a_name():
 def test_a_plant_belongs_to_the_nearest_site_not_the_nearest_place():
     """On Lotus one corner of B Site is nearer to C Link, and 19 plants there were once counted as C."""
     lotus = places.site_of(places.listed()["lotus"])
-    assert [lotus(x, y) for x, y in ((6957, -456), (6368, 668), (6677, -4266), (7736, 5557))] == ["B", "B", "C", "A"]
+    assert [lotus(x, y) for x, y in ((7000, -500), (6400, 700), (6700, -4300), (7700, 5600))] == ["B", "B", "C", "A"]
     assert places.site_of([]) is None
 
 

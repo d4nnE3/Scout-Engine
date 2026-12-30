@@ -35,23 +35,20 @@ function holder({ options }) {
 }
 
 /** Said beside the count they are about, wherever that count is shown. */
-function doubts(data) {
-  const now = here(), [newest] = data.matches;
+function doubts(data, w) {
+  const now = here(), [newest] = data.matches, few = Math.min(data.held, w.seen);
   return [
     // With rounds filtered out, the newest match left may not be their newest.
     !newest.rounds && !now.patch && !now.five && h("p", { class: "doubt" }, `Newest match: ${of(newest)}`),
-    data.held < 10 && h("p", { class: "doubt" }, `Only ${plural(data.held, "round")} to go on. The places are examples, not a pattern.`)];
+    few < 10 && h("p", { class: "doubt" }, few === 0 ? "Not seen in this part of the round." : `Only ${plural(few, "round")} to go on. The places are examples, not a pattern.`)];
 }
 
 /** One part of the round at a time, on a map large enough to read. */
 function places(data, who, w, board) {
-  const share = [["seen", "Seen", w.seen], ["unsampled", "Not seen", w.no_sample], ["gone", "Gone", w.gone]];
-  return box("Positions", h("p", { class: "sub" }, `${who}: `, h("b", {}, `${data.held}/${data.rounds} rounds`), ` with ${an()} at round start`), doubts(data),
+  return box("Positions", h("p", { class: "sub" }, `${who}: `, h("b", {}, `${data.held}/${data.rounds} rounds`), ` with ${an()} at round start`), doubts(data, w),
     h("div", { class: "choices", role: "group", "aria-label": "Part of the round" }, data.windows.map((x, i) => h("button", {
       type: "button", "data-part": String(i + 1), "aria-pressed": String(x === w), onclick: () => go({ when: String(i + 1) }, true) }, WINDOWS[x.window]))),
-    board,
-    h("div", { class: "sure" }, h("div", { class: "track", "aria-hidden": "true" }, share.map(([c, , n]) => n > 0 && h("i", { class: c, style: `flex: ${n}` }))),
-      h("p", {}, share.map(([c, words, n]) => h("span", {}, h("i", { class: `swatch ${c}` }), `${words} ${n}/${data.held}`)))));
+    board);
 }
 
 function holders(data) {
@@ -70,9 +67,8 @@ const loadouts = (data) => box("By loadout",
 const notes = (data) => howTo(
   ["Economy:", "bright rounds are the chosen side."],
   ["Average loadout:", "the team's total divided by five."],
-  ...(data.held ? [["On the map:", "each round counts once, at one place they were seen with it."],
-    ["Not seen:", "no event showed where the holder was, so an empty zone is not a safe one."],
-    ["Gone:", "the holder died, the round ended or the weapon was lost."]] : []));
+  ...(data.held ? [["On the map:", "a count is out of the rounds they were seen with it in that part of the round. Each round counts once, at one place."],
+    ["Empty zones:", "not proven safe. In some rounds no event showed where the holder was."]] : []));
 
 /** Nobody had one. Say so in counts, rather than draw three empty maps. */
 function nothing(data) {

@@ -67,7 +67,7 @@ the account does not protect the files on disk, and there is no encryption betwe
 `export GEMINI_API_KEY=...`, made in [Google AI Studio](https://aistudio.google.com/apikey). **Use a key from a project with billing on.** The match data's license forbids AI tools that train on it,
 and Google may train on what its free keys send. The app cannot tell the two apart. It also asks Google not to log each request.
 Only when you press a button, the app sends counts and rates with map, agent, ability and place names. It never sends team or player names, dates, positions or match files, and the page shows the exact text.
-Each press is billed to your key, and can take two requests. Without a key both buttons still work: our own rules write the report, and past win counts pick the setup. The Report says which one wrote it, and What If? says when the AI picked.
+Each press is billed to your key, and can take two requests. Without a key both buttons still work: our own rules write the report, and past win counts pick the setup. Both pages say so when the AI did it.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -130,12 +130,16 @@ uv run python scripts/check_record.py      # compares results and economy charts
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 
-Match data © GRID eSports GmbH and Riot Games, Inc. Ability supplements and tables © 2026 Cloud9 Esports, Inc. The data is not included here, is not
-covered by our MIT license, and may only be used by registered participants during the hackathon.
+## License
+**The [MIT license](LICENSE) covers our own code and writing only.** It does not cover, and we cannot pass on any rights in:
+- **The match data.** © GRID eSports GmbH and Riot Games, Inc. Ability supplements and tables © 2026 Cloud9 Esports, Inc. It is not in this repository. The app
+  reads your own copy from the starter repo and works out every number when it runs, so no totals or fitted values ship with it.
+- **Results made from the data:** the screenshots, and the counts and test scores in our documents and code comments. They are provided for hackathon
+  demonstration only, under Section 4(b) of the data license.
+- **Riot's pictures and other people's work.** [`NOTICE.md`](NOTICE.md) has the full list.
 
 SCOUT ENGINE isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
 involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or
 registered trademarks of Riot Games, Inc. The minimaps and agent portraits in `src/c9hack/static/riot/` belong to Riot Games
 and are used with permission.
 
-Code is under the [MIT license](LICENSE). It does not cover Riot's pictures.

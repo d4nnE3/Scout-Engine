@@ -120,7 +120,7 @@ the habits in the match against Cloud9.
 - In the Operator view, a player or agent filter means the holder, and rounds are still all rounds played. Team loadout
   is the value of what the five carry when the round starts, not money. A round with two Operators counts once.
 - In each part of the round, a round is placed at one real sighting: the one nearest the middle of the holder's sightings
-  then. Rounds with the weapon but no sighting, and rounds where it was already gone, are counted beside the map.
+  then. Rounds with the weapon but no sighting, and rounds where it was already gone, are left out, so each count on the map is out of the rounds we saw.
 
 **The Dashboard** shows one number from each other page, for the chosen opponent, map and side. Each comes from that page's own count, so the two always agree.
 

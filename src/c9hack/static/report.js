@@ -36,7 +36,7 @@ async function write() {
 function ask(answer) {
   const waiting = answer === "waiting", ready = answer?.sections, sends = answer?.sent ?? state.data.ai.sends, words = sends ? "AI report" : "Match report"; // no key, no AI
   const says = waiting ? "This can take a minute." : answer?.failed ? answer.failed
-    : !ready ? "" : answer.by === "ai" ? "Written by AI. It can be wrong." : `Written by our own rules, not AI. ${answer.why}`.trim();
+    : !ready ? "" : answer.by === "ai" ? "Written by AI. It can be wrong." : answer.why; // without a key there is nothing to say
   return h("section", { class: `panel ai-box${ready ? " done" : ""}`, "aria-label": words },
     clipboard(), h("h2", {}, words),
     h("div", { class: "ai-ask" }, h("button", { type: "button", id: "ai-write", disabled: waiting, onclick: write }, waiting && spinner(), waiting ? "Generating…" : ready ? "Generate again" : "Generate report"),
