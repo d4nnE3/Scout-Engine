@@ -398,9 +398,9 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .tile.not svg { opacity: .45; }
 
 /* Import */
-.drop { display: grid; justify-items: center; gap: 4px; padding: 36px 20px; border: 2px dashed var(--line); border-radius: 8px; cursor: pointer; text-align: center; }
-.drop b { font-size: 19px; } .drop span { color: var(--muted); } .drop:is(:hover, .over) { border-color: var(--red); background: var(--raised); } .drop:focus-within { outline: 2px solid var(--text); outline-offset: 2px; } .drop[aria-busy=true] { cursor: default; }
-.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-drop { display: grid; justify-items: center; gap: 4px; padding: 36px 20px; border: 2px dashed var(--line); border-radius: 8px; cursor: pointer; text-align: center; }
+.file-drop b { font-size: 19px; } .file-drop span { color: var(--muted); } .file-drop:is(:hover, .over) { border-color: var(--red); background: var(--raised); } .file-drop:focus-within { outline: 2px solid var(--text); outline-offset: 2px; } .file-drop[aria-busy=true] { cursor: default; }
+.file-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .said, .imported { list-style: none; padding: 0; } .said { display: grid; gap: 6px; outline: none; overflow-wrap: anywhere; } .said:not(:empty) { margin-top: 16px; }
 .imported li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); } .imported li:first-child { border-top: 0; padding-top: 0; } .imported li:last-child { padding-bottom: 0; }
 

@@ -61,7 +61,7 @@ async function remove(match) {
 const over = (on) => (e) => { e.preventDefault(); e.currentTarget.classList.toggle("over", on && !going); };
 
 function chooser() {
-  return h("label", { class: "drop", "aria-busy": String(Boolean(going)), ondragover: over(true), ondragleave: over(false), ondrop: (e) => { over(false)(e); add(e.dataTransfer.files); } },
+  return h("label", { class: "file-drop", "aria-busy": String(Boolean(going)), ondragover: over(true), ondragleave: over(false), ondrop: (e) => { over(false)(e); add(e.dataTransfer.files); } },
     h("input", { type: "file", id: "files", multiple: true, accept: ".zst,.jsonl,.zip,.gz", disabled: Boolean(going), onchange: (e) => add(e.target.files) }),
     h("b", {}, going || "Choose match files"), !going && h("span", {}, "or drop them here"));
 }
