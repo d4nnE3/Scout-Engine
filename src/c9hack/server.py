@@ -328,7 +328,7 @@ class Answers:
             mine = []  # we never played this side here
         return {
             "map": map_name, "opponents": {"record": record.tally(results), "met": [{k: m[k] for k in ("won", "maps_won", "maps_lost")} for m in results if m["opponent"]["us"]]},
-            "prep": brief_habit(found["tells"]), "utility": zone and {"place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
+            "prep": brief_habit(found["tells"]), "utility": zone and {"zone": zone, "place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
             "operator": {"n": held["held"], "of": held["rounds"], "holder": dict(zip(("player", "agent"), min(holders, key=lambda h: (-holders[h], h)), strict=True)) | {"n": max(holders.values())} if holders else None},
             "whatif": {"n": empty["events"]["win"]["k"], "of": empty["events"]["win"]["n"], "theirs": empty["scope"] == "opponent"},
             "report": first, "us": brief_habit(mine), "ours": ours and ours["name"]}

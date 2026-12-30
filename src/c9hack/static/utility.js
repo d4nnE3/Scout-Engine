@@ -6,6 +6,7 @@ import { go, here, mapKit, screen, state, toggleWhen, when, zoneName } from "./s
 const GROUPS = { placeable: "Placed devices", recon: "Recon", smoke: "Smokes", stall: "Stalls", flash: "Flashes" };
 const WINDOWS = ["Before", "0 to 20 s", "20 to 40 s", "After 40 s"];
 let side = ""; // which list is beside the map: abilities or zones
+export const showZones = () => { side = "zones"; };
 let focusAfter = null; // what was just pressed, so the keyboard stays there after a redraw
 
 const bar = (n, of) => h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${of ? (100 * n) / of : 0}%` }));

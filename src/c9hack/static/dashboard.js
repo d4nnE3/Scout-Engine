@@ -4,10 +4,11 @@ import { smallMap } from "./map.js";
 import { openTeam } from "./opponents.js";
 import { name } from "./prep.js";
 import { CLEAR, go, here, mapKit, namedFor, screen, state, team, tellPlace } from "./state.js";
+import { showZones } from "./utility.js";
 
 const bar = (n, all) => h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${all ? (100 * n) / all : 0}%` }));
 /** A tile opens the very number it shows, so choices made earlier on that page do not come along. Back brings them back. */
-const open = (view) => () => go({ ...CLEAR, view, us: view === "us" ? "1" : "", open: "", weapon: "" });
+const open = (view, more = {}) => () => go({ ...CLEAR, view, us: view === "us" ? "1" : "", open: "", weapon: "", ...more });
 
 const tile = (kind, words, act, ...rest) => h("button", { type: "button", class: `card tile-${kind} dash-tile`, onclick: act }, h("h2", {}, words), rest);
 /** One count, what it counts, and a bar when it is a share worth seeing. */
@@ -33,7 +34,7 @@ export function render() {
       : none(`No ${here().side} habit of ours stands out on ${title(state.data.map)}.`)),
     tile("opponents", "Opponents", () => openTeam(team().id), stat(o.record.won, o.record.played, "matches won"),
       ours && none(met ? `${ours} beat them ${o.met.filter((m) => m.won === false).length}/${met}` : `Never met ${ours}`)),
-    tile("utility", "Utility", open("utility"), u ? stat(u.n, u.of, `rounds cast from ${u.place}`) : none("No utility seen here.")),
+    tile("utility", "Utility", () => { showZones(); open("utility", u ? { zone: String(u.zone) } : {})(); }, u ? stat(u.n, u.of, `rounds cast from ${u.place}`) : none("No utility seen here.")),
     tile("operator", "Operator", open("operator"), stat(gun.n, gun.of, "rounds with an Operator"),
       gun.holder && h("div", { class: "who small" }, face(gun.holder.agent), h("p", {}, `${gun.holder.player} ${gun.holder.n}/${gun.n}`))),
     tile("whatif", "What If?", open("whatif"), stat(board.n, board.of, board.theirs ? "rounds won against them" : `rounds won by the ${here().side === "attack" ? "defense" : "attack"}, all teams`)),
