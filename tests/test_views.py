@@ -48,6 +48,45 @@ def test_two_operators_in_one_round_count_once_but_both_holders_are_named():
     assert found["windows"][0]["spots"][0] == list(IN_2)  # the holder with more samples
 
 
+def shot(league, series, number, seconds, victim_at, killer=f"{US}-1", weapon="operator", at=IN_1):
+    league.add("kills", series, series, number, f"{series}-{number}-{seconds}", seconds, "live", killer, US, "them-1", THEM, weapon, False, *at, *victim_at)
+
+
+def test_a_cone_points_from_the_holder_to_the_player_they_killed():
+    (x, y), league = IN_1, League().match("a", 1, US, [[]] * 4)
+    hold(league, "a", 1, until=30, samples=((5, IN_1), (25, IN_1)))
+    shot(league, "a", 1, 10, (x + 300, y + 400))
+    shot(league, "a", 1, 22, (x, y - 50))
+    shot(league, "a", 1, 40, (x + 9, y))  # after the gun was gone
+    shot(league, "a", 1, 11, (x + 9, y), weapon="vandal")
+    shot(league, "a", 1, 12, (x + 9, y), killer="us-2")  # not the holder
+    shot(league, "a", 1, 13, (x, y))  # no direction
+    shot(league, "a", 2, 10, (x + 9, y))  # nobody held one in this round
+    assert [[{"zone": s["zone"], "to": s["to"]} for s in w["shots"]] for w in look(league)["windows"]] == [[{"zone": 1, "to": [0.6, 0.8]}], [{"zone": 1, "to": [0.0, -1.0]}], []]
+    assert not any(w["shots"] for w in operator(league.db, US, "defender", "testmap", "operator", Filters(player="someone"))["windows"])
+
+
+def test_a_portrait_stands_on_a_real_spot_in_each_place():
+    league = League().match("a", 1, US, [[]] * 4)
+    near = (IN_1[0] + 1, IN_1[1])
+    for number, place in enumerate((IN_1, near, near, IN_2), 1):
+        hold(league, "a", number, samples=((5, place),))
+    icons = look(league)["windows"][0]["icons"]
+    assert [(i["zone"], i["x"], i["y"], i["rounds"]) for i in icons] == [(1, *near, 3), (2, *IN_2, 1)] and icons[0]["agent"]
+
+
+def test_every_holder_stays_listed_with_their_matches_when_one_is_chosen():
+    league = League().match("a", 1, US, [[]] * 4).match("b", 2, US, [[]] * 4).match("c", 3, US, [[]] * 4)
+    for series in "ab":
+        league.add("round_players", series, series, 1, US, "us-2", "us-2", "jett", [])
+    hold(league, "a", 1), hold(league, "a", 2), hold(league, "b", 2), hold(league, "b", 1, player="us-2")
+    everyone = look(league)["holders"]
+    assert (everyone["of"], everyone["matches"]) == (4, 2)  # nobody had one in the third match
+    assert [(x["id"], x["agent_id"] == "jett", x["rounds"], x["matches"]) for x in everyone["list"]] == [(f"{US}-1", False, 3, 2), ("us-2", True, 1, 1)]
+    one = operator(league.db, US, "defender", "testmap", "operator", Filters(player="us-2", agent="jett"))
+    assert one["holders"] == everyone and one["held"] == 1
+
+
 def test_a_spot_is_a_real_sample_and_zones_count_only_spots():
     league = League().match("a", 1, US, [[]])
     hold(league, "a", 1, samples=((2, IN_1), (4, IN_1), (6, IN_2)))

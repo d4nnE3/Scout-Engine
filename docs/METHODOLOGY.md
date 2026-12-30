@@ -241,6 +241,11 @@ made the estimates and the newest 17 matches scored them, once, against the norm
 is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or
 without the others. VCT Americas 2025 positions were recorded once a second, so its places are less precise.
 
+**Cones on Operator.** The feed does not say where a player looks. At a kill we know where both players stood, so each cone is the line from the holder to
+the player they killed, with that weapon, while they still had it from round start. To test the idea we took kills with an ability cast by the same player within a quarter of a second,
+where the organizers' extra file has the real aim: for 91 Operator kills the line was a median of 2 degrees off, and within 20 degrees in 88. About half of rounds that start with an Operator have such a kill.
+The others have no cone, so the cones show where they got kills, not every angle they held.
+
 **Limits.** Cast positions, not landing spots. Operator positions come from event samples, not a
 continuous track. The feed does not say when a gun changes hands, so we follow a round-start holder
 until they die, the round is won, or the first sign the gun is gone: their loadout value falls by 1,500

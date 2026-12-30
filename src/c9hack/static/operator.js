@@ -18,12 +18,14 @@ export function render() {
   }
   const who = here().player || here().agent ? holder(data) : teamName(), chart = economy.panel(data), board = h("div", { class: "big-board" });
   const picking = document.activeElement?.id === "economy-match", part = document.activeElement?.dataset.part; // what was just pressed is about to be replaced
+  const pressed = document.activeElement?.dataset.holder, one = Boolean(here().player || here().agent);
   const shown = data.windows[Math.max((when() ?? 1) - 1, 0)]; // the first 20 seconds, unless another part was chosen
   screen.replaceChildren(h("div", { class: "page operator" }, 
-    data.held ? [places(data, who, shown, board), holders(data)] : nothing(data), !(here().player || here().agent) && loadouts(data), chart, notes(data)));
+    holders(data), data.held ? places(data, who, shown, board) : nothing(data), !one && loadouts(data), chart, notes(data)));
   economy.draw(chart, data);
-  if (data.held) holdMap(board, mapKit(), state.all.starts[data.map], shown, zoneName);
+  if (data.held) holdMap(board, mapKit(), state.all.starts[data.map], shown, zoneName, one);
   if (picking) document.getElementById("economy-match").focus({ preventScroll: true });
+  if (pressed) screen.querySelector(`[data-holder="${pressed}"]`)?.focus({ preventScroll: true });
   if (part) screen.querySelector(`[data-part="${part}"]`)?.focus({ preventScroll: true });
 }
 
@@ -48,14 +50,20 @@ function places(data, who, w, board) {
   return box("Positions", h("p", { class: "sub" }, `${who}: `, h("b", {}, `${data.held}/${data.rounds} rounds`), ` with ${an()} at round start`), doubts(data, w),
     h("div", { class: "choices", role: "group", "aria-label": "Part of the round" }, data.windows.map((x, i) => h("button", {
       type: "button", "data-part": String(i + 1), "aria-pressed": String(x === w), onclick: () => go({ when: String(i + 1) }, true) }, WINDOWS[x.window]))),
-    board);
+    board, Boolean(here().player || here().agent) && aims(w));
 }
 
-function holders(data) {
-  const all = new Map();
-  for (const x of data.matches.flatMap((m) => m.holders)) all.set(`${x.id} ${x.agent}`, { ...x, rounds: x.rounds + (all.get(`${x.id} ${x.agent}`)?.rounds ?? 0) });
-  const list = [...all.values()].sort((a, b) => b.rounds - a.rounds);
-  return box("Holders", bars(list.map((x) => ({ label: [face(x.agent), h("b", {}, x.player), ` ${x.agent}`], n: x.rounds, of: data.held }))));
+/** What the cones rest on. Only a kill shows which way someone faced. */
+function aims({ shots }) {
+  return h("p", { class: "sub aims" }, shots.length ? ["Cones: where they faced for ", h("b", {}, plural(shots.length, `${weapon()} kill`)), "."] : `No ${weapon()} kills in this part, so no cones.`);
+}
+
+/** Press a face to see that player alone on the map, and again for everyone. */
+function holders({ holders: { list, of: all, matches } }) {
+  const now = here(), on = (x) => Boolean(now.player || now.agent) && ["", x.id].includes(now.player) && ["", x.agent_id].includes(now.agent);
+  const face_of = (x) => h("button", { type: "button", class: "holder", "data-holder": `${x.id} ${x.agent_id}`, "aria-pressed": String(on(x)), title: `Show ${x.player} on the map`,
+    onclick: () => go(on(x) ? { player: "", agent: "" } : { player: x.id, agent: x.agent_id }, true) }, face(x.agent), h("span", {}, h("b", {}, x.player), ` ${x.agent}`));
+  return list.length > 0 && box("Holders", bars(list.map((x) => ({ label: face_of(x), n: x.rounds, of: all, more: `In ${x.matches}/${matches} matches` }))));
 }
 
 /** The first row is every round, so their rate can be read against everyone else's. */
@@ -68,6 +76,8 @@ const notes = (data) => howTo(
   ["Economy:", "bright rounds are the chosen side."],
   ["Average loadout:", "the team's total divided by five."],
   ...(data.held ? [["On the map:", "a count is out of the rounds they were seen with it in that part of the round. Each round counts once, at one place."],
+    ["Cones:", "press a holder to see them. Each cone is one kill, and points from the holder to the player they killed. The data does not say where they looked in other rounds."],
+    ["In matches:", "of the matches where someone started a round with it. Two players in many matches means it moves between them."],
     ["Empty zones:", "not proven safe. In some rounds no event showed where the holder was."]] : []));
 
 /** Nobody had one. Say so in counts, rather than draw three empty maps. */

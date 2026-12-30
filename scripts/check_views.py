@@ -6,6 +6,7 @@ Reads derived/matches.duckdb, whose rows check_build.py compares with the raw fe
 
 import sys
 from collections import Counter, defaultdict
+from math import atan2, degrees
 from concurrent.futures import ProcessPoolExecutor
 
 from check_build import folder_of
@@ -80,6 +81,17 @@ def check(league: str, part: int) -> tuple[list, int, int]:
         fights[team, game, number].append((killer, "kill", first))
         fights[other, game, number].append((victim, "death", first))
 
+    # Operator: who held it in which round, and which of their kills give a direction.
+    match_of = dict(db.execute("SELECT game_id, series_id FROM games").fetchall())
+    holding = defaultdict(dict)
+    for game, number, team, player, weapon, end in db.execute("SELECT game_id, round, team_id, player_id, weapon, until FROM holds").fetchall():
+        holding[weapon, team][game, number, player] = end
+    shots = defaultdict(list)
+    for game, number, player, team, weapon, at, *line in db.execute(
+        "SELECT game_id, round, killer_id, killer_team, weapon, seconds, kx, ky, vx, vy FROM kills WHERE kx IS NOT NULL AND vx IS NOT NULL").fetchall():
+        if 0 <= at <= holding[weapon, team].get((game, number, player), -1) and line[:2] != line[2:]:
+            shots[weapon, team].append(((game, number), player, "40s+" if at >= 40 else "20-40s" if at >= 20 else "0-20s", degrees(atan2(line[3] - line[1], line[2] - line[0]))))
+
     wrong, checked = [], 0
     share = sorted(rounds.items())[part::PARTS]
     for (team, map_name, side), mine in share:
@@ -100,6 +112,19 @@ def check(league: str, part: int) -> tuple[list, int, int]:
                 chart = [r for r in timeline(db, m["id"], map_name, team, weapon, Filters())["rounds"] if r["side"] == SIDE[side]]
                 got["chart", m["id"]] = sum(any(x["chosen"] for x in r["holders"]) for r in chart), len(chart)
                 want["chart", m["id"]] = m["rounds"], m["of"]
+            # The list of holders, then the first one alone: their rounds, portraits and cones.
+            mine_held = {k: v for k, v in holding[weapon, team].items() if k[:2] in mine}
+            who = Counter(k[2] for k in mine_held)
+            got["holders"] = {p: sum(x["rounds"] for x in found["holders"]["list"] if x["id"] == p) for p in {x["id"] for x in found["holders"]["list"]}}, found["holders"]["matches"]
+            want["holders"] = dict(who), len({match_of[g] for g, *_ in mine_held})
+            for player in ["", *[p for p, _ in who.most_common(1)]]:
+                alone = operator(db, team, side, map_name, weapon, Filters(player=player)) if player else found
+                for w in alone["windows"]:
+                    own = [s for s in shots[weapon, team] if s[0] in mine and s[2] == w["window"] and player in ("", s[1])]
+                    turns = sorted(degrees(atan2(s["to"][1], s["to"][0])) for s in w["shots"])
+                    apart = [abs((a - b + 180) % 360 - 180) < 0.2 for a, b in zip(turns, sorted(s[3] for s in own))]
+                    got["cones", player, w["window"]] = len(turns), all(apart), sum(i["rounds"] for i in w["icons"])
+                    want["cones", player, w["window"]] = len(own), True, sum(z["rounds"] for z in w["zones"])
             for w in found["windows"]:
                 name = w["window"]
                 spots = [s for s in seen[weapon, team] if s[2] == name and s[:2] in had]

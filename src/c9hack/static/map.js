@@ -239,8 +239,14 @@ function marker(tell, x, y, px, onclick) {
       : s("text", { class: "alone", x, y: y + px(6.5), "font-size": px(19) }, String(tell.number)));
 }
 
-/** One part of the round: zones shaded by how many rounds they hold, and the busiest zones named. */
-export function holdMap(board, { map, picture, shape }, starts, found, zoneName) {
+/** A cone from the holder toward someone they killed. Its length means nothing: it always reaches as far. */
+function cone([x, y], to, long) {
+  const [dx, dy] = at(to), turn = (a) => `${x + long * (dx * Math.cos(a) - dy * Math.sin(a))} ${y + long * (dx * Math.sin(a) + dy * Math.cos(a))}`;
+  return s("path", { class: "cone", d: `M${x} ${y}L${turn(-0.21)}A${long} ${long} 0 0 1 ${turn(0.21)}Z` });
+}
+
+/** One part of the round: zones shaded by how many rounds they hold, and the busiest zones named. With one holder chosen, their portrait stands there too. */
+export function holdMap(board, { map, picture, shape }, starts, found, zoneName, one = false) {
   const view = wholeMap(shape, 100), unit = Math.max(view.width / board.clientWidth, view.height / (board.clientHeight - 24));
   view.left -= (board.clientWidth * unit - view.width) / 2;
   view.top -= (board.clientHeight * unit - view.height) / 2;
@@ -258,10 +264,24 @@ export function holdMap(board, { map, picture, shape }, starts, found, zoneName)
     return s("g", { class: "start" }, s("text", { x: inside, y: y + px(5), "font-size": px(13), "stroke-width": px(4) }, words));
   });
   // Name the busiest zones, ties included, each in the nearest free place.
-  const least = Math.max(2, found.zones[Math.min(3, found.zones.length - 1)]?.rounds ?? 0);
+  const least = Math.max(one ? 1 : 2, found.zones[Math.min(3, found.zones.length - 1)]?.rounds ?? 0);
   const tall = px(37);
   const placed = Object.values(starts).map(at).map(([x, y]) => [Math.max(x, view.left + px(56)) - px(50), y - tall / 2, px(100)]); // keep off the start labels
-  const names = found.zones.filter((z) => z.rounds >= least && shape.zones[z.zone]).slice(0, 6).map((z) => {
+  const busy = found.zones.filter((z) => z.rounds >= least && shape.zones[z.zone]).slice(0, 6), shots = one ? found.shots : [], r = 17;
+  // A portrait at the busiest places, and wherever they killed someone, so every cone has a face.
+  const icons = one ? found.icons.filter((i) => [...busy, ...shots].some((z) => z.zone === i.zone)) : [];
+  const aimed = shots.map((k) => {
+    let from = k.zone && icons.find((i) => i.zone === k.zone);
+    if (!from) icons.push(from = { zone: k.zone, x: k.x, y: k.y, agent: k.agent });
+    return cone(at([from.x, from.y]), k.to, px(95));
+  });
+  placed.push(...icons.map((i) => { const [x, y] = at([i.x, i.y]); return [x - px(r + 2), y - tall / 2, px(2 * r + 4)]; })); // and off the portraits
+  const holders = icons.map((i) => {
+    const [x, y] = at([i.x, i.y]);
+    return s("g", { class: "hold-face" }, s("circle", { cx: x, cy: y, r: px(r + 1.5), "stroke-width": px(3) }),
+      s("image", { href: portrait(i.agent), x: x - px(r), y: y - px(r), width: px(2 * r), height: px(2 * r) }), i.zone > 0 && s("title", {}, i.rounds ? `${zoneName(i.zone)}: ${i.rounds}/${found.seen} rounds` : `${zoneName(i.zone)}: a kill from here`));
+  });
+  const names = busy.map((z) => {
     const [x, y] = at(shape.zones[z.zone].at), tries = [], wide = px(Math.max(56, zoneName(z.zone).length * 6.6 + 14));
     for (let i = -6; i <= 6; i++) for (let j = -5; j <= 5; j++) {
       const left = x - wide / 2 + px(20 * i), top = y - tall / 2 + px(20 * j), gap = px(3);
@@ -280,5 +300,5 @@ export function holdMap(board, { map, picture, shape }, starts, found, zoneName)
   });
   const words = found.zones.slice(0, 5).map((z) => `${zoneName(z.zone)} ${z.rounds}/${found.seen}`).join(", ");
   board.replaceChildren(s("svg", { viewBox: viewBox(view), role: "img", "aria-label": `Map. Most rounds: ${words || "none seen"}` },
-    ground(map, picture, shape, px(1.5)), s("g", trim(map, picture), zones), begin, names));
+    ground(map, picture, shape, px(1.5)), s("g", trim(map, picture), zones), aimed, begin, names, holders));
 }

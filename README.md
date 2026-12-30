@@ -82,7 +82,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Prep** | What do they keep doing, did it hold up, and what exactly could we do about it? The habit to plan for comes first. Open any habit to see every round behind it. On attack it also counts which site they plant on. A second map shows where they get kills and die. |
 | **Us** | How predictable are we? The same check on Cloud9. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, stalls and flashes. |
-| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and where are they with it as the round goes on? One match at a time, it also shows what both teams carried each round. |
+| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and where are they with it as the round goes on? Press a holder to put their portrait on the map, with a cone toward each player they killed with it. One match at a time, it also shows what both teams carried each round. |
 | **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
 | **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. It prints on one page, or two when there is a lot to say. |
 
@@ -91,7 +91,7 @@ Every page reads from the top down, one box for each question. On Prep and Utili
 Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
 view can be bookmarked.
 
-![FlyQuest Red's Operator on Haven defense: how often, at what loadout, where they were with it, and who held it](docs/images/operator.png)
+![FlyQuest Red's Operator on Haven defense: who held it, where edith stood with it in the first 20 seconds, and which way they faced for each kill](docs/images/operator.png)
 
 ## How far to trust it
 - Every number has its count beside it, and thin data says so.
@@ -118,7 +118,7 @@ Minimaps and agent portraits are Riot's.
 
 ## Check our work
 ```sh
-uv run pytest                              # 675 tests; 15 are skipped without the match data
+uv run pytest                              # 678 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
