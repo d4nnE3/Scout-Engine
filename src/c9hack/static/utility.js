@@ -1,11 +1,10 @@
 // Where and when one team uses each ability. Browsing, not judging: it counts every match, not only earlier ones.
 import { box, face, h, plural, rail, title } from "./dom.js";
-import { heatBox } from "./heat.js";
 import { drawMap } from "./map.js";
-import { go, here, mapKit, mapName, screen, state, teamName, toggleWhen, when, zoneName } from "./state.js";
+import { go, here, mapKit, screen, state, toggleWhen, when, zoneName } from "./state.js";
 
-const GROUPS = { placeable: "Placed devices", recon: "Recon", smoke: "Smokes", stall: "Slow or block", flash: "Flashes" };
-const WINDOWS = ["Before the round", "0 to 20 s", "20 to 40 s", "After 40 s"];
+const GROUPS = { placeable: "Placed devices", recon: "Recon", smoke: "Smokes", stall: "Stalls", flash: "Flashes" };
+const WINDOWS = ["Before", "0 to 20 s", "20 to 40 s", "After 40 s"];
 let side = ""; // which list is beside the map: abilities or zones
 let focusAfter = null; // what was just pressed, so the keyboard stays there after a redraw
 
@@ -27,8 +26,8 @@ export function render() {
   list.prepend(h("div", { class: "choices", role: "group", "aria-label": "What to show beside the map" }, [["abilities", "Abilities"], ["zones", "Zones"]].map(([id, words]) => h("button", {
     type: "button", "data-mark": `side-${id}`, "aria-pressed": String(side === id), onclick: press(`side-${id}`, () => { side = id; render(); }) }, words))));
   screen.replaceChildren(h("div", { class: "page utility" }, h("div", { class: "beside" },
-    box("Where they cast from", h("p", { class: "sub" }, `${plural(data.rounds, "round")}${limits(data)}.${scope(data) ? ` ${title(scope(data))} only.` : ""} Press a zone to look closer.`), board, timeline(data, chosen)),
-    list), kills(data)));
+    box("Cast spots", h("p", { class: "sub" }, `${plural(data.rounds, "round")}${limits(data)}${scope(data) ? `. ${title(scope(data))} only` : ""}`), board, timeline(data, chosen)),
+    list)));
   const drawn = drawMap({
     board, ...mapKit(), starts: state.all.starts[data.map], when: when(), zoneName,
     data: { casts: data.casts, tells: [], earlier: { rounds: data.rounds } }, rounds: "",
@@ -41,13 +40,6 @@ export function render() {
   focusAfter = null;
 }
 
-/** Kills follow the filters for rounds, player and agent. An ability has no kills of its own. */
-function kills(data) {
-  const { options } = data, now = here(), player = now.player && options.players.find((p) => p.id === now.player)?.name, agent = now.agent && options.agents.find((a) => a.id === now.agent)?.name;
-  return heatBox({ apart: true, heat: data.heat, who: [player || (agent ? `${teamName()}'s` : teamName()), agent].filter(Boolean).join(player ? " on " : " "),
-    scope: `${mapName()} ${now.side}${now.patch ? `, patch ${now.patch}` : ""}${now.five === "1" ? ", with their usual five agents" : ""}${now.ability ? ", whichever ability is chosen" : ""}` });
-}
-
 const TOP = 6; // zones shown before the rest are folded away
 const pickZone = (zone) => { side = "zones"; focusAfter = here().zone === String(zone) ? `zone-${zone}` : "back"; return go({ zone: here().zone === String(zone) ? "" : String(zone) }); };
 
@@ -57,7 +49,7 @@ function abilities(data, now) {
     onclick: press(a.id, () => go({ ability: now.ability === a.id ? "" : a.id, zone: "" })),
   }, h("span", { class: "with-face" }, face(a.agent), h("b", {}, a.ability), h("small", {}, a.agent)), h("span", { class: "count" }, `${a.rounds}/${a.of}`), bar(a.rounds, a.of));
   const used = data.groups.filter((g) => g.abilities.length);
-  return box("Pick an ability", h("p", { class: "sub" }, "Rounds where it was used, out of rounds with its agent."),
+  return h("section", { class: "panel box", "aria-label": "Abilities" }, h("p", { class: "sub" }, "Out of rounds with its agent."),
     now.ability && h("button", { class: "back", onclick: press(now.ability, () => go({ ability: "", zone: "" })) }, "Show all utility"),
     used.map((g) => [h("h3", { class: "group" }, GROUPS[g.group]), h("div", { class: "ability-grid" }, g.abilities.map(one))]),
     !used.length && h("p", {}, data.rounds ? "They used no utility in these rounds." : "No rounds fit these filters. Clear one to see more."));
@@ -94,19 +86,19 @@ function limits(data) {
   const parts = [now.player && find(options.players, now.player), now.agent && (options.agents.find((a) => a.id === now.agent)?.name ?? "an agent not used here"),
     now.ability && !now.agent && (picked(data)?.agent ?? "an agent not used here"), // an ability needs its agent
     now.patch && `patch ${now.patch}`, now.five === "1" && "their usual five agents"].filter(Boolean);
-  return parts.length ? ` with ${parts.join(", ")}` : " from every match we have";
+  return parts.length ? ` with ${parts.join(", ")}` : ", every match";
 }
 
 function zoneList(zones, data) {
   const row = (z) => h("button", { class: "zone-row", "data-mark": `zone-${z.zone}`, onclick: () => pickZone(z.zone) },
     h("b", {}, zoneName(z.zone)), h("span", { class: "count" }, `${z.rounds}/${data.rounds}`), bar(z.rounds, data.rounds),
     !here().ability && h("small", {}, byAbility(z.casts, data).slice(0, 2).map((a) => `${a.name} ${a.rounds}/${a.of}`).join(", ")));
-  return box("Busiest zones", h("p", { class: "sub" }, "Press one to see what they cast there."),
+  return h("section", { class: "panel box", "aria-label": "Zones" },
     zones.slice(0, TOP).map(row), zones.length > TOP && h("details", { class: "more-zones" }, h("summary", {}, `Show ${zones.length - TOP} quieter zones`), zones.slice(TOP).map(row)));
 }
 
 function oneZone(z, data) {
-  return box(`What they cast from ${zoneName(z.zone)}`, h("button", { class: "back", "data-mark": "back", onclick: () => pickZone(z.zone) }, "All zones"),
-    h("p", { class: "from-zone" }, h("b", {}, `${z.rounds}/${data.rounds} rounds`), " with something cast from here."),
+  return box(zoneName(z.zone), h("button", { class: "back", "data-mark": "back", onclick: () => pickZone(z.zone) }, "All zones"),
+    h("p", { class: "from-zone" }, h("b", {}, `${z.rounds}/${data.rounds} rounds`), " with a cast here"),
     byAbility(z.casts, data).map((a) => h("div", { class: "zone-row" }, h("b", {}, a.name), h("span", { class: "count" }, `${a.rounds}/${a.of}`), bar(a.rounds, a.of))));
 }

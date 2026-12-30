@@ -198,20 +198,20 @@ def test_every_board_the_test_makes_is_called_tested():
 def test_words_never_say_an_agent_was_both_matched_and_ignored():
     place = {1: "B Site", 2: "C Lobby"}.__getitem__
     omen, cloud = Piece(True, "seen", "omen", zone=1), Piece(True, "cast", "omen", "paranoia", 2)
-    assert whatif.in_words([omen, cloud], (1, 3), place) == {"matched": ["their Omen being played"], "ignored": ["where their Omen was seen", "their Omen Paranoia"]}
+    assert whatif.in_words([omen, cloud], (1, 3), place) == {"matched": ["their Omen being played"], "ignored": ["their Omen's spot", "their Omen Paranoia"]}
     assert whatif.in_words([omen, cloud], (2, 3), place) == {"matched": [], "ignored": ["their Omen"]}
     # The Operator says more than "being played", so that is not repeated.
-    assert whatif.in_words([Piece(True, "seen", "killjoy", zone=1), GUN], (1, 0), place) == {"matched": ["their Killjoy with an Operator"], "ignored": ["where their Killjoy was seen"]}
+    assert whatif.in_words([Piece(True, "seen", "killjoy", zone=1), GUN], (1, 0), place) == {"matched": ["their Killjoy with an Operator"], "ignored": ["their Killjoy's spot"]}
 
 
 def test_what_was_matched_and_ignored_in_words():
     place = {1: "B Site", 2: "C Lobby"}.__getitem__
     words = whatif.in_words([SCREEN, KJ, SOVA, FULL], (1, 0, 1, 1), place)
     assert words == {"matched": ["their Viper Toxic screen, from anywhere", "their Killjoy seen at B Site", "our Sova being played"],
-                     "ignored": ["where their Viper Toxic screen came from", "where our Sova was seen", "their buy level: full buy"]}
+                     "ignored": ["their Viper Toxic screen's spot", "our Sova's spot", "their buy level: full buy"]}
     hold = Piece(True, "hold", zone=1)
     assert whatif.in_words([hold], (0,), place) == {"matched": ["their Operator seen at B Site"], "ignored": []}
-    assert whatif.in_words([hold], (1,), place) == {"matched": ["their side having an Operator"], "ignored": ["where their Operator was seen"]}
+    assert whatif.in_words([hold], (1,), place) == {"matched": ["their side having an Operator"], "ignored": ["their Operator's spot"]}
     assert whatif.in_words([hold], (2,), place) == {"matched": [], "ignored": ["their Operator"]}
     anywhere = whatif.in_words([Piece(True, "cast", "viper", "toxic-screen")], (1,), place)
     assert anywhere == {"matched": ["their Viper Toxic screen, from anywhere"], "ignored": []}
@@ -283,20 +283,11 @@ def test_an_earlier_season_never_counts_as_this_opponent():
     now, old = Board().play("a", 100, [{"casts": [WALL]}] * 5), Board().play("z", 1, [{"casts": [WALL]}] * 30)
     r = board_test.with_older(now.load(), _ready(old), "testmap", None)
     assert ask(r, SCREEN) == Similar(bits(*range(35)), "league", (0,), (5, 35))
-    assert whatif.examples(r, bits(34), "defender", {("z", THEM): "Them"}) == [
-        {"match": "z", "date": "Jan 2, 2026", "round": 30, "them": "Them", "us": "?", "won": False, "planted": False}]
 
 
 def _ready(made):
     tells.prepare(made.db, ZONES)
     return made.db
-
-
-def test_newest_rounds_are_listed_first():
-    r = Board().play("a", 1, [{}] * 3).play("b", 2, [{"we_win": True}] * 2).load()
-    found = whatif.examples(r, r.all, "defender", {("b", THEM): "Them", ("b", US): "Us"}, 3)
-    assert [(x["match"], x["round"], x["won"]) for x in found] == [("b", 2, True), ("b", 1, True), ("a", 3, False)]
-    assert (found[0]["them"], found[0]["us"]) == ("Them", "Us")
 
 
 # ---- buy levels, a later test with its own method

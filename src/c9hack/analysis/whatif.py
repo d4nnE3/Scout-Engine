@@ -7,9 +7,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from c9hack.analysis.abilities import GROUP_OF
-from c9hack.analysis.board import BUYS, EVENTS, OTHER, PARTS, SITES, Count, Piece, Rounds, Similar, events, likeliest, likely, next_casts, pull, similar
+from c9hack.analysis.board import BUYS, EVENTS, PARTS, SITES, Count, Piece, Rounds, Similar, events, likeliest, likely, next_casts, pull, similar
 from c9hack.analysis.tells import ENOUGH_ROUNDS
-from c9hack.analysis.wording import WHEN, day, nice
+from c9hack.analysis.wording import WHEN, nice
 
 FIVE = 5  # agents a side
 MOST = 24  # pieces on a board
@@ -70,7 +70,7 @@ def in_words(pieces: list[Piece], steps: tuple[int, ...], place: Callable[[int],
         if p.kind == "hold" or (p.kind == "operator" and not p.agent):
             gun = [f"{who} Operator seen at {where}", f"{who} side having an Operator"][p.kind == "operator" :]
             matched += gun[step : step + 1]
-            ignored += [f"where {who} Operator was seen", f"{who} Operator"][p.kind == "operator" :][step - 1 : step] if step else []
+            ignored += [f"{who} Operator's spot", f"{who} Operator"][p.kind == "operator" :][step - 1 : step] if step else []
             continue
         if p.kind == "buy":
             (ignored if step else matched).append(f"{who} buy level: {p.buy.lower()}")
@@ -78,7 +78,7 @@ def in_words(pieces: list[Piece], steps: tuple[int, ...], place: Callable[[int],
         ability = f"{thing} {nice(p.ability)}" if p.ability else ""
         said = {"seen": [f"{thing} seen at {where}"], "cast": [f"{ability} from {where}", f"{ability}, from anywhere"],
                 "operator": [f"{thing} with an Operator"], "agent": []}[p.kind]
-        left_out = {"seen": [f"where {thing} was seen"], "cast": [f"where {ability} came from", ability], "operator": [f"{thing}'s Operator"], "agent": []}[p.kind]
+        left_out = {"seen": [f"{thing}'s spot"], "cast": [f"{ability}'s spot", ability], "operator": [f"{thing}'s Operator"], "agent": []}[p.kind]
         full = [*said, f"{thing} being played"]
         if step < len(full) and not (step == len(said) and (p.theirs, p.agent) in closer):
             matched.append(full[step])
@@ -176,17 +176,6 @@ def answer(r: Rounds, side: str, team: str, pieces: list[Piece], part: str, test
                    "casts": [{"agent": nice(a), "ability": nice(b), "zone": z, "place": place(z), **one(c, "casts")} for (a, b, z), c in casts]},
         "next": WHEN[PARTS[PARTS.index(part) + 1]] if part != PARTS[-1] else None, "tested": tested.summary(), "covered": bool(test.found), "by_vote": bool(test.found and test.found.get("by_vote")),
     }, some
-
-
-def examples(r: Rounds, some: int, side: str, names: dict[tuple[str, str], str], count: int = 8) -> list[dict]:
-    """The newest similar rounds, so a coach can watch them. `side` is the opponent's."""
-    out = []
-    for i in sorted((i for i in range(some.bit_length()) if some >> i & 1), key=lambda i: (r.began[i], i), reverse=True)[:count]:
-        series, game, number = r.keys[i]
-        teams = r.teams[i]
-        out.append({"match": series, "date": day(r.began[i]), "round": number, "them": names.get((series, teams[side]), "?"), "us": names.get((series, teams[OTHER[side]]), "?"),
-                    "won": not r.has[side, "won"] >> i & 1, "planted": bool(r.planted >> i & 1)})
-    return out
 
 
 def kits_in_words(kits: dict[str, list[str]]) -> dict[str, dict]:

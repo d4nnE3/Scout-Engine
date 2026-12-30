@@ -1,11 +1,11 @@
 """Results, opponents and one match, on a small made-up league. No real match data."""
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import duckdb
 import pytest
 
-from c9hack.analysis import economy, library, record
+from c9hack.analysis import economy, record
 from c9hack.analysis.filters import Filters
 from c9hack.pipeline.store import TABLES
 
@@ -57,25 +57,16 @@ def season():
 
 
 def test_matches_maps_and_wins_are_counted_apart(season):
-    found = record.dashboard(season.db)
+    found = record.opponent(season.db, C9)
     assert found["record"] == {"played": 2, "won": 1, "lost": 1, "maps_won": 3, "maps": 5}
     assert found["maps"] == [{"map": "lotus", "won": 2, "played": 2}, {"map": "haven", "won": 1, "played": 2}, {"map": "bind", "won": 0, "played": 1}]
     assert [m["id"] for m in found["matches"]] == ["m2", "m1"]  # newest first
     assert found["covers"] == {"events": "League NA 2026 (Split 1)", "from": "Jan 2, 2026", "to": "Jan 3, 2026"}
-    assert found["data_until"] == "January 4, 2026"  # the newest match of anyone, not only ours
 
 
 def test_sides_come_from_each_round(season):
     # In three maps Cloud9 won, it attacked rounds 1 and 3 and won 1 and 2. In two it lost, it attacked round 2 and won round 3.
     assert record.sides(season.db, C9) == {"attack": {"rounds": 3, "of": 8}, "defense": {"rounds": 5, "of": 7}}
-
-
-def test_only_opponents_who_beat_us_are_tough_and_the_heaviest_loss_leads(season):
-    season.match("m4", 4, C9, RED, [("haven", won(RED, C9)), ("lotus", won(RED, C9))])
-    found = record.tough(record.results(season.db, C9))
-    assert [(t["opponent"]["id"], t["lost"], t["of"]) for t in found] == [(BLUE, 1, 1), (RED, 1, 2)]  # Blue: 1 map behind. Red: even.
-    season.match("m5", 5, C9, "new", [("haven", won("new", C9)), ("lotus", won("new", C9))], names={**NAMES, "new": "New"})
-    assert record.tough(record.results(season.db, C9))[0]["opponent"]["id"] == "new"
 
 
 def test_a_match_with_level_maps_is_neither_won_nor_lost():
@@ -129,11 +120,6 @@ def test_players_have_one_name_on_every_page(season):
     assert record.match(season.db, "m2")["games"][0]["teams"][BLUE]["players"][0]["name"] == "newer"
 
 
-def test_an_empty_database_does_not_break_the_dashboard():
-    found = record.dashboard(Season().db)
-    assert found == {"team": None, "data_until": None, "newest": None}
-
-
 def test_the_economy_marks_every_round_a_weapon_was_held(season):
     season.add("holds", "m2", "m2-1", 2, BLUE, "blue-1", "operator", 9.0, "died")
     season.add("holds", "m2", "m2-1", 3, C9, "3429-1", "operator", 9.0, "died")  # the other team's is not ours
@@ -163,92 +149,3 @@ def test_the_economy_marks_every_round_a_weapon_was_held(season):
     (850, True, "Pistol round"), (850, False, "Save")])
 def test_buy_levels(each, pistol, name):
     assert economy.level(each, pistol) == name
-
-
-@pytest.fixture
-def events(tmp_path, monkeypatch):
-    monkeypatch.setattr(library, "FOLDER", tmp_path)
-
-    def read(text):
-        (tmp_path / "events.toml").write_text(text)
-        return library.events(date(2027, 1, 10))
-    return read
-
-
-def test_only_coming_events_show_soonest_first(events):
-    one = '[[event]]\ndate = 2027-01-{}\nevent = "{}"\nsource = "https://example.com"\n'
-    coming, past = events(one.format("20", "late") + one.format("10", "today") + one.format("09", "past"))
-    assert ([e["event"] for e in coming], past) == (["today", "late"], 1)
-    assert events("# nothing yet") == ([], 0)
-
-
-@pytest.mark.parametrize("text", ['[[events]]\ndate = 2027-01-20', '[event]\ndate = 2027-01-20', 'event = ["x"]', 'date = 2027-01-20'])
-def test_a_wrong_heading_in_the_events_file_is_not_ignored(events, text):
-    with pytest.raises(ValueError, match=r"\[\[event\]\]"):
-        events(text)
-
-
-def test_a_missing_events_file_is_explained(tmp_path, monkeypatch):
-    monkeypatch.setattr(library, "FOLDER", tmp_path)
-    with pytest.raises(ValueError, match=r"events.toml is missing"):
-        library.events(date(2027, 1, 10))
-
-
-@pytest.mark.parametrize(("text", "told"), [
-    ('date = 2027-01-20\nevent = "x"', "event 1: it has no source"),
-    ('date = "Jan 20"\nevent = "x"\nsource = "https://e.com"', "write the date like"),
-    ('date = 2027-01-20\nevent = "x"\nsource = "javascript:alert(1)"', "must be a link"),
-    ('date = 2027-01-20\nevnt = "x"\nsource = "https://e.com"', "unknown word 'evnt'"),
-    ('date = 2027-01-20\nevent = ["x"]\nsource = "https://e.com"', "write the event in quotes")])
-def test_a_mistake_in_the_events_file_is_named(events, text, told):
-    with pytest.raises(ValueError, match="events.toml") as problem:
-        events(f"[[event]]\n{text}")
-    assert told in str(problem.value)
-
-
-@pytest.fixture
-def results(tmp_path, monkeypatch):
-    monkeypatch.setattr(library, "FOLDER", tmp_path)
-
-    def read(text, team="Cloud9 GC"):
-        (tmp_path / "results.toml").write_text(text)
-        return library.results(team, date(2025, 9, 2))
-    return read
-
-
-RESULT = '[[result]]\ndate = {}\nevent = "Cup"\nopponent = "{}"\nmaps = {}\nsource = "https://example.com"\n'
-
-
-def test_scores_added_by_hand_stay_with_their_own_team_newest_first(results):
-    text = RESULT.format("2025-10-01", "Old", '[["haven", 13, 9]]') + RESULT.format("2025-11-01", "New", '[["haven", 1, 13]]')
-    text += RESULT.format("2025-12-01", "Men", '[["haven", 13, 9]]') + 'team = "Cloud9"\n'
-    assert [r["opponent"] for r in results(text)[0]] == ["New", "Old"]
-    assert [r["opponent"] for r in results(text, "Cloud9")[0]] == ["Men"]
-    assert results("# none") == ([], 0)
-
-
-@pytest.mark.parametrize(("day", "maps", "told"), [
-    ("2099-01-01", '[["haven", 13, 9]]', "has not come yet"),
-    ("2025-10-01", "[]", "write maps like"), ("2025-10-01", '[["haven", 13]]', "write maps like"),
-    ("2025-10-01", '[["haven", 13, 13]]', "write maps like"), ("2025-10-01", '[["haven", "13", 9]]', "write maps like")])
-def test_a_mistake_in_the_results_file_is_named(results, day, maps, told):
-    with pytest.raises(ValueError, match="results.toml") as problem:
-        results(RESULT.format(day, "x", maps))
-    assert told in str(problem.value)
-
-
-def test_a_score_the_match_data_has_caught_up_with_is_left_out_not_a_mistake(results):
-    found, covered = results(RESULT.format("2025-09-02", "Known", '[["haven", 13, 9]]') + RESULT.format("2025-09-03", "New", '[["haven", 13, 9]]'))
-    assert ([r["opponent"] for r in found], covered) == (["New"], 1)
-
-
-def test_an_event_shows_for_its_own_team_only(tmp_path, monkeypatch):
-    monkeypatch.setattr(library, "FOLDER", tmp_path)
-    one = '[[event]]\ndate = 2027-01-20\nevent = "{}"\nsource = "https://example.com"\n'
-    (tmp_path / "events.toml").write_text(one.format("GC") + one.format("VCT") + 'team = "Cloud9"\n')
-    assert [[e["event"] for e in library.events(date(2027, 1, 10), team)[0]] for team in library.OUR_NAMES] == [["GC"], ["VCT"]]
-
-
-def test_a_result_for_a_team_that_is_not_ours_is_refused(results):
-    with pytest.raises(ValueError, match="the team must be"):
-        results(RESULT.format("2025-10-01", "x", '[["haven", 13, 9]]') + 'team = "Sentinels"\n')

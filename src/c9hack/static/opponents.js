@@ -1,15 +1,15 @@
 // Three levels: every team, one team, one match. The address says which: `open` for a team, `match` for a match.
 import { box, face, h, meter, plural, points, tile, title } from "./dom.js";
-import { HEAT, heatMap, kd } from "./kills.js";
 import { CLEAR, go, here, screen, state } from "./state.js";
 
 let search = ""; // kept while the page redraws, for example when the window changes size
 let landed = ""; // the level last drawn, so the keyboard moves to the new heading only when the level changes
 
-export const openTeam = (team) => go({ ...HEAT, view: "opponents", open: "1", team, match: "", us: "" });
+export const openTeam = (team) => go({ view: "opponents", open: "1", team, match: "", us: "" });
 /** A match is always reached through the other team, so "back" has somewhere to go. */
-export const openMatch = (match, team) => go({ ...HEAT, view: "opponents", open: "1", team, match: match.id, us: "", map: match.maps[0].map });
+export const openMatch = (match, team) => go({ view: "opponents", open: "1", team, match: match.id, us: "", map: match.maps[0].map });
 
+const kd = (score) => (score.kd == null ? "No deaths" : score.kd.toFixed(2));
 const score = (m) => `${m.maps_won}-${m.maps_lost}`;
 /** Always from one team's side, and always with that team's name in front, so a score can never be read backwards. */
 export const outcome = (m) => (m.won == null ? "Drew" : m.won ? "Won" : "Lost");
@@ -42,7 +42,7 @@ function allTeams({ teams, covers }) {
     const wanted = search.trim().toLowerCase();
     const found = teams.filter((t) => [t.name, ...t.was].some((n) => n.toLowerCase().includes(wanted)));
     const group = (words, list) => list.length > 0 && [h("h3", { class: "group" }, `${words} (${list.length})`), h("div", { class: "cards" }, list.map(card))];
-    grid.replaceChildren(...[group("Teams Cloud9 has met", found.filter((t) => t.met.length)), group(teams.some((t) => t.met.length) ? "Other teams" : "Teams", found.filter((t) => !t.met.length)),
+    grid.replaceChildren(...[group("Already met", found.filter((t) => t.met.length)), group(teams.some((t) => t.met.length) ? "Other teams" : "Teams", found.filter((t) => !t.met.length)),
       !found.length && h("p", { class: "none", role: "status" }, `No team called "${search.trim()}" in our matches.`)].flat(2).filter(Boolean));
   };
   fill();
@@ -64,10 +64,6 @@ const meetings = (met) => h("b", {}, `Won ${met.filter((m) => m.won === false).l
 
 /* 2. One team */
 
-/** Two parts of one page. The first is shown unless the address asks for the other. */
-const tabs = (all) => h("div", { class: "page-tabs", role: "group", "aria-label": "Part of the page" }, Object.entries(all).map(([id, words]) => h("button", {
-  type: "button", id: `tab-${id || "first"}`, "aria-pressed": String((all[here().tab] ? here().tab : "") === id), onclick: () => go({ tab: id }, true) }, words)));
-
 const crumbs = (...steps) => h("nav", { class: "crumbs", "aria-label": "Back" }, steps.map(([words, act]) => h("button", { class: "back", type: "button", onclick: act }, `← ${words}`)));
 
 /** Opens another view about this team, on a map it has played. */
@@ -85,15 +81,14 @@ function oneTeam(team) {
         .map(([view, words]) => h("button", { type: "button", class: view === "prep" ? "main" : null, onclick: () => look(view, team.id) }, words)))),
     h("div", { class: "panel stats" },
       number("Matches won", `${r.won}/${r.played}`), number("Maps won", `${r.maps_won}/${r.maps}`),
-      number("Attack rounds won", `${team.sides.attack.rounds}/${team.sides.attack.of}`), number("Defense rounds won", `${team.sides.defense.rounds}/${team.sides.defense.of}`),
-      met.length === 1 ? number(`${ourName(met)} vs them`, `${outcome(flip(met[0]))} ${score(flip(met[0]))}`, met[0].date)
-        : met.length ? number(`${ourName(met)} vs them`, `${met.filter((m) => m.won === false).length}/${met.length}`, "matches won by us") : state.all.teams.some((t) => t.us) && number("Against Cloud9", "Not met", "in the matches we have")),
-    tabs({ "": "Matches", heat: "Kills and deaths" }),
-    here().tab === "heat" ? heatMap({ heat: team.heat, team, maps: team.maps }) : h("div", { class: "team-body" },
-      box("Matches, newest first", h("div", { class: "history" }, team.matches.map((m) => played(m, team))),
+      number("Attack rounds", `${team.sides.attack.rounds}/${team.sides.attack.of}`), number("Defense rounds", `${team.sides.defense.rounds}/${team.sides.defense.of}`),
+      met.length === 1 ? number("Head-to-head", `${outcome(flip(met[0]))} ${score(flip(met[0]))}`, met[0].date)
+        : met.length ? number("Head-to-head", `${met.filter((m) => m.won === false).length}/${met.length}`, "matches won by us") : state.all.teams.some((t) => t.us) && number("Head-to-head", "Not met")),
+    h("div", { class: "team-body" },
+      box("Matches", h("div", { class: "history" }, team.matches.map((m) => played(m, team))),
         team.left_out.length > 0 && h("div", { class: "left-out" }, h("h3", { class: "group" }, "Not counted"),
           points(...team.left_out.map((m) => [`${m.title}, ${m.date}:`, `${m.why}.`])))),
-      box("Maps, most played first",
+      box("Maps",
         h("table", { class: "plain" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Map"), h("th", { scope: "col" }, "Maps won"), h("td", {}))),
           h("tbody", {}, team.maps.map((m) => h("tr", {}, h("th", { scope: "row" }, title(m.map)), h("td", {}, h("b", {}, `${m.won}/${m.played}`)), h("td", { class: "squares-cell" }, meter(m.won, m.played))))))))];
 }
@@ -113,7 +108,7 @@ function oneMatch(data) {
   return [crumbs(["All opponents", () => go({ open: "", match: "" })], [first.name, () => openTeam(first.id)]),
     heading(`${first.name} ${first.maps_won}-${second.maps_won} ${second.name}`, h("p", { class: "muted" }, `${data.date}. ${data.event}, ${data.stage}.`)),
     h("div", { class: "map-tabs", role: "group", "aria-label": "Map" }, data.games.map((g) => h("button", {
-      type: "button", id: `game-${g.map}`, "aria-pressed": String(g === game), onclick: () => go({ map: g.map, rounds: /^\d+$/.test(now.rounds) ? "" : now.rounds }, true),
+      type: "button", id: `game-${g.map}`, "aria-pressed": String(g === game), onclick: () => go({ map: g.map }, true),
     }, h("b", {}, title(g.map)), h("span", {}, ` ${g.teams[first.id].score}-${g.teams[second.id].score}`)))),
     h("div", { class: "match-body" }, pair.map((team) => {
       const side = wins(team);
@@ -124,9 +119,7 @@ function oneMatch(data) {
       h("button", { type: "button", class: "back", onclick: () => economy(team, game, data) }, "See economy"));
     })),
     left > 0 && h("p", { class: "muted" }, `Not counted on this map: ${[self && plural(self, "self kill"), other && plural(other, "team kill")].filter(Boolean).join(" and ")}.`),
-    tabs({ "": "Kills and deaths", rounds: "Rounds" }),
-    now.tab === "rounds" ? box("Rounds", rounds(game, pair))
-      : heatMap({ heat: data.heat, team: pair.find((t) => t.id === data.heat.team), teams: pair })];
+    box("Rounds", rounds(game, pair))];
 }
 
 const scoreboard = (players) => h("table", { class: "plain players" },

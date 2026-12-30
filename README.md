@@ -57,29 +57,30 @@ That covers Game Changers North America 2026. To add the other seven leagues and
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
-Everything runs on your computer, and nothing is uploaded unless you press the AI button on the Report page.
+Everything runs on your computer, and nothing is uploaded unless you press an AI button, on Report or What If?.
 
 **Signing in.** A coach can make one account on the first run. It keeps a scrypt hash of the password in `derived/account.json`, never the password, and a session ends
 when the app stops. Forgot the password? Delete that file and reload the page. **Signing in does not make the app safe to host.** The demo button lets anyone in,
 the account does not protect the files on disk, and there is no encryption between browser and app. It answers this computer only. Keep it that way.
 
-**The AI report is optional.** Every page works without it. On the Report page, **Generate report** asks Claude to rewrite the three sections. Set your own key before starting the app:
-`export ANTHROPIC_API_KEY=...` (or sign in with `ant auth login`, from the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)). Only when you press the button, the app sends Anthropic
-counts with map, agent, ability and place names. It never sends team or player names, dates, positions or match files, and the page shows the exact text under **What the AI button sends**.
-Each press is billed to your account, and can take two requests. It uses Claude Haiku 5.5, a small, low-priced model. How long Anthropic keeps a request depends on your terms with them.
+**AI is optional.** There are two buttons: **Generate report** on Report, and **Suggest setup** on What If?. Both ask Google's Gemini 3.8 Flash. Set your own key before starting the app:
+`export GEMINI_API_KEY=...`, made in [Google AI Studio](https://aistudio.google.com/apikey). **Use a key from a project with billing on.** The match data's license forbids AI tools that train on it,
+and Google may train on what its free keys send. The app cannot tell the two apart. It also asks Google not to log each request.
+Only when you press a button, the app sends counts and rates with map, agent, ability and place names. It never sends team or player names, dates, positions or match files, and the page shows the exact text.
+Each press is billed to your key, and can take two requests. Without a key both buttons still work: our own rules write the report, and past win counts pick the setup. The page says which one you got.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
 ## What is in it
 | View | What it answers |
 |---|---|
-| **Dashboard** | How is Cloud9 doing? Every match, maps and sides won, and who beat us. Pick Cloud9 GC (2026) or the VCT team (2025). Add coming matches in [`events.toml`](src/c9hack/library/events.toml), and scores from after the data ends in [`results.toml`](src/c9hack/library/results.toml). |
-| **Opponents** | Who are they? Every team, its record and matches, then one match round by round, with kills, deaths and K/D. A heat map shows where a team or player gets kills and dies. |
-| **Prep** | What do they keep doing, did it hold up, and what could we try? The habit to plan for comes first. Open any habit to see every round behind it. Heat maps show where they cast from, get kills and die. |
-| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, slows and flashes. Heat maps show casts, kills and deaths. |
+| **Dashboard** | What matters most in this match-up? One number from each other page. Click it to open that page. |
+| **Opponents** | Who are they? Every team, its record and matches, then one match round by round, with kills, deaths and K/D. |
+| **Prep** | What do they keep doing, did it hold up, and what exactly could we do about it? The habit to plan for comes first. Open any habit to see every round behind it. A second map shows where they get kills and die. |
+| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, stalls and flashes. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
-| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, what they cast next, and a heat map of kills and deaths. Where our test found a board does not help predict something, it shows the normal rate and says so. |
-| **Report** | What we saw, what it may mean, and what to try, each point with the counts it rests on. A button asks Claude to write it instead, if you set up a key. Prints on one page, or two when there is a lot to say. |
+| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
+| **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. It prints on one page, or two when there is a lot to say. |
 | **Us** | How predictable are we? The same check on Cloud9. |
 
 Every page reads from the top down, one box for each question. On Prep and Utility the map has its data beside it.
@@ -109,18 +110,18 @@ view can be bookmarked.
 
 [The story of that build-and-critique loop](AI_SHOWCASE.md), including what it got wrong.
 
-The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs two packages: DuckDB, and Anthropic's for the optional AI report.
-Minimaps and agent portraits are Riot's. The report's small map uses our own outline, made from where players stood.
+The app is Python's own web server, DuckDB, and plain JavaScript with SVG maps. It needs one package: DuckDB.
+Minimaps and agent portraits are Riot's.
 
 ## Check our work
 ```sh
-uv run pytest                              # 622 tests; 15 are skipped without the match data
+uv run pytest                              # 639 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
-uv run python scripts/check_views.py       # recounts Utility, Operator and the kill heat maps for every team, map and side
+uv run python scripts/check_views.py       # recounts Utility, Operator and the kill map for every team, map and side
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
-uv run python scripts/check_report.py      # recounts the report's totals, checks its sentences, and looks for names in what the AI would be sent
+uv run python scripts/check_report.py      # recounts the report's and Dashboard's totals, checks its sentences, and looks for names in what the AI would be sent
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
 uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds

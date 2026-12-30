@@ -1,11 +1,10 @@
 """The coaching report: nothing on it may be a number we did not count, whoever wrote the words."""
 
+import io
 import json
-import os
 from copy import deepcopy
+from urllib.error import HTTPError, URLError
 
-import anthropic
-import httpx2
 import pytest
 
 from c9hack import ai, server
@@ -142,21 +141,21 @@ class Model:
     def __init__(self, *answers):
         self.answers, self.asked = list(answers), []
 
-    def __call__(self, messages):
-        self.asked.append(messages[0]["content"])
+    def __call__(self, words):
+        self.asked.append(words)
         return self.answers.pop(0)
 
 
 def test_a_rejected_report_is_tried_once_more_and_told_why():
     model = Model(changed(text="They did it 14 times."), GOOD)
-    written, sent, wrong = report.with_ai(FACTS, NAMES, "the evidence", model)
+    written, sent, wrong = report.tries("the evidence", model, lambda answer: report.check(answer, FACTS, NAMES))
     assert (written, wrong) == (GOOD, []) and sent == model.asked and len(sent) == 2
     assert sent[0] == "the evidence" and "a number of its own" in sent[1]
 
 
 def test_two_rejections_end_it():
     model = Model(None, changed(text="See {e9}."), GOOD)
-    written, sent, wrong = report.with_ai(FACTS, NAMES, "the evidence", model)
+    written, sent, wrong = report.tries("the evidence", model, lambda answer: report.check(answer, FACTS, NAMES))
     assert written is None and len(sent) == 2 and "e9" in wrong[0]
 
 
@@ -306,37 +305,51 @@ def test_what_is_sent_has_no_names_and_no_dates():
 
 # ---- the AI service, answered by a fake one
 
-def reply(status=200, stop="end_turn", text=json.dumps(GOOD)):
-    body = {"id": "m", "type": "message", "role": "assistant", "model": ai.MODEL, "stop_reason": stop, "stop_sequence": None,
-            "content": [{"type": "text", "text": text}] if text else [], "usage": {"input_tokens": 1, "output_tokens": 1}}
-    return httpx2.Response(status, json=body if status == 200 else {"type": "error", "error": {"type": "api_error", "message": "secret detail"}})
+def reply(stop="STOP", text=json.dumps(GOOD), **more):
+    return {"candidates": [{"finishReason": stop, "content": {"parts": [{"text": "I should count.", "thought": True}, {"text": text}]}}], **more}
+
+
+def refused(code, words=""):
+    return HTTPError(ai.ADDRESS, code, "", {}, io.BytesIO(json.dumps({"error": {"message": f"secret detail {words}"}}).encode()))
 
 
 def asked(monkeypatch, answer, key="a-key"):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", key)
+    monkeypatch.setenv("GEMINI_API_KEY", key)
     seen = []
 
-    def handle(request):
+    def handle(request, timeout):
         seen.append(request)
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return io.BytesIO(answer if isinstance(answer, bytes) else json.dumps(answer).encode())
 
-    http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(handle))
-    return seen, lambda: ai.ask("rules", [{"role": "user", "content": "evidence"}], report.SCHEMA, http)
+    monkeypatch.setattr(ai.OPENER, "open", handle)
+    return seen, lambda: ai.ask("rules", "evidence", report.SCHEMA)
 
 
 def test_the_request_is_the_one_shown_to_the_coach(monkeypatch):
     seen, ask = asked(monkeypatch, reply())
-    assert ask() == GOOD
-    body, shown = json.loads(seen[0].content), ai.request("rules", [{"role": "user", "content": "evidence"}], report.SCHEMA)
-    assert body == shown and body["model"] == "claude-haiku-5-5"
+    assert ask() == GOOD  # and the AI's thoughts are left out
+    body = json.loads(seen[0].data)
+    assert body == ai.request("rules", "evidence", report.SCHEMA) and body["store"] is False
+    shown = server.sending("rules", report.SCHEMA, ["evidence"])
+    assert {**json.loads(shown["settings"]), "systemInstruction": {"parts": [{"text": shown["instructions"]}]}, "contents": [{"role": "user", "parts": [{"text": shown["messages"][0]}]}]} == body
+
+
+def test_the_key_goes_in_a_header_to_google_and_never_in_the_address_or_body(monkeypatch):
+    seen, ask = asked(monkeypatch, reply())
+    ask()
+    assert seen[0].full_url.startswith("https://generativelanguage.googleapis.com/") and "a-key" not in seen[0].full_url and b"a-key" not in seen[0].data
+    assert seen[0].get_header("X-goog-api-key") == "a-key"
+    assert ai._StayPut().redirect_request(None, None, 302, "", {}, "https://elsewhere.example") is None  # nor to wherever an answer points
 
 
 @pytest.mark.parametrize(("answer", "why"), [
-    (httpx2.ReadTimeout("slow"), "longer than 60 seconds"), (httpx2.ConnectError("offline"), "Check the internet"),
-    (reply(401), "key was not accepted"), (reply(403), "key was not accepted"), (reply(429), "limiting requests"),
-    (reply(500), "having trouble"), (reply(529), "having trouble"), (reply(400), "error 400"), (reply(stop="refusal", text=""), "declined"),
+    (TimeoutError("slow"), "longer than 60 seconds"), (URLError(TimeoutError("slow")), "longer than 60 seconds"), (URLError("offline"), "Check the internet"),
+    (ConnectionResetError("gone"), "Check the internet"), (refused(400, "API_KEY_INVALID"), "key was not accepted"), (refused(401), "key was not accepted"),
+    (refused(403), "key was not accepted"), (refused(402), "no credit"), (refused(429), "limiting requests"), (refused(500), "having trouble"), (refused(503), "having trouble"),
+    (refused(504), "too long"), (refused(400), "error 400"), (refused(404), "error 404"), (refused(302), "error 302"), (b"<html>", "could not be read"),
+    (reply("SAFETY", ""), "declined"), (reply("RECITATION", ""), "declined"), ({"promptFeedback": {"blockReason": "OTHER"}}, "declined"),
 ])
 def test_every_failure_has_a_plain_message(monkeypatch, answer, why):
     seen, ask = asked(monkeypatch, answer)
@@ -345,7 +358,7 @@ def test_every_failure_has_a_plain_message(monkeypatch, answer, why):
     assert "secret detail" not in str(told.value) and "a-key" not in str(told.value) and len(seen) == 1  # no hidden retries
 
 
-@pytest.mark.parametrize("answer", [reply(stop="max_tokens"), reply(stop="schema_enforcement_failed", text=""), reply(text="{"), reply(text="")])
+@pytest.mark.parametrize("answer", [reply("MAX_TOKENS"), reply("OTHER", ""), reply(text="{"), reply(text=""), {}, [], {"candidates": []}, {"candidates": [{"finishReason": "STOP"}]}])
 def test_an_unreadable_answer_counts_as_a_rejected_try(monkeypatch, answer):
     assert asked(monkeypatch, answer)[1]() is None
 
@@ -353,20 +366,16 @@ def test_an_unreadable_answer_counts_as_a_rejected_try(monkeypatch, answer):
 @pytest.mark.parametrize("key", ["half\nhalf", "two words", "k\u00e9y"])
 def test_a_broken_key_is_named_as_the_problem(monkeypatch, key):
     seen, ask = asked(monkeypatch, reply(), key=key)
-    with pytest.raises(ai.NoAnswer, match="odd character"):
+    with pytest.raises(ai.NotSent, match="odd character.*billing on"):
         ask()
     assert not seen
 
 
-def test_with_nothing_set_up_nothing_is_sent(monkeypatch, tmp_path):
-    for name in [n for n in os.environ if n.startswith("ANTHROPIC_")]:
-        monkeypatch.delenv(name)
-    monkeypatch.setenv("HOME", str(tmp_path))  # so a sign-in on this computer is not found
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+def test_with_nothing_set_up_nothing_is_sent_and_the_page_does_not_ask_for_a_key(monkeypatch):
     seen, ask = asked(monkeypatch, reply(), key=" ")
-    with pytest.raises(ai.NotSent, match="not set up on this computer"):
+    with pytest.raises(ai.NoKey) as told:
         ask()
-    assert not seen
+    assert not seen and str(told.value) == "" and not ai.ready()
 
 
 @pytest.fixture
@@ -374,7 +383,7 @@ def answers(monkeypatch, tmp_path):
     found = server.Answers(tmp_path)
     monkeypatch.setattr(found, "brief", lambda asked: ({"team": "7", "map": "haven", "tells": [], "earlier": {}, "checked": {}, "any_map": {}}, FACTS, NAMES))
     monkeypatch.setattr(found, "about", lambda team: ("Blue Team", False))
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "a-key")
     return found
 
 
@@ -387,16 +396,28 @@ def test_the_page_never_gets_the_key(answers):
 def test_an_ai_report_keeps_the_app_free_while_it_waits(answers, monkeypatch):
     monkeypatch.setattr(ai, "ask", lambda *_: GOOD if not answers.lock.locked() else pytest.fail("the app was locked"))
     told = answers.ai_report({"side": "attack"})
-    assert [s["name"] for s in told["sections"]] == list(report.SECTIONS) and len(told["sent"]["messages"]) == 1
+    assert told["by"] == "ai" and [s["name"] for s in told["sections"]] == list(report.SECTIONS) and len(told["sent"]["messages"]) == 1
 
 
 def test_a_broken_key_says_nothing_was_sent(answers, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "half\nhalf")
+    monkeypatch.setenv("GEMINI_API_KEY", "half\nhalf")
     told = answers.ai_report({"side": "attack"})
     assert told["sent"] is None and "odd character" in told["why"]
 
 
-def test_a_failed_ai_report_says_why_and_shows_what_was_sent(answers, monkeypatch):
+def test_a_failed_ai_report_says_why_shows_what_was_sent_and_falls_back_to_our_own(answers, monkeypatch):
     monkeypatch.setattr(ai, "ask", lambda *_: changed(text="They did it 14 times."))
     told = answers.ai_report({"side": "attack"})
-    assert told["sections"] is None and "twice" in told["why"] and len(told["sent"]["messages"]) == 2
+    assert (told["by"], [s["name"] for s in told["sections"]]) == ("app", list(report.SECTIONS))
+    assert "twice" in told["why"] and len(told["sent"]["messages"]) == 2
+
+
+def test_before_the_button_is_pressed_there_is_no_report(answers):
+    assert "sections" not in answers.report({"side": "attack"})
+
+
+def test_no_key_still_gives_a_report_and_sends_nothing(answers, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY")
+    told = answers.ai_report({"side": "attack"})
+    assert (told["by"], told["sent"], len(told["sections"])) == ("app", None, 3) and told["why"] == ""
+    assert answers.report({"side": "attack"})["ai"]["sends"] is None  # so the page shows nothing about AI services

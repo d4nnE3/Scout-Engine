@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable
 
 import duckdb
 
-from c9hack.analysis.wording import SIDE, day, nice, player_name
+from c9hack.analysis.wording import SIDE
 
 RAW = {word: raw for raw, word in SIDE.items()}
 CHOICES = ("", "won", "lost", "pistol")
@@ -68,56 +68,6 @@ def rounds_for(db: duckdb.DuckDBPyConnection, team: str, map_name: str, series: 
         return found
     both = pistols(db)
     return [r for r in found if r in both]
-
-
-def busiest(events: list[dict], place_of: Callable[[float, float], str]) -> dict[str, list[dict]]:
-    """The named places with most kills (by the killer's place), deaths (by the victim's) and first kills."""
-    kinds = {"kills": lambda e: e["kind"] == "kill", "deaths": lambda e: e["kind"] == "death", "first": lambda e: e["kind"] == "kill" and e["first"]}
-    out = {}
-    for name, fits in kinds.items():
-        spots = [e["to" if name == "deaths" else "from"] for e in events if fits(e)]
-        out[name] = [{"place": p, "n": n} for p, n in sorted(Counter(place_of(*s) for s in spots if s).items(), key=lambda kv: (-kv[1], kv[0]))]
-    return out
-
-
-def heat(db: duckdb.DuckDBPyConnection, team: str, map_name: str, series: str = "", who: str = "", side: str = "", rounds: str = "") -> dict:
-    """Every kill and death of one team, or one of its players, in the chosen rounds of a map.
-
-    Each event keeps both places: a kill is drawn where the killer stood, a death where the victim stood.
-    """
-    chosen = set(rounds_for(db, team, map_name, series, side, rounds))
-    if who:  # only rounds this player was in, so the count and its total match
-        chosen &= set(db.execute("SELECT game_id, round FROM round_players WHERE team_id = ? AND player_id = ?", [team, who]).fetchall())
-    names: dict[str, str] = {}
-
-    def person(player: str, agent: str) -> dict:
-        return {"id": player, "name": names.setdefault(player, player_name(db, player)), "agent": nice(agent)}
-
-    events = []
-    for game, number, seconds, mine, killer, agent, victim, other, weapon, first, kx, ky, vx, vy, at, versus in db.execute(
-        "SELECT k.game_id, k.round, k.seconds, k.killer_team = $team, k.killer_id, a.agent, k.victim_id, b.agent, k.weapon, k.first, "
-        "k.kx, k.ky, k.vx, k.vy, m.scheduled_start, o.name FROM kills k JOIN matches m USING (series_id) JOIN games g USING (series_id, game_id) "
-        "JOIN round_players a ON (a.game_id, a.round, a.player_id) = (k.game_id, k.round, k.killer_id) "
-        "JOIN round_players b ON (b.game_id, b.round, b.player_id) = (k.game_id, k.round, k.victim_id) "
-        "JOIN teams o ON o.game_id = k.game_id AND o.team_id <> $team "
-        "WHERE g.map = $map AND $series IN ('', k.series_id) AND $team IN (k.killer_team, k.victim_team) "
-        "ORDER BY m.scheduled_start, k.game_id, k.round, k.seconds, k.event_id", {"team": team, "map": map_name, "series": series}
-    ).fetchall():
-        if (game, number) in chosen and who in ("", killer if mine else victim):
-            events.append({"kind": "kill" if mine else "death", "first": first, "round": number, "seconds": round(seconds),
-                           "killer": person(killer, agent), "victim": person(victim, other), "weapon": weapon and nice(weapon),
-                           "from": None if kx is None else [round(kx), round(ky)], "to": None if vx is None else [round(vx), round(vy)],
-                           "date": day(at), "against": versus})
-    kills, deaths = ([e for e in events if e["kind"] == kind] for kind in ("kill", "death"))
-    people = db.execute(
-        "SELECT player_id, count(*) FROM round_players JOIN games USING (series_id, game_id) WHERE team_id = ? AND map = ? AND ? IN ('', series_id) "
-        "GROUP BY 1 ORDER BY 2 DESC, 1", [team, map_name, series]).fetchall()
-    return {
-        "team": team, "map": map_name, "side": side, "which": rounds, "rounds": len(chosen), "maps": len({game for game, _ in chosen}),
-        "total": score(len(kills), len(deaths), sum(e["first"] for e in kills)), "events": events,
-        "players": [{"id": p, "name": names.setdefault(p, player_name(db, p)), "rounds": n} for p, n in people],
-        "numbers": [n for _, n in rounds_for(db, team, map_name, series)] if series else [],
-    }
 
 
 def spots(dbs: Iterable[duckdb.DuckDBPyConnection], rounds: Iterable[tuple[str, int, str]], place_of: Callable[[float, float], str] | None = None,

@@ -6,19 +6,18 @@ import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, t
 import { boardOf } from "./whatif.js";
 
 const WINDOWS = [
-  ["setup", "Before the round"], ["start", "At round start"], ["0-20s", "0 to 20 s"], ["20-40s", "20 to 40 s"], ["40s+", "After 40 s"],
+  ["setup", "Before"], ["start", "Round start"], ["0-20s", "0 to 20 s"], ["20-40s", "20 to 40 s"], ["40s+", "After 40 s"],
 ];
 const HEAT = ["setup", "0-20s", "20-40s", "40s+"]; // the server's window numbers
 let moved = null; // the habit just opened or closed, so keyboard focus can follow it
 let focusAfter = null; // the part of the round just pressed, for the same reason
 
 const openTell = (number) => { moved = number || here().tell; return go({ tell: String(number || "") }); };
-export const adviceLabel = () => (team().us ? "Counter an opponent could use" : "Counter");
-export const place = (tell) => (tell.zone ? `from ${tellPlace(tell)}` : "on any map");
+const adviceLabel = () => (team().us ? "Their counter" : "Counter");
+const place = (tell) => (tell.zone ? tellPlace(tell) : "Any map");
 export const name = (tell) => [tell.player && `${tell.player}:`, tell.agent, tell.action].filter(Boolean).join(" ");
-export const setting = (tell) => `${title(place(tell))}, ${tell.when}${tell.needs ? `, ${tell.needs}` : ""}`;
+const setting = (tell) => `${place(tell)}, ${tell.when}${tell.needs ? `, ${tell.needs}` : ""}`;
 const warning = ({ doubt, one_match }) => (doubt || one_match) && h("p", { class: "doubt" }, doubt ?? "Seen in one earlier match only");
-const claim = (tell) => namedFor(tell, tell.claim);
 
 function light(numbers) {
   for (const node of screen.querySelectorAll("[data-n]")) {
@@ -33,8 +32,8 @@ const lights = (tell) => ({
 export function render() {
   const open = state.data.tells.find((t) => String(t.number) === here().tell);
   const board = h("div", { class: "board" });
-  const map = box(open ? "On the map" : `Where ${team().us ? "we" : "they"} cast from`, h("p", { class: "sub" }, open ? "This habit, up close." : "Shading is all the utility. The numbers are the habits."), board, timeline(open));
-  screen.replaceChildren(h("div", { class: "page prep" }, open ? [h("div", { class: "beside" }, map, one(open)), more(open), rounds(open)] : [...overview(map), kills(), box("Where this comes from", coverage(), caution()), state.data.tells.length > 0 && reading()]));
+  const map = box("Habit map", board, timeline(open));
+  screen.replaceChildren(h("div", { class: "page prep" }, open ? [h("div", { class: "beside" }, map, one(open)), more(open), rounds(open)] : [...overview(map), heatBox(state.data.heat), reading()]));
   paint(board, open);
   // Moving to another habit replaces the page, so put the keyboard back where it was and the reader at the top.
   if (moved && open) { screen.querySelector(".one h2")?.focus({ preventScroll: true }); scrollTo(0, 0); }
@@ -42,9 +41,6 @@ export function render() {
   if (focusAfter) screen.querySelector(`[data-when="${focusAfter}"]`)?.focus({ preventScroll: true });
   moved = focusAfter = null;
 }
-
-const kills = () => heatBox({ apart: true, heat: state.data.heat, who: teamName(), scope: `${title(state.data.map)} ${here().side}, every match we have`,
-  more: !team().us && h("button", { type: "button", class: "clear", id: "all-kills", onclick: () => go({ view: "opponents", open: "1", tab: "heat", half: here().side, tell: "", match: "" }) }, "See every kill") });
 
 function paint(board, open) {
   const drawn = drawMap({
@@ -83,7 +79,7 @@ function timeline(open) {
 
 const seenIn = ({ earlier }) => `${earlier.matches}/${plural(earlier.of_matches, "match", "matches")}`;
 const result = (tell) => h("span", { class: `verdict ${tone(tell.verdict)}` }, tell.later.of ? title(tell.verdict) : "No newer rounds");
-export const later = (tell) => (tell.later.matches === 1 ? `the ${tell.later.from} match` : `${tell.later.matches} matches since ${tell.later.from}`);
+const later = (tell) => (tell.later.matches === 1 ? `the ${tell.later.from} match` : `${tell.later.matches} matches since ${tell.later.from}`);
 
 /** The map with every habit beside it, the one to plan for first at the top, so the numbers on the map can be read without scrolling. */
 function overview(map) {
@@ -91,16 +87,15 @@ function overview(map) {
   const group = (words, some) => some.length > 0 && [h("h3", { class: "group" }, words), ...some.map(row)];
   const by = (...verdicts) => rest.filter((t) => verdicts.includes(t.verdict));
   return [
-    earlier.rounds === 0 ? thin() : !tells.length && box("No habit stands out here", h("p", {}, nothing())),
-    !tells.length ? map : h("div", { class: "beside" }, map, box(us ? "How predictable are we?" : "Their habits",
-      !first && h("p", { class: "sub" }, "None is sure enough to plan for first."),
-      first && group(us ? "Most reliable" : "Plan for this first", [first]), group("Held up", by("held up")), group("Less often now", by("faded")), group("Do not count on yet", by("not tested yet", "thin evidence"))))];
+    earlier.rounds === 0 ? thin() : !tells.length && box("No habits", h("p", {}, nothing())),
+    !tells.length ? map : h("div", { class: "beside" }, map, box(us ? "Our habits" : "Habits",
+      first && group(us ? "Most readable" : "Plan first", [first]), group("Held up", by("held up")), group("Faded", by("faded")), group("Untested", by("not tested yet", "thin evidence"))))];
 }
 
 /** What we can say about a team with no earlier match on this map. */
-export function known() {
+function known() {
   const map = title(state.data.map), pooled = state.data.any_map;
-  if (!(state.data.tells ?? state.data.habits).length) {
+  if (!state.data.tells.length) {
     return pooled.matches_elsewhere
       ? `only that we found no habit that stands out in ${plural(pooled.matches_elsewhere, "earlier match", "earlier matches")} on other maps.`
       : `nothing yet. We have no earlier match from ${teamName()} on another map.`;
@@ -120,27 +115,20 @@ const FEW_ROUNDS = 30;
 const nothing = () => `We found no habit that stands out in ${plural(state.data.earlier.rounds, "earlier round")} here.`
   + (state.data.earlier.rounds < FEW_ROUNDS ? " With so few rounds, there may be some we cannot see yet." : "");
 
-export function coverage() {
-  const { earlier, checked } = state.data;
-  return points(
-    earlier.rounds > 0 && ["Found in", `${plural(earlier.matches, "earlier match", "earlier matches")} on ${title(state.data.map)} (${plural(earlier.rounds, "round")}).`],
-    earlier.rounds > 0 && ["Checked in", `${plural(checked.matches, "newer match", "newer matches")} (${plural(checked.rounds, "round")}, from ${checked.from}).`],
-    (state.data.tells ?? state.data.habits).some((t) => t.any_map) && ["On any map", "means it counts their matches on every map."]);
+/** What the words and counts mean, and which matches they come from. */
+function reading() {
+  const { earlier, checked, tells } = state.data, league = state.all.league;
+  return howTo(
+    ["Big count:", `rounds where they did it, in ${plural(earlier.matches, "older match", "older matches")} here (${plural(earlier.rounds, "round")}).`],
+    ["Later:", `the same count in ${plural(checked.matches, "newer match", "newer matches")} (${plural(checked.rounds, "round")}, from ${checked.from}).`],
+    ["Held up:", "kept at least 7/10 of its earlier rate, and beat other teams."],
+    ["Faded:", "we could test it, and it did not hold up."],
+    tells.some((t) => t.any_map) && ["Any map:", "counts their matches on every map."],
+    league && ["A lead, not a promise:", `${league.held_up}/${league.tested} listed habits held up across the league.`]);
 }
-
-function caution() {
-  const league = state.all.league;
-  return state.data.tells.length > 0 && h("p", { class: "caution" }, h("b", {}, "A lead, not a promise."), league && ` Across the league, ${league.held_up}/${league.tested} listed habits held up.`);
-}
-
-const reading = () => howTo(
-  ["Big count:", "rounds where they did it, in older matches."],
-  ["Repeated later:", "the same count in their newest matches."],
-  ["Held up:", "kept at least 7/10 of its earlier rate, and beat other teams."],
-  ["Faded:", "we could test it, and it did not hold up."]);
 
 /** Whether it happened again in the newer matches, the thing a coach most needs to know. */
-const repeated = (tell) => h("p", { class: "again" }, tell.later.of ? ["Repeated later: ", h("b", {}, of(tell.later)), " "] : "", result(tell));
+const repeated = (tell) => h("p", { class: "again" }, tell.later.of ? ["Later ", h("b", {}, of(tell.later)), " "] : "", result(tell));
 
 function row(tell) {
   return h("button", { class: `tell ${look(tell)}`, ...lights(tell), onclick: () => openTell(tell.number) },
@@ -167,20 +155,20 @@ function one(tell) {
         onclick: () => openTell(t.number),
       }, chip(t))),
       h("button", { onclick: () => openTell(step(1)), "aria-label": "Next habit" }, "→")),
-    h("div", { class: "claim" }, face(tell.agent), h("h2", { tabindex: -1 }, claim(tell))),
+    h("div", { class: "claim" }, face(tell.agent), h("div", {}, h("h2", { tabindex: -1 }, name(tell)), h("p", { class: "muted" }, setting(tell)))),
     h("div", { class: "halves" },
       half("Earlier", tell.earlier, "earlier", `${tell.basis}, seen in ${seenIn(tell)}`),
       half(`In ${later(tell)}`, tell.later, "later", tell.basis, result(tell))),
     h("div", { class: "advice-box" }, h("p", { class: "label" }, adviceLabel()), h("p", { class: "advice" }, namedFor(tell, tell.counter)),
-      tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try this in What If?")));
+      tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try in What If?")));
 }
 
 function more(tell) {
   const [patches, ...care] = tell.notes;
-  return box("Good to know", points(
+  return box("Notes", points(
     ["Other teams", `do this in ${of(tell.others)} ${tell.basis.replace(/ on /, " with ")}.`],
     tell.same_spot && ["Same spot:", `${of(tell.same_spot)} newer rounds were within 2 m of an earlier one.`],
-    ["Still lost:", `${teamName()} did this and lost the round ${of(tell.lost)} times. That does not show why.`]),
+    ["Still lost:", `${teamName()} did this and lost the round ${of(tell.lost)} times.`]),
   h("ul", { class: "notes" }, care.map((n) => h("li", { class: "care" }, title(n))), h("li", {}, title(patches))));
 }
 
@@ -190,8 +178,7 @@ function rounds(tell) {
     smallMap(r.map, state.all.pictures[r.map], state.all.shapes[r.map], r.spots),
     h("p", {}, h("b", {}, `Round ${r.round}`), h("span", {}, r.won ? "Won" : "Lost")),
     h("p", { class: "muted" }, r.did ? "Did it" : "Did not"));
-  return box("Every round behind the count",
-    points(["Rounds:", `every one where ${teamName()} could have done it, newest match first.`], ["Dots:", `where it was ${tell.group === "weapon" ? "seen" : "cast from"}.`]),
+  return box("Every round",
     matches.map((list, i) => {
       const { date, opponent, map, part } = list[0], did = list.filter((r) => r.did).length;
       const more = h("details", { class: "match", open: i < 1 },

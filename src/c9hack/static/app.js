@@ -7,7 +7,6 @@ import * as dashboard from "./dashboard.js";
 import * as prep from "./prep.js";
 import * as report from "./report.js";
 import { CLEAR, FILTERS, START, VIEWS, go, here, league, onChange, screen, state, team } from "./state.js";
-import { HEAT } from "./kills.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
 import * as whatif from "./whatif.js";
@@ -16,14 +15,13 @@ import * as signin from "./signin.js";
 const $ = (id) => document.getElementById(id);
 const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
-const KILLS = ["team", "map", "of", "who", "half", "rounds"]; // what the heat map counts
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
-  prep: HABITS, us: HABITS, report: ["report", HABITS[1]], dashboard: ["dashboard", []],
+  prep: HABITS, us: HABITS, report: ["report", HABITS[1]], dashboard: ["dashboard", MATCHUP],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
   whatif: ["board", [...MATCHUP, "board", "when", "wide"]],
 };
-const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match", ...KILLS]] : now.open ? ["opponent", KILLS] : ["opponents", []]);
+const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match"]] : now.open ? ["opponent", ["team"]] : ["opponents", []]);
 let asked = 0;
 let shown = ""; // the view on screen
 
@@ -33,7 +31,7 @@ function problem({ problem: kind, title: what, fix, suggest }) {
     fix && (suggest ? h("p", {}, fix) : h("pre", {}, fix)),
     suggest && h("button", { onclick: () => go({ ...CLEAR, map: suggest.map, side: suggest.side }) }, `Show ${title(suggest.map)} ${suggest.side}`),
     kind === "not held" && h("button", { onclick: () => go({ view: "opponents", open: "", match: "" }) }, "See every team"),
-    kind === "not read" && h("button", { onclick: () => go({ ...CLEAR, ...HEAT, ...START, view: here().view, us: "", open: "" }) }, `Back to ${league(START.league)?.name}`),
+    kind === "not read" && h("button", { onclick: () => go({ ...CLEAR, ...START, view: here().view, us: "", open: "" }) }, `Back to ${league(START.league)?.name}`),
     kind === "no rounds" && !suggest && h("button", { onclick: () => go({ ...CLEAR, ...START, us: "" }) }, "Back to the start")));
 }
 
@@ -43,16 +41,15 @@ const option = (value, text, chosen) => h("option", { value, selected: chosen },
 function openTab(view) {
   const now = here(), us = view === "us" || (view === "report" && now.us) ? "1" : "";
   // A match to check against belongs to one team, so it does not cross over.
-  return go({ view, us, tell: "", zone: "", open: "", match: "", ...HEAT, ...(us !== now.us && { check: "" }) });
+  return go({ view, us, tell: "", zone: "", open: "", match: "", ...(us !== now.us && { check: "" }) });
 }
 
 function fillChoices() {
   const now = here(), us = now.us === "1", focused = document.activeElement?.closest("#tabs button")?.dataset.view;
   const teams = state.all?.teams ?? [];
-  $("league-label").hidden = now.view === "dashboard"; // the Dashboard has its own choice of team
+  $("league-label").hidden = false;
   $("league").replaceChildren(...state.leagues.map((x) => option(x.id, x.read ? x.name : `${x.name} (not read yet)`, x.id === now.league)));
-  const about = league(now.league), notes = about && now.view !== "dashboard" && [about.id !== START.league && !["opponents"].includes(now.view) && `Only ${about.name}. Teams are compared with others in this league and season.`,
-    about.low_rate && "Positions were recorded once a second here, so places are less precise."].filter(Boolean);
+  const about = league(now.league), notes = about && [about.low_rate && "Positions recorded once a second: less precise."].filter(Boolean);
   $("league-note").hidden = !notes?.length || !state.all;
   $("league-note").textContent = notes ? notes.join(" ") : "";
   $("tabs").replaceChildren(...Object.entries(VIEWS).filter(([id]) => id !== "us" || !state.all || teams.some((t) => t.us)).map(([id, words]) => h("button", {
@@ -68,7 +65,7 @@ function fillChoices() {
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
-  $("choice").hidden = !state.all || ["dashboard", "opponents"].includes(now.view); // these two are not about one map and side
+  $("choice").hidden = !state.all || now.view === "opponents"; // not about one map and side
   if (now.view !== "opponents") opponents.leave();
 }
 

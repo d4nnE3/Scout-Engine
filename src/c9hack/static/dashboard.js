@@ -1,90 +1,41 @@
-// The first page: how Cloud9 is doing. Every match is a card, oldest on the left.
-import { box, h, meter, plural, tile, title } from "./dom.js";
-import { openLeague } from "./league.js";
-import { openMatch, openTeam, outcome } from "./opponents.js";
-import { CLEAR, go, here, screen, state } from "./state.js";
+// The first page: one number from each of the other pages, for the match-up chosen at the top. Every tile opens its page.
+import { face, h, of, title, tone } from "./dom.js";
+import { smallMap } from "./map.js";
+import { openTeam } from "./opponents.js";
+import { name } from "./prep.js";
+import { go, here, mapKit, namedFor, screen, state, team, tellPlace } from "./state.js";
 
-const THIN = 2; // a map played this often or less says very little, so it is drawn faintly
-const percent = (n, of) => `${n}/${of} (${Math.round((100 * n) / of)}%)`;
-const short = (date) => date.replace(/, \d{4}$/, "");
+const bar = (n, all) => h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${all ? (100 * n) / all : 0}%` }));
+const open = (view) => () => go({ view, us: view === "us" ? "1" : "", tell: "", zone: "", open: "", match: "" });
+
+const tile = (kind, words, act, ...rest) => h("button", { type: "button", class: `card tile-${kind} dash-tile`, onclick: act }, h("h2", {}, words), rest);
+/** One count, what it counts, and a bar when it is a share worth seeing. */
+const stat = (n, all, words) => [h("span", { class: "big" }, `${n}/${all}`), h("p", {}, words), bar(n, all)];
+const none = (words) => h("p", { class: "muted" }, words);
+const VERDICT = { "held up": "Held up", faded: "Faded" };
+const later = (t) => t.later.of > 0 && h("p", { class: "again" }, "Later ", h("b", {}, of(t.later)), " ", h("span", { class: `verdict ${tone(t.verdict)}` }, VERDICT[t.verdict] ?? "Untested"));
+const what = (t) => h("div", { class: "who" }, face(t.agent), h("div", {}, h("h3", {}, name(t)), h("p", {}, `${t.zone ? tellPlace(t) : "Any map"}, ${t.when}`)));
+
+function prep(t) {
+  if (!t) return tile("prep", "Prep", open("prep"), none("No habit stands out here."));
+  const { map, picture, shape } = mapKit();
+  return tile("prep", "Prep", open("prep"), h("div", { class: "dash-prep" },
+    h("div", {}, what(t), h("span", { class: "big" }, of(t.earlier)), h("p", {}, t.basis), later(t), t.doubt && h("p", { class: "doubt" }, t.doubt)),
+    t.zone && smallMap(map, picture, shape, t.spots)),
+  h("p", { class: "advice" }, namedFor(t, t.counter)));
+}
 
 export function render() {
-  const { data } = state;
-  if (!data.team) {
-    screen.replaceChildren(h("div", { class: "page" }, h("section", { class: "problem" }, h("h2", {}, "No Cloud9 matches here yet."),
-      h("p", {}, "The matches we have read do not include a Cloud9 team."), h("button", { onclick: () => go({ view: "opponents" }) }, "See every team"))));
-    return;
-  }
-  const { record: r, covers } = data;
-  screen.replaceChildren(h("div", { class: "page" },
-    whichTeam(),
-    box("Match by match", h("p", { class: "sub" }, `${data.team.name} won `, h("b", {}, `${r.won}/${r.played} matches`), ` (${Math.round((100 * r.won) / r.played)}%) and `, h("b", {}, `${r.maps_won}/${r.maps} maps`), `. ${covers.events}, ${covers.from} to ${covers.to}.`),
-      h("div", { class: "season" }, data.matches.toReversed().map(match)), h("p", { class: "muted", id: "season-says" }, `Oldest on the left. Wins sit high, losses sit low. Match data up to ${data.data_until}.`)),
-    (data.since.length > 0 || data.covered > 0) && since(data),
-    box("Rounds won by side", sides(data.sides)),
-    box("Maps, most played first", maps(data.maps)),
-    box("Toughest opponents", tough(data.tough)),
-    box("Upcoming events", events(data.events, data.past_events))));
-  const strip = screen.querySelector(".season"); // a long season is wider than the page, so open it at the newest matches
-  if (strip.scrollWidth > strip.clientWidth) {
-    strip.scrollLeft = strip.scrollWidth;
-    document.getElementById("season-says").append(" Scroll left for older matches.");
-  }
-}
-
-/** Cloud9 has two teams. They are never added together, so this page shows one at a time. */
-const whichTeam = () => h("div", { class: "choices home-team", role: "group", "aria-label": "Cloud9 team" }, state.leagues.filter((x) => x.home).map((x) => h("button", {
-  type: "button", id: `home-${x.id}`, "aria-pressed": String(x.id === here().league), onclick: async () => { await openLeague(x.id, { view: "dashboard" }); document.getElementById(`home-${x.id}`)?.focus(); },
-}, h("b", {}, x.home), `, ${x.name}`)));
-
-/** Results a person typed in, for matches we have no rounds for. Kept apart, so they never look like part of the totals. */
-const since = (data) => box("Since the match data ends",
-  h("p", { class: "muted" }, "Added by hand. Not part of any total, habit or chance."),
-  data.covered > 0 && h("p", { class: "muted" }, `${plural(data.covered, "score")} in results.toml left out, dated on or before ${data.data_until}, when the match data ends.`),
-  h("ul", { class: "coming" }, data.since.map((m) => h("li", {}, h("b", {}, m.date),
-    h("div", {}, h("p", {}, h("b", {}, `${m.maps_won === m.maps_lost ? "Drew" : m.maps_won > m.maps_lost ? "Won" : "Lost"} ${m.maps_won}-${m.maps_lost}`), ` vs ${m.opponent}. ${m.event}`),
-      h("p", { class: "muted" }, `${m.maps.map((g) => `${title(g.map)} ${g.score}-${g.against}`).join(", ")}. `, h("a", { href: m.source, target: "_blank", rel: "noreferrer" }, "Source"))),
-    h("span", { class: "tag" }, "Score only")))));
-
-const mapList = (m) => h("span", { class: "scores" }, m.maps.map((g) => h("span", { class: g.won ? "won" : null }, title(g.map), h("b", {}, `${g.score}-${g.against}`))));
-const kind = (m) => (m.won == null ? "even" : m.won ? "won" : "lost");
-
-function match(m) {
-  return h("button", { type: "button", class: `card season-card ${kind(m)}`, onclick: () => openMatch(m, m.opponent.id) },
-    h("span", { class: "muted" }, `${short(m.date)}, ${m.stage}`), tile(m.opponent.initials), h("h4", {}, m.opponent.name),
-    h("span", { class: "big" }, `${m.maps_won}-${m.maps_lost}`), h("span", { class: "tag" }, outcome(m)), mapList(m));
-}
-
-function maps(list) {
-  const thin = list.some((m) => m.played <= THIN);
-  return [h("ul", { class: "map-rows" }, list.map((m) => h("li", { class: m.played <= THIN ? "thin" : null },
-    h("b", {}, title(m.map)), meter(m.won, m.played), h("span", {}, `${m.won}/${m.played} won`)))),
-  h("p", { class: "muted" }, "One box is one map played. Filled means won.", thin && ` Faint rows have only 1 or ${THIN} maps, too few to judge.`)];
-}
-
-/** Both bars run from no rounds to every round on that side, so they can be compared. */
-const sides = (found) => ["attack", "defense"].map((side) => h("div", { class: "side-row" }, h("b", {}, title(side)),
-  h("span", {}, `${percent(found[side].rounds, found[side].of)} rounds`),
-  h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${(100 * found[side].rounds) / found[side].of}%` }))));
-
-function events(list, past) {
-  if (!list.length) return [h("p", {}, past ? `No upcoming events. ${plural(past, "event")} in the file ${past === 1 ? "is" : "are"} in the past.` : "No events added yet."), h("p", { class: "muted" }, "Add one in src/c9hack/library/events.toml, then reload this page.")];
-  return h("ul", { class: "coming" }, list.map((e) => h("li", {}, h("b", {}, e.date), h("div", {}, h("p", {}, e.event, e.opponent && ` vs ${e.opponent}`),
-    h("p", { class: "muted" }, h("a", { href: e.source, target: "_blank", rel: "noreferrer" }, "Source"))),
-  e.team && !state.all.teams.find((t) => t.id === e.team)?.us && h("button", { type: "button", class: "back", onclick: () => prepare(e.team) }, "Prep"))));
-}
-
-function prepare(team) {
-  return go({ ...CLEAR, view: "prep", team, us: "", map: state.all.teams.find((t) => t.id === team).maps[0].map });
-}
-
-function tough(list) {
-  if (!list.length) return h("p", {}, "Nobody has beaten them in the matches we have.");
-  return [h("ul", { class: "tough" }, list.map(({ opponent, lost, of, matches }) => {
-      const m = matches.find((x) => x.won === false);
-      return h("li", {}, tile(opponent.initials), h("div", {},
-        h("p", {}, h("b", {}, opponent.name), " ", h("span", { class: "outcome lost" }, of > 1 ? `Lost ${lost}/${of} matches` : `Lost ${m.maps_won}-${m.maps_lost}`)),
-        h("p", { class: "muted" }, `${short(m.date)}: ${m.maps.map((g) => `${title(g.map)} ${g.score}-${g.against}`).join(", ")}`)),
-      h("button", { type: "button", class: "back", "aria-label": `${of > 1 ? "Open team" : "Open match"}, ${opponent.name}`, onclick: () => (of > 1 ? openTeam(opponent.id) : openMatch(m, opponent.id)) }, of > 1 ? "Open team" : "Open match"));
-    })), h("p", { class: "muted" }, "Heaviest loss first: by matches, then maps, then rounds.")];
+  const { opponents: o, prep: habit, utility: u, operator: gun, whatif: board, report: first, us, ours } = state.data, met = o.met.length;
+  screen.replaceChildren(h("div", { class: "dash" }, prep(habit),
+    tile("opponents", "Opponents", () => openTeam(team().id), stat(o.record.won, o.record.played, "matches won"),
+      ours && none(met ? `${ours} beat them ${o.met.filter((m) => m.won === false).length}/${met}` : `Never met ${ours}`)),
+    tile("utility", "Utility", open("utility"), u ? stat(u.n, u.of, `rounds cast from ${u.place}`) : none("No utility seen here.")),
+    tile("operator", "Operator", open("operator"), stat(gun.n, gun.of, "rounds with an Operator"),
+      gun.holder && h("div", { class: "who small" }, face(gun.holder.agent), h("p", {}, `${gun.holder.player} ${gun.holder.n}/${gun.n}`))),
+    tile("whatif", "What If?", open("whatif"), stat(board.n, board.of, board.theirs ? "rounds won against them" : `rounds won by the ${here().side === "attack" ? "defense" : "attack"}, all teams`)),
+    tile("report", "Report", open("report"), first.earlier ? stat(first.earlier.n, first.earlier.of, "first kills") : none("No kills here yet."),
+      first.others && none(`Other teams ${first.others.n}/${first.others.of}`)),
+    ours && tile("us", "Us", open("us"), us ? h("div", { class: "dash-us" }, what(us), h("div", {}, h("span", { class: "big" }, of(us.earlier)), h("p", {}, us.basis), later(us)))
+      : none(`No ${here().side} habit of ours stands out on ${title(state.data.map)}.`))));
 }

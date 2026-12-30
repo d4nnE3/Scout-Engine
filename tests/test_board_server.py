@@ -33,7 +33,6 @@ def test_a_board_is_counted_from_its_address(answers):
     assert (empty["rounds"], empty["scope"], empty["matched"]) == (30, "opponent", [])
     assert (one["rounds"], one["ignored"], one["matched"]) == (24, [], ["their Viper Toxic screen from B Site"])
     assert (one["events"]["win"]["k"], one["events"]["win"]["n"], one["events"]["win"]["normal"]["n"]) == (24, 24, 30)
-    assert (empty["heat"]["rounds"], one["heat"]["rounds"]) == (30, 24)  # the heat map is about the same rounds
     json.dumps(one)  # the page gets it as JSON
 
 

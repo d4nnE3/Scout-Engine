@@ -14,14 +14,15 @@ shows up to five habits: where, when, in how many rounds, and what to try agains
 matches, then checked against the team's newest ones, so the coach can see which held up and which are not tested yet.
 
 **Features**
-- **Dashboard and Opponents:** Cloud9's results, and every team's record, matches, kills and heat maps
+- **Dashboard:** the one number that matters most from each page, for the chosen match-up
+- **Opponents:** every team's record, matches and kills
 - **Maps a coach can read:** the minimaps, agent portraits and place names players already know
 - **Prep:** habits marked on the map and on the round clock, each with its count, whether it held up, and every round behind it
-- **Heat maps:** where a team casts from, gets kills and dies, on Prep, Utility and What If
+- **Kill map:** where a team gets kills and dies, on Prep
 - **Utility:** where and when each ability is cast from, with placed devices first
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and forward or deep over time
-- **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there
-- **Report:** what we saw, what it may mean and what to try, ready to print for the room
+- **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there. A button suggests a setup from spots we counted, by past wins, or with AI if you add your own key
+- **Report:** one button for the evidence, what it may mean and a game plan, ready to print for the room
 - **Us:** the same check on Cloud9, to see how predictable we are
 - **Eight leagues and seasons:** each compared only with itself. The What If board can add last season, if the coach asks
 - **Filters:** player, agent, patch, usual five agents, ability and weapon

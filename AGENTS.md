@@ -18,11 +18,16 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 6. Say "cast from", never "landed at". The data has no landing locations.
 7. Do not invent data. Placeholder values must be visibly labelled as placeholders.
 8. A probability must come from counted rounds, with its count beside it. AI never makes one up.
-9. The only AI is the "AI Coaching Report" button on the Report page, which the owner asked for late on Dec 25, 2026. All AI calls go through `src/c9hack/ai.py`,
-   only when the coach presses it. It may send counts and rates with map, agent, ability and place names: never raw events, database rows, dates, coordinates, or player
-   or team names. Never store, log or send the API key to the page. The report without AI is always there. Do not add AI notes or AI anywhere else: the owner took those out.
-   Every report's sentences, ours or the AI's, name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`).
-10. Every page is one centered column of boxes, one under another (`dom.js`: `box`), with no large banner of numbers on top: the owner took those out. Name a box for its purpose, not "Heat map: ...". Only Prep and Utility put two boxes side by side: the map, with the list it is read against (`.beside`). The owner asked for both, so keep it that way. One topic in each box. Longer explanations go at the end of the page, and "How to read this" is its own box there (`dom.js`: `howTo`). Warnings about thin data stay beside the count they are about.
+9. AI has two buttons, both asked for by the owner: "Generate report" on Report, and "Suggest setup" on What If (Dec 27, 2026). The service is Google's Gemini. All AI calls go through `src/c9hack/ai.py`,
+   only when the coach presses one. It may send counts and rates with map, agent, ability and place names: never raw events, database rows, dates, coordinates, or player
+   or team names. Never store, log or send the API key to the page. The data's license forbids AI tools that train on it, and Google trains on what free keys send: the README says a key from a project with billing on is needed,
+   and so does the page once a key is set. Keep `"store": false`. Without a key each button gives our own version, labelled as not AI, and the page never asks for a key: the owner runs it that way (Dec 29, 2026). Do not add AI notes or AI anywhere else: the owner took those out.
+   Every report's sentences, ours or the AI's, name evidence by ID and never hold a number (`analysis/report.py`: `check`, then `finish`). The AI may only pick spots we counted, by ID (`analysis/suggest.py`).
+10. Every page is one centered column of boxes, one under another (`dom.js`: `box`), with no large banner of numbers on top: the owner took those out. The Dashboard is the exception: a grid of tiles, one number from each other page.
+   Prep and Utility put two boxes side by side: the map, with the list it is read against (`.beside`). The owner asked for that, so keep it. What If has exactly two boxes, Setup and Info. Report shows only its button until it is pressed, then three boxes.
+   Headings are one or two words. Keep other text short, and do not show the same thing on two pages: only Prep has a kill map. One topic in each box. Longer explanations go in "Guide", its own closed box at the end of the page (`dom.js`: `howTo`).
+   Warnings about thin data stay beside the count they are about.
+11. A counter says exactly what to do: who does what, in which order, then what to do instead (`library/counters.toml`). Never only an idea, such as "plan a way around it".
 
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.
@@ -64,7 +69,7 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 - VCT Americas 2025 positions are sampled at 1 Hz, so they are less precise.
 - `seen` holds the squares each living player was in, by part of the round, up to and including the event that won it. `rounds.ended` is when that was.
 - Every `/api/` address needs a session (`signin.py`). Sign-in is on `/session`, `/sign-in`, `/sign-up`, `/demo` and `/sign-out`, which must never answer with match data.
-- What If shows a board's own rate only where `board-test.json` (made by `build`) says it beat the normal rate. Do not loosen that rule or tune on the newest matches.
+- What If shows a board's own rate only where `board-test.json` (made by `build`) says it beat the normal rate. Everywhere else the count in similar rounds is the large number, with the normal rate small beside it. Do not loosen that rule or tune on the newest matches.
 - Buy levels in NA 2026 are the one exception: its newest matches had been seen, so `BUYS_BY_VOTE` holds what the seven other leagues decided. `scripts/check_buys.py` works it out again.
 - IDs are strings. Join on IDs, never on names.
 
@@ -83,5 +88,5 @@ Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.
 from this computer only), shown in its own Chrome or Edge window by `window.py`, and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
 Check screens in Safari as well as Chrome: it ignores CSS filters inside an SVG (use the ones in `index.html`) and will not shrink a grid column of `1fr` below its picture.
 Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
-may edit are in `src/c9hack/library/` (counters, zone names, events and results). Add packages with `uv add`, dev tools with `uv add --dev`.
+may edit are in `src/c9hack/library/` (counters and zone names). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

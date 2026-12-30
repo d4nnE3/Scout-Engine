@@ -86,22 +86,6 @@ def left_out(db: duckdb.DuckDBPyConnection, names: list[str]) -> list[dict]:
     return [{"date": day(at), "title": title, "why": why} for at, title, why in rows if set(title.split(" vs ")) & set(names)]
 
 
-def tough(matches: list[dict]) -> list[dict]:
-    """Opponents who beat this team, hardest first: most matches lost, then most maps behind, then most rounds behind."""
-    met: dict[str, list[dict]] = defaultdict(list)
-    for match in matches:
-        met[match["opponent"]["id"]].append(match)
-
-    def behind(found: list[dict]) -> tuple:
-        lost = [m for m in found if m["won"] is False]
-        maps = [m for match in found for m in match["maps"]]
-        return (-len(lost), sum(m["maps_won"] - m["maps_lost"] for m in found), sum(m["score"] - m["against"] for m in maps))
-
-    beaten_by = [found for found in met.values() if any(m["won"] is False for m in found)]
-    return [{"opponent": found[0]["opponent"], "lost": sum(m["won"] is False for m in found), "of": len(found), "matches": found}
-            for found in sorted(beaten_by, key=behind)]
-
-
 def event_words(events: list[str]) -> str:
     """'Game Changers NA - Split 1 2026' and '... Split 2 2026' become 'Game Changers NA 2026 (Split 1, Split 2)'."""
     grouped: dict[str, list[str]] = {}
@@ -123,22 +107,6 @@ def everything(db: duckdb.DuckDBPyConnection) -> dict:
     first, last, n = db.execute("SELECT min(scheduled_start), max(scheduled_start), count(*) FROM matches WHERE used").fetchone()
     events = [e for (e,) in db.execute("SELECT event FROM matches WHERE used GROUP BY 1 ORDER BY min(scheduled_start)").fetchall()]
     return {"events": event_words(events), "from": first and day(first), "to": last and day(last), "matches": n}
-
-
-def dashboard(db: duckdb.DuckDBPyConnection) -> dict:
-    """How Cloud9 is doing. The two Cloud9 teams are never added together, so this is the one we have matches for."""
-    names = team_names(db)
-    ours = [t for t in names if t in OUR_TEAMS]
-    newest = db.execute("SELECT max(scheduled_start) FROM matches WHERE used").fetchone()[0]
-    until = f"{newest:%B} {newest.day}, {newest.year}" if newest else None
-    if not ours:
-        return {"team": None, "data_until": until, "newest": newest and newest.date()}
-    found = results(db, ours[0])
-    return {
-        "team": {"id": ours[0], "name": names[ours[0]][0]}, "data_until": until, "newest": newest and newest.date(), "covers": covers(found), "record": tally(found),
-        "maps": by_map(found), "sides": sides(db, ours[0]), "tough": tough(found), "matches": found,
-        "left_out": left_out(db, names[ours[0]]),
-    }
 
 
 def _head(team: str, names: list[str]) -> dict:

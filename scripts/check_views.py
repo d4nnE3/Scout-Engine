@@ -13,7 +13,6 @@ from c9hack.analysis import kills, tells
 from c9hack.analysis.abilities import GROUP_OF
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters
-from c9hack.analysis.kills import heat
 from c9hack.analysis.operator import operator
 from c9hack.analysis.utility import utility
 from c9hack.analysis.zones import CELL_CM, load_zones
@@ -112,15 +111,11 @@ def check(league: str, part: int) -> tuple[list, int, int]:
             some = [r for r in mine if fits(r) and (not who or (*r, who) in there)]
             each = [f for r in some for f in fights[team, *r] if who in ("", f[0])]
             k, d, f = (sum(e[1] == "kill" for e in each), sum(e[1] == "death" for e in each), sum(e[1] == "kill" and e[2] for e in each))
-            page = heat(db, team, map_name, who=who, side=SIDE[side], rounds=kind)
-            got, want = (page["rounds"], page["total"], len(page["events"])), (len(some), {"kills": k, "deaths": d, "first": f, "kd": round(k / d, 2) if d else None}, k + d)
+            page = kills.spots([db], [(*r, team) for r in kills.rounds_for(db, team, map_name, side=SIDE[side], rounds=kind)], who=who)
+            got, want = (page["rounds"], *(page[x]["n"] for x in ("kills", "deaths", "first"))), (len([r for r in mine if fits(r)]), k, d, f)
             checked += 1
             if got != want:
                 wrong.append((team, map_name, side, "heat", kind, who, got, want))
-            # The heat map on Prep, Utility and What If counts a list of rounds with a query of its own.
-            small = kills.spots([db], [(*r, team) for r in kills.rounds_for(db, team, map_name, side=SIDE[side], rounds=kind)], who=who)
-            if (got := tuple(small[x]["n"] for x in ("kills", "deaths", "first"))) != (k, d, f):
-                wrong.append((team, map_name, side, "small heat", kind, who, got, (k, d, f)))
         found = utility(db, team, side, map_name, Filters())
         got = {a["id"]: a["rounds"] for g in found["groups"] for a in g["abilities"]}
         want = {a: len(r) for (t, m, s, a), r in used.items() if (t, m, s) == (team, map_name, side)}

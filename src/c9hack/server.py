@@ -1,7 +1,7 @@
 """The local web app: a small server from Python's standard library, reachable only from this computer.
 
-It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is the AI
-coaching report: only when the coach presses its button, `ai.py` sends counts and rates with no team or player names in them.
+It answers questions from `derived/matches.duckdb` and serves the page. Match data never leaves the computer. The one exception is the two AI
+buttons, on Report and What If: only when the coach presses one, `ai.py` sends counts and rates with no team or player names in them.
 """
 
 import json
@@ -11,7 +11,6 @@ import threading
 import traceback
 from collections import Counter
 from collections.abc import Callable
-from datetime import date
 from functools import cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,16 +22,16 @@ from urllib.parse import parse_qs, urlsplit
 import duckdb
 
 from c9hack import ai, signin, window
-from c9hack.analysis import board, board_test, library, places, record, report, screen, tells, whatif
+from c9hack.analysis import board, board_test, library, places, record, report, screen, suggest, tells, whatif
 from c9hack.analysis.economy import timeline
-from c9hack.analysis.filters import Filters, choose, options
-from c9hack.analysis.kills import CHOICES, RAW, busiest, heat, rounds_for, spots
+from c9hack.analysis.filters import Filters, options
+from c9hack.analysis.kills import rounds_for, spots
 from c9hack.analysis.operator import operator
 from c9hack.analysis.shapes import areas, cast_squares, ground_of, map_shape
 from c9hack.analysis.utility import utility
-from c9hack.analysis.wording import nice, player_name
+from c9hack.analysis.wording import WHEN, nice, player_name
 from c9hack.analysis.zones import CELL_CM, Zones, load_zones
-from c9hack.config import APP_NAME, DERIVED, DataMissing, data_dir
+from c9hack.config import APP_NAME, DERIVED, OUR_TEAMS, DataMissing, data_dir
 from c9hack.pipeline.leagues import BY_ID, DEFAULT, LEAGUES, League
 from c9hack.pipeline.store import open_store
 
@@ -43,6 +42,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
 QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board"}  # what the page may ask
+AI_BUTTONS = {"/api/report": "ai_report", "/api/suggest": "suggest"}  # what a press may ask, by POST only
 SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
 
 
@@ -123,17 +123,17 @@ class Answers:
         found = screen.prep(db, team, side, map_name, asked.get("check") or None)
         if not found:
             self.no_rounds(asked)
-        return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}), self.maps["names"].get(map_name, {}))
+        return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}), self.maps["names"].get(map_name, {}), self.maps["places"].get(map_name, []))
 
     def prep(self, asked: dict[str, str]) -> dict:
         """The habits, and where the same team gets kills and dies on this map and side."""
         found, team = self.find_habits(asked), asked["team"]
         return {**found, "heat": self.where([(*r, team) for r in rounds_for(self.ready(), team, asked["map"], side=asked["side"])], asked["map"])}
 
-    def where(self, rounds: list[tuple[str, int, str]], map_name: str, older: duckdb.DuckDBPyConnection | None = None, **only: str) -> dict:
+    def where(self, rounds: list[tuple[str, int, str]], map_name: str) -> dict:
         """The heat map of some rounds. A spot off the floor is looked up among every square, so each answer is kept."""
         owner = self.owner.get(map_name, {})
-        return spots([db for db in (self.ready(), older) if db], rounds, cache(lambda x, y: places.at(owner, x, y)) if owner else None, **only)
+        return spots([self.ready()], rounds, cache(lambda x, y: places.at(owner, x, y)) if owner else None)
 
     def brief(self, asked: dict[str, str]) -> tuple[dict, list[dict], dict[str, str]]:
         """What a report is written from: the Prep answer, the numbered evidence, and the names behind its stand-ins."""
@@ -147,32 +147,39 @@ class Answers:
         return found["name"], found["us"]
 
     def report(self, asked: dict[str, str]) -> dict:
-        """The coaching report from our own counts, and what would be sent if the coach asked for one with AI."""
-        found, facts, names = self.brief(asked)
-        name, us = self.about(found["team"])
-        return {**{k: found[k] for k in ("map", "earlier", "checked", "any_map")},
-                "habits": [{k: t[k] for k in ("number", "zone", "place", "any_map")} | {"name": " ".join(filter(None, [t["agent"], t["action"]]))} for t in found["tells"]],
-                "sections": report.finish(report.write(facts, asked["side"], us), facts, names, name),
-                "ai": {"model": ai.MODEL, "sends": sending([report.message(facts, found["map"], asked["side"], us)])}}
+        """What the Report page knows before its button is pressed: the match-up, and what would be sent."""
+        found, facts, _ = self.brief(asked)
+        _, us = self.about(found["team"])
+        return {"map": found["map"], "earlier": found["earlier"], "ai": {"sends": sending(report.SYSTEM, report.SCHEMA, [report.message(facts, found["map"], asked["side"], us)]) if ai.ready() else None}}
 
     def ai_report(self, asked: dict[str, str]) -> dict:
-        """The same report written by AI. The lock is let go before asking, so the rest of the app still works meanwhile."""
+        """The three sections, written by AI. When it cannot, they come from our own rules, with the reason. The lock is let go before asking,
+        so the rest of the app still works meanwhile."""
         with self.lock:
             found, facts, names = self.brief(asked)
             name, us = self.about(found["team"])
-        words, sent = report.message(facts, found["map"], asked["side"], us), []
+        sent = []
+        written, why = self.with_ai(report.message(facts, found["map"], asked["side"], us), lambda words: ai.ask(report.SYSTEM, words, report.SCHEMA),
+                                    lambda answer: report.check(answer, facts, names), sent)
+        return {"sections": report.finish(written or report.write(facts, asked["side"], us), facts, names, name), "by": "ai" if written else "app", "why": why,
+                "sent": sending(report.SYSTEM, report.SCHEMA, sent) if sent else None}
 
-        def ask(messages: list[dict]) -> object:
-            sent.append(messages[0]["content"])
-            return ai.ask(report.SYSTEM, messages, report.SCHEMA)
+    @staticmethod
+    def with_ai(words: str, ask: Callable[[str], object], check: Callable[[object], list[str]], sent: list[str]) -> tuple[object, str]:
+        """The AI's answer, or None and why there is none. `sent` is filled with every message that left this computer."""
+        def send(message: str) -> object:
+            sent.append(message)
+            try:
+                return ask(message)
+            except ai.NotSent:
+                sent.pop()
+                raise
 
         try:
-            written, _, wrong = report.with_ai(facts, names, words, ask)
+            written, _, wrong = report.tries(words, send, check)
         except ai.NoAnswer as error:
-            return {"sections": None, "why": str(error), "sent": None if isinstance(error, ai.NotSent) else sending(sent)}
-        if not written:
-            return {"sections": None, "why": f"The AI's report did not pass our checks, twice. The last problem: {wrong[0]}", "sent": sending(sent)}
-        return {"sections": report.finish(written, facts, names, name), "why": "", "sent": sending(sent)}
+            return None, str(error)
+        return written, "" if written else f"The AI's answer did not pass our checks, twice. The last problem: {wrong[0]}"
 
     def area(self, map_name: str) -> Callable[[float, float], str] | None:
         return places.site_of(places.listed().get(map_name, []))
@@ -229,13 +236,29 @@ class Answers:
     def board(self, asked: dict[str, str]) -> dict:
         """One What If board. `side` is the opponent's, as everywhere else."""
         on = self.set_up(asked)
-        found, some = on.answer(on.pieces, on.part)
-        called = self.keep(("names", on.wide), lambda: board.team_names(on.db, on.older))
+        found, _ = on.answer(on.pieces, on.part)
         return {"map": on.map, "wide": {"on": on.wide, "can": bool(self.last_season()), "name": BY_ID[self.league.wider].name if self.league.wider else None},
                 "agents": self.keep(("agents", on.map, on.team, on.side), lambda: board.agents(on.db, on.map, on.team, on.side)),
-                "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found,
-                "examples": whatif.examples(on.rounds, some.rounds, on.side, called), "habits": self.habits_for(asked, on.part, on.pieces),
-                "heat": self.where([(game, number, on.rounds.teams[i][on.side]) for i, (_, game, number) in enumerate(on.rounds.keys) if some.rounds >> i & 1], on.map, on.older)}
+                "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found}
+
+    def suggest(self, asked: dict[str, str]) -> dict:
+        """Places for our side on a What If board. The AI picks from spots we counted. When it cannot, the counts pick, and the page says so."""
+        with self.lock:
+            on = self.set_up(asked)
+            found, five, pools = suggest.options(on.rounds, on.side, on.team, on.part, on.pieces)
+            counted = suggest.by_count(on.rounds, on.side, on.part, pools, found, on.pieces, five)
+            pool = pools[0]
+            habits = [f"{' '.join(filter(None, [t['agent'], t['action']]))} from {t['place']}: {t['earlier']['rounds']}/{t['earlier']['of']} {t['basis']}"
+                      for t in self.habits_for(asked, on.part) if t["zone"] and t["verdict"] != "faded"]
+            won = on.rounds.has.get((board.OTHER[on.side], "won"), 0)
+        told = {"near": pool != on.rounds.reached[on.part], "rounds": {"won": (pool & won).bit_count(), "of": pool.bit_count()}}
+        if not counted:
+            return {**told, "picks": [], "by": "app", "why": "Nothing to add, or too few rounds to say.", "sent": None}
+        place, sent = on.called.__getitem__, []
+        words = suggest.message(found, on.pieces, five, on.map, on.side, WHEN[on.part], habits, place)
+        written, why = self.with_ai(words, lambda words: ai.ask(suggest.SYSTEM, words, suggest.SCHEMA, "LOW"), lambda answer: suggest.check(answer, found, on.pieces, place), sent)
+        picks = [(found[int(p["id"][1:]) - 1], p["job"]) for p in written["picks"]] if written else counted
+        return {**told, "picks": suggest.finish(picks, place), "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None}
 
     def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
         """The opponent's habits in this part of the round, those on the board first."""
@@ -250,13 +273,7 @@ class Answers:
         return sorted(({k: v for k, v in t.items() if k not in ("evidence", "spots", "notes")} for t in rows), key=lambda t: (not t["on_board"], t["number"]))
 
     def utility(self, asked: dict[str, str]) -> dict:
-        def view(db: duckdb.DuckDBPyConnection, where: tuple, filters: Filters) -> dict:
-            """The heat map follows every filter but the ability, because an ability has no kills of its own."""
-            turns, (team, _, map_name) = choose(db, *where, filters), where
-            rounds = db.execute("SELECT game_id, round FROM turns WHERE list_contains(?, turn) ORDER BY turn", [turns]).fetchall()
-            return {**utility(db, *where, filters), "heat": self.where([(*r, team) for r in rounds], map_name, who=filters.player, agent=filters.agent)}
-
-        return self.browse(asked, view)
+        return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
 
     def operator(self, asked: dict[str, str]) -> dict:
         weapon = asked.get("weapon") or WEAPONS[0]
@@ -289,49 +306,43 @@ class Answers:
                           asked.get("agent", ""), asked.get("ability", ""))
         return {"map": where[2], "options": can, **view(db, where, filters)}
 
-    def dashboard(self, _: dict[str, str]) -> dict:
-        db = self.ready()
+    def dashboard(self, asked: dict[str, str]) -> dict:
+        """One number from each of the other pages, for the match-up chosen at the top."""
+        found, facts, _ = self.brief(asked)
+        db, where = self.db, self.choice(asked)
+        team, side, map_name = where
+        results, ours = record.results(db, team), next((t for t in screen.choices(db) if t["us"]), None)
+        casts, held = utility(db, *where, Filters()), operator(db, *where, WEAPONS[0], Filters())
+        busy: dict[int, set] = {}
+        for *_, turn, _, zone in casts["casts"]:
+            busy.setdefault(zone, set()).add(turn)
+        busy.pop(0, None)  # a cast off the map's floor has no zone
+        zone = min(busy, key=lambda z: (-len(busy[z]), z), default=None)
+        holders = Counter()
+        for x in (x for m in held["matches"] for x in m["holders"]):
+            holders[x["player"], x["agent"]] += x["rounds"]
+        empty, _ = self.set_up({k: asked.get(k, "") for k in ("team", "side", "map")}).answer([], board.PARTS[0])
+        first = {f["part"]: {"n": f["n"], "of": f["of"]} for f in facts if f.get("kind") == "first"}
         try:
-            ours = library.OUR_NAMES[self.league is not DEFAULT]
-            coming, past = library.events(date.today(), ours)
-            found = record.dashboard(db)
-            since, covered = library.results(ours, found.pop("newest", None))
-        except (ValueError, TypeError) as error:
-            raise bad_file(error) from error
-        ids = {name.casefold(): team for team, names in record.team_names(db).items() for name in names}
-        return {**found, "past_events": past, "covered": covered, "since": [
-            {"date": record.day(r["date"]), "event": r["event"], "source": r["source"], "opponent": r["opponent"],
-             "maps": [{"map": m.lower(), "score": us, "against": them} for m, us, them in r["maps"]],
-             "maps_won": (won := sum(us > them for _, us, them in r["maps"])), "maps_lost": len(r["maps"]) - won} for r in since], "events": [
-            {"date": record.day(e["date"]), "event": e["event"], "source": e["source"], "opponent": e.get("opponent"),
-             "team": ids.get(e.get("opponent", "").casefold())} for e in coming]}
+            mine = self.find_habits({**asked, "team": ours["id"], "check": ""})["tells"] if ours and team not in OUR_TEAMS else []
+        except Problem:
+            mine = []  # we never played this side here
+        return {
+            "map": map_name, "opponents": {"record": record.tally(results), "met": [{k: m[k] for k in ("won", "maps_won", "maps_lost")} for m in results if m["opponent"]["us"]]},
+            "prep": brief_habit(found["tells"]), "utility": zone and {"place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
+            "operator": {"n": held["held"], "of": held["rounds"], "holder": holders and dict(zip(("player", "agent"), min(holders, key=lambda h: (-holders[h], h)), strict=True)) | {"n": max(holders.values())}},
+            "whatif": {"n": empty["events"]["win"]["k"], "of": empty["events"]["win"]["n"], "theirs": empty["scope"] == "opponent"},
+            "report": first, "us": brief_habit(mine), "ours": ours and ours["name"]}
 
     def opponents(self, _: dict[str, str]) -> dict:
         db = self.ready()
         return {"teams": record.opponents(db), "covers": record.everything(db)}
 
     def opponent(self, asked: dict[str, str]) -> dict:
-        found = record.opponent(self.ready(), asked.get("team", "")) or self.not_held("team")
-        return {**found, "heat": self.heat(asked, found["id"], [m["map"] for m in found["maps"]])}
+        return record.opponent(self.ready(), asked.get("team", "")) or self.not_held("team")
 
     def match(self, asked: dict[str, str]) -> dict:
-        """The heat map is about the team chosen on it, or the one this page was opened from, or whichever is not ours."""
-        found = record.match(self.ready(), asked.get("match", "")) or self.not_held("match")
-        teams = [t["id"] for t in sorted(found["teams"], key=lambda t: t["us"])]
-        team = next((t for t in (asked.get("of"), asked.get("team")) if t in teams), teams[0])
-        return {**found, "heat": self.heat(asked, team, [g["map"] for g in found["games"]], found["id"])}
-
-    def heat(self, asked: dict[str, str], team: str, maps: list[str], series: str = "") -> dict:
-        """Kills and deaths for one team on one map. A choice that does not exist here falls back to everything."""
-        map_name = asked["map"] if asked.get("map") in maps else maps[0]
-        rounds, side = asked.get("rounds", ""), asked.get("half", "")
-        rounds = rounds if rounds in CHOICES or (series and rounds.isdigit()) else ""
-        choice = team, map_name, series, asked.get("who", ""), side if side in RAW else ""
-        found = heat(self.ready(), *choice, rounds)
-        if rounds.isdigit() and int(rounds) not in found["numbers"]:
-            found = heat(self.ready(), *choice, "")  # this map had no such round
-        owner = self.owner.get(map_name, {})
-        return {**found, "places": busiest(found["events"], lambda x, y: places.at(owner, x, y)) if owner else {}}
+        return record.match(self.ready(), asked.get("match", "")) or self.not_held("match")
 
     @staticmethod
     def not_held(what: str) -> NoReturn:
@@ -356,10 +367,16 @@ class Answers:
                       suggest={"team": team, "map": other["maps"][0]["map"], "side": asked["side"]} if other else None)
 
 
-def sending(messages: list[str]) -> dict:
+def sending(system: str, schema: dict, messages: list[str], thinking: str = "MEDIUM") -> dict:
     """What goes to the AI service, laid out for the coach to read. Each message is one try."""
-    whole = ai.request(report.SYSTEM, [], report.SCHEMA)
-    return {"instructions": whole.pop("system"), "messages": messages, "settings": json.dumps({k: v for k, v in whole.items() if k != "messages"}, indent=1)}
+    whole = ai.request(system, "", schema, thinking)
+    return {"model": ai.MODEL, "instructions": system, "messages": messages,
+            "settings": json.dumps({k: v for k, v in whole.items() if k not in ("systemInstruction", "contents")}, indent=1)}
+
+
+def brief_habit(habits: list[dict]) -> dict | None:
+    """The first habit of a list, for the Dashboard: the one to plan for, when there is one."""
+    return {k: habits[0][k] for k in ("number", "first", "agent", "action", "player", "place", "zone", "when", "basis", "earlier", "later", "verdict", "counter", "moved", "spots", "doubt")} if habits else None
 
 
 def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
@@ -382,14 +399,25 @@ def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
     }, owner
 
 
-def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[int, str]) -> dict:
-    """Name each habit for where its own casts came from. A name a person typed for the zone wins.
+def elsewhere(counter: str, place: str | None, known: list[dict]) -> str:
+    """The same counter, with "another site" named, when the habit's place belongs to one site of this map."""
+    areas = {p["area"] for p in known if p["name"] in (place or "").split(" / ")}
+    sites = sorted(p["area"] for p in known if p["name"] == f"{p['area']} Site")
+    if len(areas) != 1 or not areas < set(sites):
+        return counter
+    return counter.replace("another site", " or ".join(f"{s} Site" for s in sites if s not in areas))
+
+
+def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[int, str], known: list[dict] = ()) -> dict:
+    """Name each habit for where its own casts came from. A name a person typed for the zone wins. `known` is the map's named places.
 
     Two zones can lie in one named place. If one habit would then have the same name twice, each gets its zone's own name from `unique`.
     """
     for tell in found["tells"]:
         early = [[x, y] for x, y, later in tell["spots"] if not later]
-        tell["place"] = tell["zone"] and (typed.get(tell["zone"]) or places.of_spots(owner, early))
+        spoken = places.of_spots(owner, early)
+        tell["place"] = tell["zone"] and (typed.get(tell["zone"]) or spoken)
+        tell["counter"] = elsewhere(tell["counter"], tell["zone"] and spoken, known)
         for went in tell["moved"]:
             went["place"] = typed.get(went["zone"]) or places.of_spots(owner, went.pop("spots"))
         spots = [tell, *tell["moved"]]
@@ -449,9 +477,9 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 return self.sign(url.path, body)
             if url.path.startswith("/api/") and self.who() is None:
                 return self.tell(HTTPStatus.UNAUTHORIZED, SIGNED_OUT)
-            if url.path != "/api/report":
+            if url.path not in AI_BUTTONS:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
-            self.answer(url.query, lambda asked: answers.of(asked.get("league", "")).ai_report(asked))
+            self.answer(url.query, lambda asked: getattr(answers.of(asked.get("league", "")), AI_BUTTONS[url.path])(asked))
 
         def token(self) -> str:
             return signin.token_in(self.headers.get("Cookie", ""), self.server.server_port)

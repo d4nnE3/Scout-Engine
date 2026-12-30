@@ -3,10 +3,12 @@
 Reads the feeds with check_build.py and check_kills.py, and keeps each round as plain sets, so none of the app's queries or matching is used.
 It shares three things with the app: the zone shapes, the names and points of places, and the list of abilities that count.
 The site of a plant is worked out another way: the app takes the nearest site in a straight line, and this one by walking.
+Checks the suggested setups the same way: which rounds are closest to the board, and the count of every pick.
 Also times the answers. Run after `c9hack build`: uv run python scripts/check_board.py [league] [boards]
 """
 
 import json
+import os
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -130,8 +132,8 @@ def given_up(pieces: list[dict], levels: list[int], names: dict[int, str]) -> li
                 continue
         whose = "their" if p["theirs"] else "our"
         thing, start = f"{whose} {call(p['agent'])}", int(p["kind"] == "c" and not p["zone"])
-        said = {"b": [f"{whose} buy level: {p['agent'].lower()}"], "s": [f"where {thing} was seen", thing], "o": [f"{thing}'s Operator", thing] if p["agent"] else [f"{whose} Operator"],
-                "a": [thing], "h": [f"where {whose} Operator was seen", f"{whose} Operator"], "c": [f"where {thing} {call(p['ability'])} came from", f"{thing} {call(p['ability'])}", thing]}[p["kind"]]
+        said = {"b": [f"{whose} buy level: {p['agent'].lower()}"], "s": [f"{thing}'s spot", thing], "o": [f"{thing}'s Operator", thing] if p["agent"] else [f"{whose} Operator"],
+                "a": [thing], "h": [f"{whose} Operator's spot", f"{whose} Operator"], "c": [f"{thing} {call(p['ability'])}'s spot", f"{thing} {call(p['ability'])}", thing]}[p["kind"]]
         if level > start:
             out.append(said[level - 1])
     return list(dict.fromkeys(out))
@@ -187,6 +189,49 @@ def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part:
                 "casts": [x for *_, x in sorted(casts, key=lambda c: (round(c[0], 12), c[1]))[:5]]}}
 
 
+def suggested(rounds: list[dict], team: str, side: str, pieces: list[dict], part: str, now: set[str], got: dict) -> str:
+    """What is wrong with a suggested setup, or nothing."""
+    ours, points = FLIP[side], []
+    for r in (r for r in rounds if STARTS[part] == 0 or r["ended"] > STARTS[part]):
+        met = {"team"} if r["sides"][side]["team"] == team and r["series"] in now else set()  # last season never counts as this opponent
+        for p in pieces:
+            for level in range({"b": 1, "a": 1, "s": 2, "c": 3, "h": 2, "o": 2 if p["agent"] else 1}[p["kind"]]):
+                if (p["kind"] != "c" or level or p["zone"]) and holds(r, p, level, part, side):
+                    # Two pieces can ask for the same thing, such as one agent being played. That is one point.
+                    asks = {"b": ["buy"], "a": ["played"], "s": ["seen", "played"], "c": ["cast", "did", "played"], "h": ["held", "gun"], "o": ["gun", "played"]}[p["kind"]][level]
+                    what = {"played": (p["agent"],), "did": (p["agent"], p["ability"]), "gun": (p["agent"],), "buy": (p["agent"],)}.get(asks, (p["agent"], p["ability"], p["zone"]))
+                    met.add((p["theirs"], asks, *what))
+        points.append((len(met), r))
+    mine = [p for p in pieces if not p["theirs"] and p["agent"] and p["kind"] != "b"]
+    chosen, placed = {p["agent"] for p in mine}, {p["agent"]: p["zone"] for p in mine if p["kind"] == "s"}
+    pools = [[r["sides"][ours] | {"won": r["winner"] == r["sides"][ours]["team"]} for n, r in points if n >= least] for least in sorted({n for n, _ in points}, reverse=True)]
+
+    def places_of(pool: list[dict], agent: str) -> bool:
+        return max(Counter(s for t in pool for s in t["seen"] if s[:2] == (agent, part) and s[2]).values(), default=0) >= 10
+
+    for i, pool in enumerate(pools):
+        fives = Counter(frozenset(t["played"]) for t in pool if chosen <= t["played"])
+        five = sorted(min(fives.items(), key=lambda kv: (-kv[1], sorted(kv[0])))[0]) if fives else []
+        often = [a for a, _ in sorted(Counter(a for t in pool for a in t["played"]).items(), key=lambda kv: (-kv[1], kv[0])) if a not in chosen][:10] if len(chosen) < 5 else []
+        if len(five) == 5 and all(a in placed or (a in chosen or a in often) and places_of(pool, a) for a in five):
+            break
+    if got["rounds"] != {"won": sum(t["won"] for t in pool), "of": len(pool)}:
+        return f"closest rounds: app {got['rounds']}, recount {len(pool)}"
+    stands = placed | {p["agent"]: p["zone"] for p in got["picks"] if p["kind"] == "s"}
+    for p in got["picks"]:
+        key = (p["agent"], part, p["zone"]) if p["kind"] == "s" else (p["agent"], p["ability"], part, p["zone"])
+        counts = []
+        for some in pools[i + 1:] if p["wider"] else [pool]:
+            did = [t for t in some if key in t["seen" if p["kind"] == "s" else "cast"]]
+            if p["kind"] == "s" or sum((p["agent"], part, stands[p["agent"]]) in t["seen"] for t in did) >= 10:
+                counts.append((sum(t["won"] for t in did), len(did)))
+        if (p["won"], p["of"]) not in counts or p["of"] < 10:
+            return f"{key}: app {p['won']}/{p['of']}, recount {counts}"
+    if len(stands) > 5 or len({(p["kind"], p["agent"]) for p in got["picks"]}) < len(got["picks"]):
+        return "more than five agents, or one agent twice"
+    return ""
+
+
 def make(rounds: list[dict], pick: Random, zones: list[int], size: int, buys: bool = False) -> tuple[str, str, str, list[dict]]:
     """A board: mostly things that really happened together in one round, sometimes a stray place."""
     part = pick.choice(PARTS)
@@ -222,6 +267,7 @@ def make(rounds: list[dict], pick: Random, zones: list[int], size: int, buys: bo
 
 
 def main() -> None:
+    os.environ.pop("GEMINI_API_KEY", None)  # the suggestions here are the app's own, so nothing is ever sent
     league, count = sys.argv[1] if len(sys.argv) > 1 else "gc-na-2026", int(sys.argv[2]) if len(sys.argv) > 2 else 200
     app = Answers(league=BY_ID[league])
     app.ready()
@@ -250,6 +296,11 @@ def main() -> None:
         for key, value in want.items():
             if got[key] != value:
                 wrong.append((asked, key, "app", got[key], "recount", value))
+        setup = app.suggest(asked)
+        if bad := suggested(pool, team, side, pieces, part, now, setup):
+            wrong.append((asked, "suggestion", bad))
+        kinds["suggested agents"] += sum(p["kind"] == "s" for p in setup["picks"])
+        kinds["suggested abilities"] += sum(p["kind"] == "c" for p in setup["picks"])
         kinds[f"{len(pieces)} pieces"] += 1
         kinds["like those tested"] += got["covered"]
         kinds["loosened"] += bool(want["ignored"])

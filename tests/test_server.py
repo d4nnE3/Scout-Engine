@@ -169,28 +169,6 @@ def test_a_team_or_match_we_do_not_have_is_explained(ask, monkeypatch, path, wha
     assert status == 404 and json.loads(body)["title"] == f"We do not have this {what}."
 
 
-def test_the_dashboard_links_an_event_to_a_team_by_any_of_its_names(own_library, monkeypatch, tmp_path):
-    (own_library / "events.toml").write_text(
-        '[[event]]\ndate = 2099-01-02\nevent = "Final"\nopponent = "old NAME"\nsource = "https://example.com"\n'
-        '[[event]]\ndate = 2099-01-01\nevent = "Semi"\nsource = "https://example.com"\n')
-    (own_library / "results.toml").write_text("")
-    answers = server.Answers(tmp_path)
-    monkeypatch.setattr(answers, "ready", lambda: None)
-    monkeypatch.setattr(server.record, "team_names", lambda db: {"7": ["New name", "Old name"]})
-    monkeypatch.setattr(server.record, "dashboard", lambda db: {})
-    assert [(e["date"], e["opponent"], e["team"]) for e in answers.dashboard({})["events"]] == [
-        ("Jan 1, 2099", None, None), ("Jan 2, 2099", "old NAME", "7")]
-
-
-def test_a_mistake_in_the_events_file_reaches_the_page(own_library, monkeypatch, tmp_path):
-    (own_library / "events.toml").write_text("[[event]\n")
-    answers = server.Answers(tmp_path)
-    monkeypatch.setattr(answers, "ready", lambda: None)
-    with pytest.raises(server.Problem) as problem:
-        answers.dashboard({})
-    assert problem.value.body["problem"] == "bad file"
-
-
 def test_the_operator_view_shows_the_match_asked_for_or_the_newest(monkeypatch, tmp_path):
     answers, asked = server.Answers(tmp_path), {"team": "1", "map": "haven", "side": "attack"}
     monkeypatch.setattr(answers, "browse", lambda asked, view: view(None, ("1", "attacker", "haven"), server.Filters()))
@@ -225,22 +203,3 @@ def test_an_event_belongs_to_one_league_at_most():
     from c9hack.pipeline.leagues import LEAGUES
     events = ["Game Changers NA - Split 1 2026", "Game Changers NA - Split 1 2025", "VCT Americas - Kickoff 2025", "Game Changers Championship - 2025"]
     assert [[x.id for x in LEAGUES if x.has(e)] for e in events] == [["gc-na-2026"], ["gc-na-2025"], ["vct-americas-2025"], []]
-
-
-@pytest.mark.parametrize(("asked", "used"), [
-    ({"map": "haven", "rounds": "5", "half": "attack"}, ("haven", "m", "", "attack", "5")),
-    ({"map": "nowhere", "rounds": "best", "half": "left", "who": "7"}, ("lotus", "m", "7", "", ""))])
-def test_a_mistyped_heat_map_choice_falls_back_to_everything(monkeypatch, tmp_path, asked, used):
-    answers, seen = server.Answers(tmp_path), []
-    monkeypatch.setattr(answers, "ready", lambda: None)
-    monkeypatch.setattr(server, "heat", lambda db, team, *rest: seen.append(rest) or {"events": [], "numbers": [5]})
-    answers.heat(asked, "1", ["lotus", "haven"], "m")
-    assert seen == [used]
-
-
-def test_a_round_this_map_did_not_have_falls_back_to_every_round(monkeypatch, tmp_path):
-    answers, seen = server.Answers(tmp_path), []
-    monkeypatch.setattr(answers, "ready", lambda: None)
-    monkeypatch.setattr(server, "heat", lambda *asked: seen.append(asked[-1]) or {"events": [], "numbers": [1, 2]})
-    answers.heat({"rounds": "99"}, "1", ["lotus"], "m")
-    assert seen == ["99", ""]

@@ -38,14 +38,13 @@ export function render(enter) {
     h("h2", {}, account ? "Sign in" : "Create your account"),
     h("label", { for: "name" }, "Username"), name,
     h("label", { for: "password" }, "Password"), password,
-    !account && h("p", { id: "password-rule", class: "muted" }, "At least 8 characters. It stays on this computer."),
+    !account && h("p", { id: "password-rule", class: "muted" }, "At least 8 characters."),
     h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => { password.type = e.target.checked ? "text" : "password"; } }), "Show password"),
     submit,
     account && h("details", {}, h("summary", { class: "lively" }, "Forgot the password?"), h("p", { class: "muted" }, "Delete derived/account.json in the app's folder, then reload this page to make a new account.")));
-  const demo = h("div", { class: "demo" }, h("button", { type: "button", id: "demo", onclick: (e) => come("/demo", {}, e.currentTarget) }, "Open the demo"),
-    h("p", { class: "muted" }, "No account needed. It has every view and all the matches."));
+  const demo = h("div", { class: "demo" }, h("button", { type: "button", id: "demo", onclick: (e) => come("/demo", {}, e.currentTarget) }, "Open the demo"));
   const or = h("p", { class: "or" }, h("span", {}, "or"));
-  screen.replaceChildren(h("section", { class: "sign-in", "aria-label": "Sign in" }, h("p", { class: "name" }, "SCOUT ENGINE"), h("p", { class: "muted" }, "Find an opponent's habits, and see which ones hold up."),
+  screen.replaceChildren(h("section", { class: "sign-in", "aria-label": "Sign in" }, h("p", { class: "name" }, "SCOUT ENGINE"),
     says, account ? [form, or, demo] : [demo, or, form]));
   screen.setAttribute("aria-busy", "false");
   (account ? name : demo.firstChild).focus();

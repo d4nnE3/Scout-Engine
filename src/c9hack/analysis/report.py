@@ -470,13 +470,13 @@ def message(facts: list[dict], map_name: str, side: str, us: bool) -> str:
     }, ensure_ascii=False, indent=1)
 
 
-def with_ai(facts: list[dict], names: dict[str, str], first: str, ask: Callable[[list[dict]], object]) -> tuple[dict | None, list[str], list[str]]:
-    """The AI's report if it passes the check within its tries, every message sent, and what was wrong with the last try."""
+def tries(first: str, ask: Callable[[str], object], check: Callable[[object], list[str]]) -> tuple[object, list[str], list[str]]:
+    """The AI's answer if it passes the check within its tries, every message sent, and what was wrong with the last try."""
     sent: list[str] = []
     wrong: list[str] = []
     for _ in range(TRIES):
-        sent.append(first if not wrong else f"{first}\n\nAn earlier try was rejected. Write the report again without these mistakes:\n- " + "\n- ".join(wrong))
-        found = ask([{"role": "user", "content": sent[-1]}])
-        if not (wrong := check(found, facts, names)):
+        sent.append(first if not wrong else f"{first}\n\nAn earlier try was rejected. Write it again without these mistakes:\n- " + "\n- ".join(wrong))
+        found = ask(sent[-1])
+        if not (wrong := check(found)):
             return found, sent, []
     return None, sent, wrong

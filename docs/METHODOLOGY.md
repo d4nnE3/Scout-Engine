@@ -77,7 +77,7 @@ side: when the team attacks, the reader is defending. Beside each one we
 show how often the team did this and still lost the round. That does not show why they lost.
 
 **The map** is Riot's minimap, placed with the game's own scale numbers. As a check, 95% to 99% of the squares where players
-stood fall on each picture's floor. The report's small map uses our own outline instead: every 1.5 m square where any player was seen. For drawing only, each zone
+stood fall on each picture's floor. For drawing only, each zone
 is stretched to fill the floor around it. Counting uses the zones as first made. "Attackers start" and "Defenders start" are the middle of every team's
 stored start position.
 
@@ -125,11 +125,12 @@ the habits in the match against Cloud9.
   the line from one start area to the other, and cut them into thirds. So "forward" means further forward than two thirds of
   all teams' spots. It is not a distance, and it means less on Fracture, where attackers can come from both ends.
 
-**The Dashboard and Opponents pages** count every match we could use, and name the events and dates they cover.
+**The Dashboard** shows one number from each other page, for the chosen opponent, map and side. Each comes from that page's own count, so the two always agree.
+
+**The Opponents pages** count every match we could use, and name the events and dates they cover.
 - A match is won by the team that won more of its maps. With level maps it counts as neither won nor lost.
 - The two Cloud9 teams are never added together. A team that changed its name stays one team, and its old name is shown.
 - Matches GRID marked invalid are listed under "Not counted", never in a total.
-- "Toughest opponents" have beaten Cloud9, heaviest loss first: by matches, then maps, then rounds. It is not a rating.
 
 **The economy chart** in the Operator view shows one match. A team's loadout is divided by five, because the feed gives a team
 total and every round we use has five players a side. It is the value of what they carry when the round goes live, not money.
@@ -145,9 +146,7 @@ second half starts later. We find it by the first switch of sides. Rounds marked
 - K/D is kills divided by deaths. With no deaths it says so, because there is no ratio.
 - GRID names no weapon for some kills. We say "not named" and do not guess.
 - Shading counts what happened within 4.5 m. Full strength needs at least 5, so two or three kills never look like a hot spot.
-- Prep, Utility and What If show the same kind of map for the rounds they are about. Prep uses every match on that map and side.
-  Utility follows the player, agent, patch and line-up chosen, but not the ability, because an ability has no kills of its own.
-  What If uses the similar rounds, from start to end. When those come from the whole league, it follows whichever team is on their side.
+- Only Prep has this map. It uses every match on that map and side.
 
 **The utility heat map** counts, for each spot, the rounds with a cast within 4.5 m. Several casts in one round count once.
 
@@ -168,7 +167,7 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
   counted on every map is only something to watch for if the team holds one less than most on this map and side.
 - Tests hold these sentences to the same rules: no evidence that is not there, no number of its own in digits or in words ("twice", "every round"), and no claim the data
   cannot show ("landed", "bought", "caused").
-- The AI version, asked for with a button, gets the same evidence list and must pass the same check. If it fails, it gets one more try, then ours stays. Digits, sources and IDs are
+- The AI version, written by Gemini when the coach presses the button, gets the same evidence list and must pass the same check. If it fails, it gets one more try, then the page shows ours and says why. Digits, sources and IDs are
   checked fully. Words are checked against a list, so an unusual phrase could slip through, and no check can judge whether the AI's reading is wise. That is why it is labelled as AI's.
 
 **The What If board** finds past rounds that look like a situation the coach sets up, and says what happened in them.
@@ -178,13 +177,22 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
 - A round can match a part only if it was still being played when that part began.
 - We want 20 rounds. We try this opponent, then the whole league. With too few, we drop one condition at a time and try both again, in this order: where an agent was
   seen, buy level, Operator, where an ability was cast from, that it was cast, that the agent was played. Within a kind, the piece placed last goes
-  first. The page lists what was matched and what was ignored.
+  first. The page lists what was too rare and so ignored.
 - Each result shows its count, its matches, a 95% range, and the normal rate: every team's rounds on that map and side that got that far. A site is counted out of
   plants, and a next cast out of rounds with that agent. With fewer than 10 rounds there is no rate, only the count.
 - A plant counts for the nearest of the map's sites, and only if it came before the round was won. Plants are counted over the whole round, so after 40 s the
   spike is often down already. The page says so.
 - Small samples are pulled toward the normal rate: (count + m x normal) / (rounds + m). Older matches chose m for each result.
 - "Our side" is whoever played this opponent in those rounds, mostly not Cloud9.
+
+**Suggested setups** are spots we counted, never spots the AI made up.
+- For each agent our side played, we list the zones it was seen in and its ability casts, in the closest rounds, with how many of those rounds that side won. A spot needs at least 10 rounds.
+- The closest rounds: every round on that map and side gets a point for this opponent, and one for each different thing a placed piece asks for (the agent is played, the ability is cast, it is in
+  that place, the buy level, the Operator). We take the rounds with the most points, and add the next most alike until the usual five all have a counted spot. So every piece counts, even when no round has them all.
+- The AI picks from that list by ID and says what each agent does. It never sees a team or player name, and may not write a number. A program checks the IDs, one place for each agent, five agents at most, and the wording.
+- Without the AI, we take the five agents played together most, each where that side did best, by the low end of the 95% Wilson interval.
+  Then each agent gets one ability, picked the same way, if it was cast in 10 rounds in which that agent also stood in its spot. When the closest rounds have too few, less similar ones are used, and the card says so.
+- A spot with more wins is not proven to be why they won. We have not tested whether a suggested setup wins more.
 
 **Does the board predict anything?** Mostly not, and the page says so. We fixed the method first. Then the oldest 80% of Game Changers NA 2026 matches
 made the estimates and the newest 17 matches scored them, once, against the normal rate. Lower Brier scores are better:
@@ -194,12 +202,12 @@ made the estimates and the newest 17 matches scored them, once, against the norm
 | What they cast next | Before it starts | 0.5499 | 0.5633 | -0.0134 (-0.0230 to -0.0041) |
 | Who wins | 20 to 40 s | 0.2474 | 0.2480 | -0.0006 (-0.0011 to -0.0002) |
 
-- For everything else (who wins in the other parts, plants, site, next kill, later casts) the board did no better. There the page shows the normal rate
-  and says the board did not help. From a 20 to 40 s board, it was slightly worse at predicting the next casts.
+- For everything else (who wins in the other parts, plants, site, next kill, later casts) the board did no better. There the page shows the count in similar
+  rounds, with the normal rate beside it, and says that counts do not predict. From a 20 to 40 s board, it was slightly worse at predicting the next casts.
 - The second row passes our rule but is too small to matter. With 19 results tested, one that small could also be luck.
 - **What the test did not try.** Its boards were small: one ability of theirs, alone or with one of their agents, or one or two of their pieces with one of our agents, all in a
   place. It never tried our abilities, only our pieces, one of their agents alone, more pieces, any kind of Operator, a piece with no place, buy levels mixed with agents or abilities, or an empty
-  board. For those the page says "not tested" and shows both counts.
+  board. Those get the same treatment: a count, never a rate of the board's own.
 - **Buy levels on their own do predict something.** They had a test of their own, with a method fixed before any score was seen: boards with their buy level, ours, or both.
   In four of the seven leagues other than NA 2026, they beat the normal rate for who wins (up to 40 s) and for who gets the first kill:
 
@@ -223,15 +231,14 @@ made the estimates and the newest 17 matches scored them, once, against the norm
 - A coach may add 2025 matches. They only ever join the whole league, never this opponent. With them on, the board beats the normal rate for one result: the site,
   after 40 s (0.5362 against 0.5793). It no longer does for next casts. We first wrote that 2025 improved those too. That was wrong: each version had been scored on
   its own five casts, and on the same casts 2025 makes them slightly worse.
-- Every other league has its own test, and the page shows what helped there. Japan and Korea were tested on only 3 matches each, so the page
-  warns that it may be luck. A board beat the normal rate for nothing in Korea.
+- Every other league has its own test, and the page shows what helped there. Japan and Korea were tested on only 3 matches each, so
+  luck could explain what helped there. A board beat the normal rate for nothing in Korea.
 - Rounds in one match are alike, so the ranges come from redrawing whole matches.
 - These rounds looked alike. That never shows that a setup won or lost them.
 
 **Leagues and seasons** each have their own database, zones and "other teams". Nothing is added across them, unless a coach adds 2025 on the What If board: a Brazilian team
 is compared with Brazilian teams only. Everything starts on Game Changers NA 2026, and its numbers are the same with or
 without the others. VCT Americas 2025 positions were recorded once a second, so its places are less precise.
-Scores in `results.toml` are typed in by a person, marked "Score only", and never part of a total.
 
 **Limits.** Cast positions, not landing spots. Operator positions come from event samples, not a
 continuous track. The feed does not say when a gun changes hands, so we follow a round-start holder

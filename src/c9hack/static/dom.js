@@ -54,4 +54,4 @@ export const points = (...lines) => h("ul", { class: "points" }, lines.filter(Bo
 /** How to read a view: a box of its own at the end of the page, closed until asked for. It stays open while the choices change, because every choice redraws the page. */
 let reading = false;
 export const howTo = (...lines) => h("details", { class: "panel how-to", open: reading, ontoggle: (e) => { reading = e.target.open; } },
-  h("summary", { class: "lively" }, "How to read this"), points(...lines));
+  h("summary", { class: "lively" }, "Guide"), points(...lines));

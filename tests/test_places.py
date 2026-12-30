@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from c9hack import server
 from c9hack.analysis import places
 
 
@@ -90,11 +91,10 @@ def test_every_map_has_its_picture():
 
 
 def test_two_zones_in_one_place_keep_their_own_names():
-    from c9hack import server
     owner = {(0, 0): "C Lobby", (1, 0): "C Lobby", (9, 0): "A Site"}
 
     def habit(other):
-        return {"tells": [{"zone": 10, "spots": [[10, 10, False]], "moved": [{"zone": 7, "spots": other}]}]}
+        return {"tells": [{"zone": 10, "counter": "Go.", "spots": [[10, 10, False]], "moved": [{"zone": 7, "spots": other}]}]}
 
     unique = {10: "C Lobby (map top)", 7: "C Lobby (map bottom)"}
     same, apart, typed = (server.name_habits(habit(spots), owner, named, unique)["tells"][0] for spots, named in
@@ -114,3 +114,10 @@ def test_a_plant_belongs_to_the_nearest_site_not_the_nearest_place():
 def test_every_map_lists_its_sites():
     for name, found in places.listed().items():
         assert {p["area"] for p in found if p["name"] == f"{p['area']} Site"} == set("ABC" if name in ("haven", "lotus") else "AB"), name
+
+
+@pytest.mark.parametrize(("place", "said"), [("B Site", "Or hit A Site."), ("B Main", "Or hit A Site."), ("A Site", "Or hit B Site."), ("Mid Top", "Or hit another site."), (None, "Or hit another site."),
+                                             ("A Site / B Site", "Or hit another site.")])
+def test_a_counter_names_the_other_site_only_when_the_habits_own_site_is_known(place, said):
+    known = [{"name": n, "area": n.split()[0]} for n in ("A Site", "B Site", "B Main", "Mid Top")]
+    assert server.elsewhere("Or hit another site.", place, known) == said

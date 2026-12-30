@@ -276,7 +276,3 @@ def agents(db: duckdb.DuckDBPyConnection, map_name: str, team: str, side: str) -
         "count(DISTINCT turn) FROM played JOIN turns USING (turn) WHERE map = $map GROUP BY 1", {"map": map_name, "team": team, "side": side, "us": list(OUR_TEAMS)}).fetchall()
     return {who: [{"id": agent, "name": nice(agent), "rounds": found[i]} for agent, *found in sorted(rows, key=lambda r: (-r[i + 1], -r[3], r[0]))]
             for i, who in enumerate(("theirs", "ours"))}
-
-
-def team_names(*sources: duckdb.DuckDBPyConnection | None) -> dict[tuple[str, str], str]:
-    return {(series, team): name for db in sources if db for series, team, name in db.execute("SELECT DISTINCT series_id, team_id, name FROM teams").fetchall()}

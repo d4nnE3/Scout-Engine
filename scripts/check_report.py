@@ -12,6 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import duckdb
 
+from c9hack.analysis import suggest
 from c9hack.analysis.library import OUR_NAMES
 from c9hack.analysis.library import rules as rules_file
 from c9hack.analysis.report import check as rules
@@ -93,7 +94,15 @@ def check(league: str, part: int) -> tuple[list, int, Counter]:
                 wrong.append((*where, "moved to the same place", b))
             if any(f["verdict"] == "faded" and (f["habit"], "moved") in habits and habits[f["habit"], "moved"] not in rests for f in rests):
                 wrong.append((*where, "a habit that moved is called gone", b))
-        words = " ".join(json.dumps(v, ensure_ascii=False) for v in json.loads(message(facts, map_name, side, us)).values())
+        # The Dashboard's numbers are the other pages' own, so they must be these totals too.
+        page = app.dashboard(asked)
+        first, board = page["report"].get("earlier", {}), page["whatif"]
+        if (first.get("n", 0), first.get("of", 0)) != (mine["first"], mine["fought"]) or (board["theirs"] and (board["n"], board["of"]) != (mine["rounds"] - mine["won"], mine["rounds"])):
+            wrong.append((*where, "dashboard", first, board, dict(mine)))
+        on = app.set_up({**asked, "when": "1"})
+        found, five, _ = suggest.options(on.rounds, on.side, on.team, on.part, [])
+        sent = [message(facts, map_name, side, us), suggest.message(found, [], five, map_name, on.side, "", [], on.called.__getitem__)]
+        words = " ".join(json.dumps(v, ensure_ascii=False) for one in sent for v in json.loads(one).values())
         seen.update(n for n in named if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", words))
         if dated := re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d|\d{4}-\d|-?\d+\.\d", words):
             wrong.append((*where, "a date or a coordinate would be sent", dated[0]))

@@ -1,8 +1,8 @@
 // One match on one map: what each team carried every round, and the rounds that started with an Operator (or Odin).
-import { bars, box, h, portrait, s, title } from "./dom.js";
-import { here, teamName } from "./state.js";
+import { h, of, portrait, s, title } from "./dom.js";
+import { go, here, teamName } from "./state.js";
 
-const GUTTER = 214, RIGHT = 4, SIDES = 26, LANE = 62, PLOT = 250, GAP = 44, ROW = 26, AXIS = 32;
+const GUTTER = 214, RIGHT = 4, SIDES = 26, LANE = 62, PLOT = 170, GAP = 44, ROW = 26, AXIS = 32;
 const TOP = SIDES + LANE, FLOOR = TOP + PLOT, HEIGHT = FLOOR + GAP + 2 * ROW + AXIS;
 const pen = document.createElement("canvas").getContext("2d");
 const wide = (words, size = 15) => { pen.font = `700 ${size}px Barlow, sans-serif`; return pen.measureText(words).width; };
@@ -15,21 +15,14 @@ const weapon = (data) => (data.weapon === "odin" ? "Odin" : "Operator");
 /** The box with the chart. `draw` fills in the chart once this is on the page and has a width. */
 export function panel(data) {
   const { timeline: t } = data;
-  return h("section", { class: "panel box economy", "aria-label": "Economy, round by round" },
-    h("h2", { class: "box-title" }, "Economy, round by round"), h("p", { class: "sub" }, `Against ${t.opponent.name}, ${t.date}.`),
+  return h("section", { class: "panel box economy", "aria-label": "Economy" },
+    h("h2", { class: "box-title" }, "Economy"), 
+    h("label", { class: "match-pick" }, h("span", {}, "Match"), h("select", { id: "economy-match", onchange: (e) => go({ match: e.target.value }) },
+      data.matches.map((m) => h("option", { value: m.id, selected: m.id === t.id }, `${m.opponent}, ${m.date} (${weapon(data)} ${of(m)})`)))),
     h("p", { class: "legend" }, h("span", {}, h("i", { class: "ours" }), teamName()), h("span", {}, h("i", { class: "theirs" }), t.opponent.name)),
     data.instead && h("p", { class: "doubt" }, "The match you chose has no rounds with these filters. This is the newest one that does."),
     h("div", { class: "economy-chart" }),
-    h("details", { class: "as-table" }, h("summary", { class: "lively" }, "Show as a table"), table(data)));
-}
-
-/** What the chart shows, counted: rounds with the weapon by side, then by buy level on the chosen side. */
-export function found(data, who) {
-  const { timeline: t } = data, now = here().side, { full, less } = t.brought[now], any = t.rounds.some(marked);
-  const sides = [now, now === "attack" ? "defense" : "attack"].map((side) => [t.rounds.filter((r) => r.side === side), side]).filter(([list]) => list.length);
-  return box(`${who} with ${an(data)} in this match`, h("p", { class: "sub" }, `Against ${t.opponent.name}, ${t.date}.`), bars([
-    ...sides.map(([list, side]) => ({ label: `All ${side} rounds`, n: list.filter(marked).length, of: list.length })),
-    ...(any ? [[full, "Full-buy"], [less, "Cheaper"]].filter(([c]) => c.of).map(([c, words]) => ({ label: `${words} ${now} rounds`, n: c.rounds, of: c.of })) : [])]));
+    h("details", { class: "as-table" }, h("summary", { class: "lively" }, "Table"), table(data)));
 }
 
 const marked = (r) => r.holders.some((x) => x.chosen);

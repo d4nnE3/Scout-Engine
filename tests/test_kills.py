@@ -5,7 +5,7 @@ import pytest
 from c9hack.analysis import economy, kills, record
 from c9hack.analysis.filters import Filters
 from c9hack.pipeline.match import Match, build
-from tests.feed import BLUE, RED, Feed
+from tests.feed import RED, Feed
 from tests.test_record import BLUE as SKY
 from tests.test_record import C9, Season, won
 
@@ -101,27 +101,33 @@ def test_the_player_table_counts_each_map_apart_and_lists_everyone(season):
     assert (lotus["kills"], lotus["deaths"], lotus["kd"]) == (1, 0, None)  # nobody died, so there is no ratio to show
 
 
+def heat(db, series="m1", who="", **choice):
+    """Where Cloud9's kills and deaths happened in the rounds that fit, named by which half of the map they were in."""
+    mine = [(game, number, C9) for game, number in kills.rounds_for(db, C9, "haven", series, **choice)]
+    return kills.spots([db], mine, lambda x, y: "right" if x > 0 else "left", who)
+
+
+def counts(found):
+    return tuple(found[k]["n"] for k in ("kills", "deaths", "first"))
+
+
 def test_the_heat_map_covers_one_map_of_a_match_or_every_match(season):
-    one, every = kills.heat(season.db, C9, "haven", "m1"), kills.heat(season.db, C9, "haven")
-    assert (one["rounds"], one["maps"], one["total"]) == (3, 1, {"kills": 3, "deaths": 2, "first": 2, "kd": 1.5})
-    assert (every["rounds"], every["maps"], every["total"]) == (6, 2, {"kills": 3, "deaths": 3, "first": 2, "kd": 1.0})
-    assert one["numbers"] == [1, 2, 3] and every["numbers"] == []
+    one, every = heat(season.db), heat(season.db, "")
+    assert (one["rounds"], counts(one)) == (3, (3, 2, 2)) and (every["rounds"], counts(every)) == (6, (3, 3, 2))
 
 
-@pytest.mark.parametrize(("choice", "rounds", "counts"), [
+@pytest.mark.parametrize(("choice", "rounds", "n"), [
     ({"side": "attack"}, 2, (2, 2)), ({"side": "defense"}, 1, (1, 0)), ({"rounds": "won"}, 2, (3, 1)), ({"rounds": "lost"}, 1, (0, 1)),
-    ({"rounds": "pistol"}, 2, (3, 1)), ({"rounds": "2"}, 1, (1, 0)), ({"side": "attack", "rounds": "lost"}, 1, (0, 1)), ({"who": f"{C9}-1"}, 3, (3, 2)), ({"who": "x"}, 0, (0, 0))])
-def test_each_choice_narrows_the_rounds_first(season, choice, rounds, counts):
-    found = kills.heat(season.db, C9, "haven", "m1", **choice)
-    assert (found["rounds"], (found["total"]["kills"], found["total"]["deaths"])) == (rounds, counts)
-    assert len(found["events"]) == sum(counts)
+    ({"rounds": "pistol"}, 2, (3, 1)), ({"rounds": "2"}, 1, (1, 0)), ({"side": "attack", "rounds": "lost"}, 1, (0, 1))])
+def test_each_choice_narrows_the_rounds_first(season, choice, rounds, n):
+    found = heat(season.db, **choice)
+    assert (found["rounds"], counts(found)[:2]) == (rounds, n)
 
 
 def test_a_kill_sits_at_the_killer_and_a_death_at_the_victim(season):
-    found = kills.heat(season.db, C9, "haven", "m1")
-    assert {(e["kind"], tuple(e["from"]), tuple(e["to"])) for e in found["events"]} == {("kill", (100, 0), (-100, 0)), ("death", (100, 0), (-100, 0))}
-    places = kills.busiest(found["events"], lambda x, y: "right" if x > 0 else "left")
-    assert places == {"kills": [{"place": "right", "n": 3}], "deaths": [{"place": "left", "n": 2}], "first": [{"place": "right", "n": 2}]}
+    found = heat(season.db)
+    assert set(found["kills"]["spots"]) == {(100, 0)} and set(found["deaths"]["spots"]) == {(-100, 0)}
+    assert [found[k]["places"] for k in ("kills", "deaths", "first")] == [[{"place": "right", "n": 3}], [{"place": "left", "n": 2}], [{"place": "right", "n": 2}]]
 
 
 def test_the_second_pistol_round_is_the_first_after_the_switch_whatever_its_number():
@@ -139,19 +145,12 @@ def test_a_player_is_counted_only_in_rounds_they_played(season):
     season.db.execute("DELETE FROM round_players WHERE game_id = 'm1-1' AND round = 2 AND team_id = ?", [C9])  # someone else played it
     season.add("round_players", "m1", "m1-1", 2, C9, "sub", "sub", "sage", [])
     season.db.execute("UPDATE kills SET killer_id = 'sub' WHERE game_id = 'm1-1' AND round = 2")
-    star, sub = (kills.heat(season.db, C9, "haven", "m1", who=w) for w in (f"{C9}-1", "sub"))
-    assert [(x["rounds"], x["total"]["kills"]) for x in (star, sub)] == [(2, 2), (1, 1)]
+    assert [heat(season.db, who=w)["kills"]["n"] for w in (f"{C9}-1", "sub")] == [2, 1]
 
 
 def test_the_heat_of_some_rounds_follows_the_team_named_for_each(season):
-    mine = [(game, number, C9) for game, number in kills.rounds_for(season.db, C9, "haven", "m1")]
-    found, page = kills.spots([season.db], mine, lambda x, y: "right" if x > 0 else "left"), kills.heat(season.db, C9, "haven", "m1")
-    assert (found["rounds"], *(found[k]["n"] for k in ("kills", "deaths", "first"))) == (page["rounds"], *(page["total"][k] for k in ("kills", "deaths", "first")))
-    assert set(found["kills"]["spots"]) == {(100, 0)} and set(found["deaths"]["spots"]) == {(-100, 0)}
-    assert found["deaths"]["places"] == [{"place": "left", "n": 2}]
-    # In rounds taken from many teams, each round has its own team to follow.
-    mixed = kills.spots([season.db], [("m1-1", 1, SKY), ("m1-1", 2, C9)])
-    assert (mixed["kills"]["n"], mixed["deaths"]["n"], mixed["first"]["n"], mixed["kills"]["places"]) == (2, 2, 1, [])
+    mixed = kills.spots([season.db], [("m1-1", 1, SKY), ("m1-1", 2, C9)])  # rounds taken from many teams, each with its own team to follow
+    assert (counts(mixed), mixed["kills"]["places"]) == ((2, 2, 1), [])
 
 
 def test_the_heat_of_some_rounds_can_follow_one_player_or_agent_and_keeps_kills_with_no_place(season):
@@ -167,4 +166,4 @@ def test_the_heat_of_some_rounds_can_follow_one_player_or_agent_and_keeps_kills_
 @pytest.mark.parametrize("choice", [{"rounds": "best"}, {"side": "left"}])
 def test_an_unknown_choice_is_refused_not_ignored(season, choice):
     with pytest.raises(ValueError):
-        kills.heat(season.db, C9, "haven", **choice)
+        kills.rounds_for(season.db, C9, "haven", **choice)

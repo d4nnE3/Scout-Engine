@@ -1,4 +1,4 @@
-"""Check the Dashboard, the Opponents pages and the economy timeline against the sheets and the raw feeds.
+"""Check the Opponents pages and the economy timeline against the sheets and the raw feeds.
 
 Results for every team are counted again from meta/games.csv. Side, winner, loadout and weapon holders of a few whole
 matches come from the raw feeds, read by check_build.py. Neither uses the project's own reading or counting code.
@@ -59,13 +59,13 @@ def check_results(db) -> list:
         ):
             if got != right:
                 wrong.append((team, name, got, right))
-    home = record.dashboard(db)
+    home = record.opponent(db, US)
     got = {"matches": (home["record"]["won"], home["record"]["played"]), "maps": (home["record"]["maps_won"], home["record"]["maps"]),
            **{s: (home["sides"][s]["rounds"], home["sides"][s]["of"]) for s in ("attack", "defense")},
            "lotus": next((m["won"], m["played"]) for m in home["maps"] if m["map"] == "lotus")}
     if got != OWNER:
-        wrong.append(("dashboard", got, OWNER))
-    print(f"{'ok  ' if not wrong else 'WRONG'} results of {len(matches)} teams equal meta/games.csv, and the dashboard equals the owner's totals")
+        wrong.append(("our own totals", got, OWNER))
+    print(f"{'ok  ' if not wrong else 'WRONG'} results of {len(matches)} teams equal meta/games.csv, and ours equal the owner's totals")
     return wrong
 
 
