@@ -182,7 +182,8 @@ def expected(rounds: list[dict], team: str, side: str, pieces: list[dict], part:
                 share = (x["k"] + m * x["normal"]["k"] / x["normal"]["n"]) / (x["n"] + m)
                 casts.append((-share, (agent, ability, zone), {"agent": call(agent), "ability": call(ability), "zone": zone, "place": names[zone]} | x))
     return {"scope": scope, "rounds": len(some), "matches": len({r["series"] for r in some}), "exact": {"opponent": exact[0], "league": exact[1]},
-            "ignored": given_up(pieces, levels, names), "events": {
+            "ignored": given_up(pieces, levels, names),
+            "dropped": ["" if n <= (p["kind"] == "c" and not p["zone"]) else "where" if n == 1 and p["kind"] in "shc" else "all" for p, n in zip(pieces, levels, strict=True)], "events": {
                 "win": row("win", lambda r: True, lambda r: r["winner"] == r["sides"][ours]["team"]), "plant": row("plant", lambda r: True, lambda r: r["planted"]),
                 "kill": row("kill", lambda r: first(r) is not None, lambda r: first(r) == ours),
                 "site": [{"site": s} | row("site", lambda r: r["site"] in ("A", "B", "C"), lambda r, s=s: r["site"] == s) for s in "ABC" if any(r["site"] == s for r in rounds)],

@@ -204,6 +204,14 @@ def test_words_never_say_an_agent_was_both_matched_and_ignored():
     assert whatif.in_words([Piece(True, "seen", "killjoy", zone=1), GUN], (1, 0), place) == {"matched": ["their Killjoy with an Operator"], "ignored": ["their Killjoy's spot"]}
 
 
+def test_what_was_too_rare_is_told_apart_for_each_piece():
+    hold, gun, agent, anywhere = Piece(True, "hold", zone=1), Piece(True, "operator"), Piece(True, "agent", "sova"), Piece(True, "cast", "viper", "toxic-screen")
+    assert [whatif.dropped(SCREEN, step) for step in range(4)] == ["", "where", "all", "all"]
+    assert [whatif.dropped(KJ, step) for step in range(3)] == [whatif.dropped(hold, step) for step in range(3)] == ["", "where", "all"]
+    assert [whatif.dropped(p, step) for p in (FULL, gun, agent) for step in range(2)] == ["", "all"] * 3
+    assert [whatif.dropped(anywhere, step) for step in (1, 2, 3)] == ["", "all", "all"]  # it never had a place, so it starts at 1
+
+
 def test_what_was_matched_and_ignored_in_words():
     place = {1: "B Site", 2: "C Lobby"}.__getitem__
     words = whatif.in_words([SCREEN, KJ, SOVA, FULL], (1, 0, 1, 1), place)

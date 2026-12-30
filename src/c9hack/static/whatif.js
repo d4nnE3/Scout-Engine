@@ -12,7 +12,7 @@ let open = { t: "", o: "" }; // the agent whose kit is open, for each side
 let hand = null; // the piece being placed: { piece, index } where index is the piece it replaces, or null
 let more = { t: false, o: false };
 let undo = []; // earlier boards of this page, newest last
-let change = null; // what the last move did: { words, rounds, scope }
+let change = ""; // what the last move did, in words, for a screen reader: the numbers change beside the map
 let mine = null; // the board, part and season `undo` and `change` belong to
 let focusAfter = null;
 let saying = ""; // a short message, such as "Saved"
@@ -47,7 +47,7 @@ function put(next, words, focus) {
   move(write(next), words, focus);
 }
 function move(board, words, focus) {
-  change = { words, rounds: state.data.rounds, scope: state.data.scope };
+  change = words;
   focusAfter = focus;
   saying = "";
   return ours({ board });
@@ -188,7 +188,7 @@ function onBoard() {
   const now = pieces(), kept = savedBoards();
   return h("div", { class: "on-board" },
     h("div", { class: "tray-head" }, h("h2", {}, "Placed"), h("span", { class: "muted" }, String(now.length))),
-    now.length > 0 && h("ul", {}, now.map((p, i) => h("li", { class: p.side },
+    now.length > 0 && h("ul", {}, now.map((p, i) => h("li", { class: `${p.side} ${state.data.dropped[i] ? `rare-${state.data.dropped[i]}` : ""}` },
       h("button", { type: "button", id: `piece-${i}`, class: "piece", disabled: "aob".includes(p.kind) || (p.kind === "h" && !p.zone), "aria-pressed": String(hand?.index === i), title: "Move",
         onclick: () => pickUp(p, i) }, h("b", {}, called(p)), h("span", {}, where(p))),
       h("button", { type: "button", class: "drop", "aria-label": `Remove ${spoken(p)}`, onclick: () => remove(i) }, "×"),
@@ -226,7 +226,7 @@ function load({ name, opponent, ...board }) {
   go(board);
 }
 /** A different opponent, map or saved board starts a new history. */
-function forget() { undo = []; change = null; hand = null; }
+function forget() { undo = []; change = ""; hand = null; }
 
 // ---- the map
 function drawBoard(board) {
@@ -281,7 +281,7 @@ const partOf = () => Number(here().when) || 0;
 function clock() {
   return h("div", { class: "parts", role: "group", "aria-label": "Part of the round" }, PARTS.map((words, i) => h("button", {
     type: "button", id: `part-${i}`, "aria-pressed": String(i === partOf()),
-    onclick: () => { change = { words: `${words}.`, rounds: state.data.rounds, scope: state.data.scope }; focusAfter = `part-${i}`; ours({ when: i ? String(i) : "" }); },
+    onclick: () => { change = `${words}.`; focusAfter = `part-${i}`; ours({ when: i ? String(i) : "" }); },
   }, h("b", {}, words))));
 }
 
@@ -328,56 +328,51 @@ const outOf = (c) => `${c.k}/${c.n}`;
 const range = (c) => `likely ${c.low} to ${c.high}%`;
 const usual = (c) => (c.normal.n ? `Normal ${c.normal.rate}% (${c.normal.k}/${c.normal.n})` : "No normal rate");
 
-/** One number. What happened in rounds like this board comes first, because it is what a move changes. It is a count, and only a tested board gets a rate of its own. */
-function number(c, words, detail) {
-  const few = c.uses === "too few", ours = c.uses === "board";
-  return h("div", { class: `number ${ours ? "ours" : few ? "few" : "usual"}` },
-    h("div", {}, h("h3", {}, words), detail && h("p", {}, detail), ours && h("p", {}, `${outOf(c)}, ${range(c)}`), h("p", {}, few && "Too few to say. ", usual(c))),
-    h("p", { class: "figure" }, h("b", {}, ours ? `${c.rate}%` : outOf(c))));
-}
+const tested = (c) => c.uses === "board";
+const share = (c) => (tested(c) ? c.rate : c.n ? (100 * c.k) / c.n : 0);
+/** The whole evidence for one line, for a pointer or a screen reader. */
+const spelled = (c) => `${tested(c) ? `${c.rate}%, ${range(c)}, from ${outOf(c)}` : outOf(c)}. ${usual(c)}.`;
 
-function sites(rows) {
-  const uses = rows.some((r) => r.uses === "board") ? "board" : rows[0].uses;
-  return h("div", { class: `sites ${{ board: "ours", "too few": "few" }[uses] ?? "usual"}` },
-    h("table", {}, h("thead", {}, h("tr", {}, ["Site", "Here", "Normal"].map((t) => h("th", { scope: "col" }, t)))),
-      h("tbody", {}, rows.map((r) => h("tr", {}, h("th", { scope: "row" }, r.site),
-        h("td", {}, h("b", {}, uses === "board" ? `${r.rate}%` : outOf(r)), uses === "board" && h("small", {}, ` ${outOf(r)}`)), h("td", {}, `${r.normal.rate}% (${r.normal.k}/${r.normal.n})`))))),
-    uses === "too few" && h("p", { class: "muted" }, "Too few to say."));
+/** The count drawn to scale, with a mark where every team's normal rate is. A tested rate also shows its likely range. */
+const gauge = (c) => h("span", { class: "gauge", role: "img", "aria-label": spelled(c) },
+  tested(c) && h("i", { class: "range", style: `left:${c.low}%;width:${c.high - c.low}%` }), h("i", { class: "fill", style: `width:${share(c)}%` }),
+  c.normal.n > 0 && h("i", { class: "normal", style: `left:${c.normal.rate}%` }));
+
+/** One result on one line: what, how often, and the bar. Every line reads the same way. */
+function line(c, words, { agent, mark, below } = {}) {
+  return h("li", { class: { board: "ours", "too few": "few" }[c.uses] ?? "usual", title: spelled(c) },
+    agent && h("span", { class: "who" }, face(agent), mark && h("i", {}, String(mark))),
+    h("span", { class: "what" }, h("b", {}, words), below && h("small", {}, below), c.uses === "too few" && h("small", { class: "doubt" }, "Too few to say")),
+    h("span", { class: "much" }, tested(c) && [h("small", {}, outOf(c)), " "], h("b", {}, tested(c) ? `${c.rate}%` : outOf(c))), gauge(c));
 }
 
 /** Plants are counted over the whole round, so later on the spike may be down already. */
 const late = () => (partOf() > 1 ? "The spike may already be down" : "");
-
-function changed() {
-  const { scope } = state.data;
-  if (!change) return null;
-  return h("p", { class: "changed", role: "status" }, h("b", {}, change.words), ` Was ${plural(change.rounds, "round")}${scope !== change.scope ? `, ${pool(change.scope)}` : ""}.`);
-}
 const pool = (scope) => (scope === "opponent" ? teamName() : "every team");
 
-/** Which past rounds the numbers come from, and what had to be left out to find them. */
+/** Which past rounds the numbers come from. The pieces that were too rare are marked where they are listed, in Placed. */
 function matched() {
-  const { rounds, matches, matched: used, ignored, exact, scope, wide } = state.data;
+  const { rounds, matches, exact, scope, wide, dropped } = state.data, rare = dropped.filter(Boolean).length;
   return [
-    h("p", { class: "sub" }, h("b", {}, plural(rounds, used.length ? "similar round" : "round")), `, ${plural(matches, "match", "matches")}, ${pool(scope)}${wide.on ? `, with ${wide.name}` : ""}`,
+    h("p", { class: "sub" }, h("b", {}, plural(rounds, pieces().length ? "similar round" : "round")), `, ${plural(matches, "match", "matches")}, ${pool(scope)}${wide.on ? `, with ${wide.name}` : ""}`,
       !pieces().length && scope === "league" && ` (${teamName()} has ${exact.opponent})`),
-    ignored.length > 0 && h("div", { class: "tags" }, h("b", {}, "Too rare, ignored"), h("ul", {}, ignored.map((t) => h("li", {}, t))))];
+    rare > 0 && h("p", { class: "doubt" }, `${rare}/${plural(dropped.length, "piece")} too rare to match exactly`)];
 }
 
-/** Everything the board says, in one box. A rate is only shown where our test says the board predicts it. The rest are counts, and the page says so once. */
+/** Everything the board says, beside the map, one line each. A rate is only shown where our test says the board predicts it. */
 function info() {
-  const { events, part, next } = state.data, kill = ["setup", "0-20s"].includes(part) ? "first" : "next";
-  const three = [[events.win, "Our wins"], [events.plant, "Plants", late()], [events.kill, `Our ${kill} kill`]];
-  // Counts go from most to least often. Rates the board predicts keep the order of the marks on the map.
-  const casts = events.casts.some((c) => c.uses === "board") ? events.casts : events.casts.toSorted((a, b) => b.k / b.n - a.k / a.n);
-  return box("Info", changed(), matched(),
-    h("div", { class: "numbers" }, three.map(([c, words, more]) => number(c, words, more))),
-    pieces().length > 0 && three.some(([c]) => c.uses !== "board") && h("p", { class: "muted not-proven" }, "Counts show the past. They do not predict."),
-    [...three.map(([c]) => c), ...events.site, ...(next ? events.casts : [])].some((c) => c.uses === "board") && h("p", { class: "muted not-proven" }, "Percentages lean toward normal, because the samples are small."),
-    h("div", { class: "info-lists" },
-      events.site.length > 0 && h("div", {}, h("h3", { class: "group" }, "Plant sites"), sites(events.site)),
-      next && h("div", {}, h("h3", { class: "group" }, "Next casts"),
-        casts.length ? h("ol", { class: "casts" }, casts.map((c, i) => h("li", {}, h("span", { class: `next-number ${c.uses}` }, String(i + 1)), number(c, `${c.agent} ${c.ability}`, `From ${c.place}`)))) : h("p", { class: "muted" }, "Too few rounds to say."))));
+  const { events, part, next } = state.data, kill = ["setup", "0-20s"].includes(part) ? "first" : "next", they = here().side === "attack";
+  const casts = events.casts.some(tested) ? events.casts : events.casts.toSorted((a, b) => b.k / b.n - a.k / a.n);
+  const every = [events.win, events.kill, events.plant, ...events.site, ...(next ? events.casts : [])];
+  const all = box("Info", matched(), change && h("p", { class: "unseen", role: "status" }, change),
+    h("div", {}, h("ul", { class: "odds" }, line(events.win, "Our wins"), line(events.kill, `Our ${kill} kill`), line(events.plant, they ? "Their plants" : "Our plants", { below: late() })),
+    events.site.length > 0 && h("ul", { class: "odds split" }, events.site.map((r) => line(r, r.site)))),
+    next && h("div", {}, h("h3", { class: "group" }, "Next casts"), casts.length ? h("ul", { class: "odds" }, casts.map((c, i) => line(c, c.ability, { agent: c.agent, mark: tested(c) && i + 1, below: `From ${c.place}` })))
+      : h("p", { class: "muted" }, "Too few rounds to say.")),
+    h("ul", { class: "odds-key" }, h("li", {}, h("i", { class: "normal" }), "Normal, every team"),
+      every.some(tested) && h("li", {}, h("i", { class: "tested" }), "Tested, pulled toward normal"), every.some((c) => !tested(c)) && h("li", {}, h("i", { class: "past" }), "Past counts, not a prediction")));
+  all.classList.add("info");
+  return all;
 }
 
 let match_up_was = ""; // the match-up the open kits belong to
@@ -385,12 +380,12 @@ export function render() {
   const now = here(), match_up = [now.league, now.team, now.map, now.side].join();
   if (match_up_was !== match_up) { if (match_up_was) forget(); match_up_was = match_up; open = { t: "", o: "" }; }
   const is = about(now);
-  if (mine && mine.board !== is.board) forget(); else if (mine && mine.rest !== is.rest) change = null;
+  if (mine && mine.board !== is.board) forget(); else if (mine && mine.rest !== is.rest) change = "";
   mine = is;
   if (ideas && ideas.key !== keyOf(now)) ideas = null; // made for another board
   const board = h("div", { class: "board" }), held = focusAfter ?? document.activeElement?.id;
   screen.replaceChildren(h("div", { class: "page what-if" },
-    box("Setup", clock(), h("div", { class: "set-up" }, tray(), h("div", { class: "set-up-map" }, board, suggestions()))), info()));
+    h("div", { class: "beside" }, box("Setup", clock(), h("div", { class: "set-up" }, tray(), h("div", { class: "set-up-map" }, board, suggestions()))), info())));
   drawBoard(board);
   const to = held && document.getElementById(held); // a piece with no place cannot be moved, so go to its remove button
   if (to) (to.disabled ? to.nextElementSibling?.disabled === false ? to.nextElementSibling : screen.querySelector(".faces button") : to).focus({ preventScroll: held !== "place" });

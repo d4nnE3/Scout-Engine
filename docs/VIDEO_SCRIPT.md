@@ -12,7 +12,7 @@ No music unless it is licensed. Speak at a normal pace; the words below take abo
 | 0:42 | Point at "In the Jul 20 match, 8/12, Held up" | Here is what makes it different. We found that habit using only older matches. Then we checked the next one, against Cloud9. Eight of twelve rounds. It held up. |
 | 0:55 | Click 5, Viper Poison cloud. Point at C Link, then C Site and C Window | This smoke did not. It had moved, from C Link to C Site and C Window. The app tells you where it went. |
 | 1:06 | Click 1, Viper Toxic screen, then **Try in What If?** | Now, what if? Put their Viper screen on the board, and it finds 70 of their past rounds. In 38 of them, they cast Sova's Recon bolt from around A Site in the next twenty seconds. |
-| 1:21 | Scroll to "Counts show the past" | We tested this board on matches it had not seen. Where it cannot predict something, like who wins from this setup, it says so, and shows only the count beside the normal rate. |
+| 1:21 | Point at the blue bars, then the key under Info | We tested this board on matches it had not seen. Where it cannot predict something, like who wins from this setup, it says so, and shows only the count, with a white mark for normal. |
 | 1:34 | Operator tab | The Operator. They started 33 of 88 rounds with one, nearly always edith on Neon. But in that newest match: zero of twelve. |
 | 1:46 | Report tab, press **Generate report** | And a report to take into the room. |
 | 1:51 | Us tab, then Lotus and Attack | Now turn it around. How predictable is Cloud9? Attacking Lotus, they cast Viper's Toxic screen from A Lobby in 54 of 56 rounds. Then 20 out of 20. An opponent could find that too. |

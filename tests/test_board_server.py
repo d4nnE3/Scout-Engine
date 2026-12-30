@@ -32,6 +32,7 @@ def test_a_board_is_counted_from_its_address(answers):
     empty, one = answers.board(ASKED), answers.board({**ASKED, "board": SCREEN})
     assert (empty["rounds"], empty["scope"], empty["matched"]) == (30, "opponent", [])
     assert (one["rounds"], one["ignored"], one["matched"]) == (24, [], ["their Viper Toxic screen from B Site"])
+    assert (empty["dropped"], one["dropped"]) == ([], [""])
     assert (one["events"]["win"]["k"], one["events"]["win"]["n"], one["events"]["win"]["normal"]["n"]) == (24, 24, 30)
     json.dumps(one)  # the page gets it as JSON
 

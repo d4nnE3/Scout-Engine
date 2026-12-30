@@ -177,8 +177,8 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
 - A round can match a part only if it was still being played when that part began.
 - We want 20 rounds. We try this opponent, then the whole league. With too few, we drop one condition at a time and try both again, in this order: where an agent was
   seen, buy level, Operator, where an ability was cast from, that it was cast, that the agent was played. Within a kind, the piece placed last goes
-  first. The page lists what was too rare and so ignored.
-- Each result shows its count, its matches, a 95% range, and the normal rate: every team's rounds on that map and side that got that far. A site is counted out of
+  first. The page crosses out what was too rare, in the list of placed pieces.
+- Each result shows its count, and a white mark for the normal rate. Point at it for the exact normal rate and, for a tested rate, its 95% range. The normal rate is every team's rounds on that map and side that got that far. A site is counted out of
   plants, and a next cast out of rounds with that agent. With fewer than 10 rounds there is no rate, only the count.
 - A plant counts for the nearest of the map's sites, and only if it came before the round was won. Plants are counted over the whole round, so after 40 s the
   spike is often down already. The page says so.
@@ -204,7 +204,7 @@ made the estimates and the newest 17 matches scored them, once, against the norm
 | Who wins | 20 to 40 s | 0.2474 | 0.2480 | -0.0006 (-0.0011 to -0.0002) |
 
 - For everything else (who wins in the other parts, plants, site, next kill, later casts) the board did no better. There the page shows the count in similar
-  rounds, with the normal rate beside it, and says that counts do not predict. From a 20 to 40 s board, it was slightly worse at predicting the next casts.
+  rounds, with a mark for the normal rate, and says that counts are not a prediction. From a 20 to 40 s board, it was slightly worse at predicting the next casts.
 - The second row passes our rule but is too small to matter. With 19 results tested, one that small could also be luck.
 - **What the test did not try.** Its boards were small: one ability of theirs, alone or with one of their agents, or one or two of their pieces with one of our agents, all in a
   place. It never tried our abilities, only our pieces, one of their agents alone, more pieces, any kind of Operator, a piece with no place, buy levels mixed with agents or abilities, or an empty

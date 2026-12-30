@@ -89,6 +89,13 @@ def in_words(pieces: list[Piece], steps: tuple[int, ...], place: Callable[[int],
     return {"matched": list(dict.fromkeys(matched)), "ignored": list(dict.fromkeys(ignored))}
 
 
+def dropped(piece: Piece, step: int) -> str:
+    """What was too rare to ask for: "" for nothing, "where" for only its place, or "all"."""
+    placed = piece.kind in ("seen", "hold") or (piece.kind == "cast" and piece.zone)
+    step -= piece.kind == "cast" and not piece.zone
+    return "" if step <= 0 else "where" if placed and step == 1 else "all"
+
+
 @dataclass(frozen=True)
 class Tested:
     """What our test found for this league: how strongly to pull, and where the board beat the normal rate."""
@@ -171,6 +178,7 @@ def answer(r: Rounds, side: str, team: str, pieces: list[Piece], part: str, test
     return {
         "part": part, "when": WHEN[part], "scope": some.scope, "rounds": some.rounds.bit_count(), "matches": r.matches(some.rounds),
         "exact": {"opponent": some.exact[0], "league": some.exact[1]}, **in_words(pieces, some.steps, place),
+        "dropped": [dropped(p, step) for p, step in zip(pieces, some.steps, strict=True)],
         "events": {"win": one(found["win"], "win"), "plant": one(found["plant"], "plant"), "kill": one(found["kill"], "kill"),
                    "site": [{"site": s, **one(found["site"][s], "site")} for s in SITES if s in found["site"]],
                    "casts": [{"agent": nice(a), "ability": nice(b), "zone": z, "place": place(z), **one(c, "casts")} for (a, b, z), c in casts]},
