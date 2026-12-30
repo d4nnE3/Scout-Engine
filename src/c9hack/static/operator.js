@@ -20,8 +20,8 @@ export function render() {
   const picking = document.activeElement?.id === "economy-match", part = document.activeElement?.dataset.part; // what was just pressed is about to be replaced
   const pressed = document.activeElement?.dataset.holder, one = Boolean(here().player || here().agent);
   const shown = data.windows[Math.max((when() ?? 1) - 1, 0)]; // the first 20 seconds, unless another part was chosen
-  screen.replaceChildren(h("div", { class: "page operator" }, 
-    holders(data), data.held ? places(data, who, shown, board) : nothing(data), !one && loadouts(data), chart, notes(data)));
+  const main = data.held ? places(data, who, shown, board) : nothing(data), list = holders(data);
+  screen.replaceChildren(h("div", { class: "page operator" }, list ? h("div", { class: "beside" }, main, list) : main, !one && loadouts(data), chart, notes(data)));
   economy.draw(chart, data);
   if (data.held) holdMap(board, mapKit(), state.all.starts[data.map], shown, zoneName, one);
   if (picking) document.getElementById("economy-match").focus({ preventScroll: true });

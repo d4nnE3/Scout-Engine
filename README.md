@@ -86,7 +86,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
 | **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. It prints on one page, or two when there is a lot to say. |
 
-Every page reads from the top down, one box for each question. On Prep and Utility the map has its data beside it.
+Every page reads from the top down, one box for each question. On Prep, Utility and Operator the map has its data beside it.
 
 Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
 view can be bookmarked.
