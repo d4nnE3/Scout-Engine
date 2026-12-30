@@ -32,13 +32,16 @@ h1::before { content: ""; align-self: stretch; width: 34px; margin-left: -16px; 
 #tabs button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 3px 12px 0; min-height: 48px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .02em; }
 #tabs button:hover { color: var(--text); }
 #tabs [aria-current] { border-bottom-color: var(--red); color: var(--text); font-weight: 600; }
-#league-label { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+#corner { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; }
+#league-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
 #league-label[hidden] { display: none; }
-#league { padding: 6px 34px 6px 12px; max-width: 250px; font-size: 15px; }
+#league { padding: 6px 34px 6px 12px; max-width: 290px; font-size: 15px; }
 #league-note { color: var(--muted); font-size: 15px; margin-top: 24px; } #league-note + .legal { margin-top: 12px; }
-#sign-out { align-self: center; background: none; border: 1px solid var(--line); border-radius: 6px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
-#sign-out:hover { color: var(--text); border-color: var(--muted); }
-#league-label[hidden] + #sign-out { margin-left: auto; }
+#sign-out, #import { align-self: center; background: none; border: 1px solid var(--line); border-radius: 6px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
+#import[aria-current=page] { color: var(--text); border-color: var(--red); }
+#sign-out:hover, #import:hover { color: var(--text); border-color: var(--muted); }
+@media (max-width: 1480px) { header .bar { column-gap: 12px; } #tabs button { padding: 3px 8px 0; font-size: 15px; } }
+@media (max-width: 1360px) { header .bar { column-gap: 8px; } #tabs button { padding: 3px 6px 0; font-size: 14px; } #league-label > span { position: absolute; clip-path: inset(50%); } #league { max-width: 220px; } }
 
 /* Sign-in: nothing else is on screen */
 .signed-out header, .signed-out #league-note { display: none; }
@@ -388,6 +391,13 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .tile .floor { stroke: none; }
 .tile p { display: flex; justify-content: space-between; }
 .tile.not svg { opacity: .45; }
+
+/* Import */
+.drop { display: grid; justify-items: center; gap: 4px; padding: 36px 20px; border: 2px dashed var(--line); border-radius: 8px; cursor: pointer; text-align: center; }
+.drop b { font-size: 19px; } .drop span { color: var(--muted); } .drop:is(:hover, .over) { border-color: var(--red); background: var(--raised); } .drop:focus-within { outline: 2px solid var(--text); outline-offset: 2px; } .drop[aria-busy=true] { cursor: default; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.said, .imported { list-style: none; padding: 0; } .said { display: grid; gap: 6px; outline: none; overflow-wrap: anywhere; } .said:not(:empty) { margin-top: 16px; }
+.imported li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); } .imported li:first-child { border-top: 0; padding-top: 0; } .imported li:last-child { padding-bottom: 0; }
 
 .legal { max-width: 1120px; margin: 32px auto 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .loading { padding: 48px 0; font-size: 18px; color: var(--muted); }

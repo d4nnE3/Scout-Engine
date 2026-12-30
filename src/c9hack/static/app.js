@@ -6,20 +6,22 @@ import * as opponents from "./opponents.js";
 import * as dashboard from "./dashboard.js";
 import * as prep from "./prep.js";
 import * as report from "./report.js";
-import { CLEAR, FILTERS, START, VIEWS, go, here, league, onChange, screen, state, team } from "./state.js";
+import { CLEAR, FILTERS, NO_TAB, START, VIEWS, go, here, league, onChange, screen, state, team } from "./state.js";
 import * as utility from "./utility.js";
 import * as operator from "./operator.js";
 import * as whatif from "./whatif.js";
 import * as signin from "./signin.js";
+import * as bring from "./import.js";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report };
+const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report, import: bring };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
   prep: HABITS, us: HABITS, report: ["report", MATCHUP], // always checked against the newest, whatever Prep is set to
   dashboard: ["dashboard", MATCHUP],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
+  import: ["imports", []],
   whatif: ["board", [...MATCHUP, "board", "when", "wide"]],
 };
 const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match"]] : now.open ? ["opponent", ["team"]] : ["opponents", []]);
@@ -53,7 +55,7 @@ function fillChoices() {
   const about = league(now.league), notes = about && [about.low_rate && "Positions recorded once a second: less precise."].filter(Boolean);
   $("league-note").hidden = !notes?.length || !state.all;
   $("league-note").textContent = notes ? notes.join(" ") : "";
-  $("tabs").replaceChildren(...Object.entries(VIEWS).filter(([id]) => id !== "us" || !state.all || teams.some((t) => t.us)).map(([id, words]) => h("button", {
+  $("tabs").replaceChildren(...Object.entries(VIEWS).filter(([id]) => !NO_TAB.includes(id) && (id !== "us" || !state.all || teams.some((t) => t.us))).map(([id, words]) => h("button", {
     type: "button", "data-view": id, "aria-current": id === now.view ? "page" : null, onclick: () => openTab(id),
   }, words)));
   if (focused) $("tabs").querySelector(`[data-view="${focused}"]`).focus(); // the tabs were rebuilt under the keyboard
@@ -66,7 +68,9 @@ function fillChoices() {
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
-  $("choice").hidden = !state.all || now.view === "opponents"; // not about one map and side
+  $("import").hidden = !state.all;
+  $("import").setAttribute("aria-current", now.view === "import" ? "page" : "false");
+  $("choice").hidden = !state.all || ["opponents", "import"].includes(now.view); // not about one map and side
   if (now.view !== "opponents") opponents.leave();
 }
 
@@ -168,6 +172,7 @@ async function enter() {
   if (document.activeElement === document.body) focusTop(); // the button that was pressed is gone
 }
 $("sign-out").addEventListener("click", signin.leave);
+$("import").addEventListener("click", () => openTab("import"));
 
 $("team").addEventListener("change", (e) => {
   const maps = state.all.teams.find((t) => t.id === e.target.value).maps;

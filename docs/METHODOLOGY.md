@@ -249,3 +249,11 @@ missing. An Odin costs too little more than a rifle for the first sign, so an Od
 they get the gun back later in the round. Rounds in one match are not fully independent, so we also show the number of
 matches. Rosters, patches and agent picks change. Some rounds end
 before 40 seconds but still count as chances for a later habit. A tell shows what a team did, not why.
+
+## Imported matches
+A coach's own GRID files are counted by the same code as the organizers' matches, in a copy of one league. The organizers' sheets are not there to help,
+so teams, scores, maps, patch and dates are read from the file itself. For all 857 VALORANT matches we have, 2,081 maps, that gives what the sheets say.
+Three matches imported from their files gave the same rows as a normal build. Three things differ in the copy:
+- Imported matches have no ability supplement, so their casts use GRID's own positions, which are less exact.
+- The board test and the zones are the league's own. Only a map that is new to the league gets new zones.
+- A match counts only if one of its teams already played in that league, because every habit is compared with the other teams there.

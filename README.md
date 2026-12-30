@@ -57,6 +57,9 @@ That covers Game Changers North America 2026. To add the other seven leagues and
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
+**Your own matches.** Press **Import**, at the top right, and choose or drop GRID match files (`.jsonl.zst`, `.jsonl`, `.gz` or `.zip`). They go into a copy of the chosen league,
+listed as "… + yours", so the league itself never changes. Removing a match takes back everything it did. A file from another league, or one already counted, is refused with the reason.
+
 Everything runs on your computer, and nothing is uploaded unless you press an AI button, on Report or What If?.
 
 **Signing in.** A coach can make one account on the first run. It keeps a scrypt hash of the password in `derived/account.json`, never the password, and a session ends
@@ -115,7 +118,7 @@ Minimaps and agent portraits are Riot's.
 
 ## Check our work
 ```sh
-uv run pytest                              # 649 tests; 15 are skipped without the match data
+uv run pytest                              # 675 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
@@ -123,6 +126,7 @@ uv run python scripts/check_views.py       # recounts Utility, Operator and the 
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
 uv run python scripts/check_report.py      # recounts the report's and Dashboard's totals, checks its sentences, and looks for names in what the AI would be sent
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
+uv run python scripts/check_import.py      # compares what Import reads in every VALORANT file with the organizers' sheets, about a minute
 uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds
 ```

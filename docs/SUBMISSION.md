@@ -26,6 +26,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Report:** one button for the evidence, what it may mean and a game plan, ready to print for the room
 - **Us:** the same check on Cloud9, to see how predictable we are
 - **Eight leagues and seasons:** each compared only with itself. The What If board can add last season, if the coach asks
+- **Import:** add your own GRID match files to a copy of a league, and take them out again
 - **Filters:** player, agent, patch, usual five agents, ability and weapon
 
 **What we found for Cloud9**

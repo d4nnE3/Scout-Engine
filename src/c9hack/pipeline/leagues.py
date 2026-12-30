@@ -4,8 +4,10 @@ The first is the default. It is all that `c9hack demo` reads, and Prep, Cloud9 G
 unless a coach picks another.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+
+MINE = ".mine"  # ends the id of a league's copy that also holds the coach's own matches
 
 
 @dataclass(frozen=True)
@@ -19,13 +21,19 @@ class League:
 
     @property
     def name(self) -> str:
-        return f"{self.region} {self.year}"
+        return f"{self.region} {self.year}{' + yours' if self.mine else ''}"
+
+    @property
+    def mine(self) -> bool:
+        return self.id.endswith(MINE)
 
     def has(self, event: str) -> bool:
         """Events are named like "Game Changers NA - Split 1 2026"."""
         return event.startswith(f"{self.region} - ") and event.endswith(self.year)
 
     def folder(self, derived: Path) -> Path:
+        if self.mine:
+            return derived / "imports" / self.id.removesuffix(MINE)
         return derived if self is LEAGUES[0] else derived / "leagues" / self.id
 
 
@@ -41,3 +49,17 @@ LEAGUES = (
 )
 DEFAULT = LEAGUES[0]
 BY_ID = {league.id: league for league in LEAGUES}
+
+
+def with_mine(league: League) -> League:
+    """The league's copy that a coach's imported matches go in. The league itself never changes."""
+    return replace(league, id=league.id + MINE)
+
+
+def without_mine(league: League) -> League:
+    return BY_ID[league.id.removesuffix(MINE)]
+
+
+def find(name: str) -> League | None:
+    league = BY_ID.get(name.removesuffix(MINE))
+    return with_mine(league) if league and name.endswith(MINE) else league

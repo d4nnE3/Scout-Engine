@@ -7,6 +7,7 @@ buttons, on Report and What If: only when the coach presses one, `ai.py` sends c
 import json
 import socket
 import sys
+import tempfile
 import threading
 import traceback
 from collections import Counter
@@ -33,7 +34,8 @@ from c9hack.analysis.utility import utility
 from c9hack.analysis.wording import WHEN, nice, player_name
 from c9hack.analysis.zones import CELL_CM, Zones, load_zones
 from c9hack.config import APP_NAME, DERIVED, OUR_TEAMS, DataMissing, data_dir
-from c9hack.pipeline.leagues import BY_ID, DEFAULT, LEAGUES, League
+from c9hack.pipeline import imports
+from c9hack.pipeline.leagues import BY_ID, DEFAULT, LEAGUES, League, find, with_mine, without_mine
 from c9hack.pipeline.store import open_store
 
 HOST = "127.0.0.1"
@@ -42,8 +44,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
-QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board"}  # what the page may ask
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "imports"}  # what the page may ask
 AI_BUTTONS = {"/api/report": "ai_report", "/api/suggest": "suggest"}  # what a press may ask, by POST only
+IMPORTS = ("/api/import", "/api/forget")  # a coach's own match files, by POST only. Nothing leaves this computer
 SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
 
 
@@ -71,14 +74,48 @@ class Answers:
 
     def of(self, league: str) -> Answers:
         """The same answers for another league. Each has its own database, so nothing is ever added across them."""
-        if league and league not in BY_ID:
+        wanted = find(league) if league else self.league
+        if not wanted:
             raise Problem(HTTPStatus.NOT_FOUND, "not read", "We do not have this league.", "The address may be mistyped.")
-        return self.others.setdefault(league or self.league.id, Answers(self.derived, BY_ID.get(league, self.league)))
+        return self.others.setdefault(wanted.id, Answers(self.derived, wanted))
 
     def leagues(self, _: dict[str, str]) -> dict:
         """Every league the app can show, and which have been read. `home` is the Cloud9 team that played in it."""
-        return {"leagues": [{"id": x.id, "name": x.name, "home": x.us and library.OUR_NAMES[x is not DEFAULT], "low_rate": x.low_rate,
-                             "read": (x.folder(self.derived) / "matches.duckdb").is_file()} for x in LEAGUES]}
+        def read(x: League) -> bool:
+            return (x.folder(self.derived) / "matches.duckdb").is_file()
+
+        every = [y for x in LEAGUES for y in ([x, with_mine(x)] if read(with_mine(x)) else [x])]
+        return {"leagues": [{"id": x.id, "name": x.name, "home": x.us and library.OUR_NAMES[without_mine(x) is not DEFAULT], "low_rate": x.low_rate, "read": read(x)} for x in every]}
+
+    def imports(self, _: dict[str, str]) -> dict:
+        """The coach's own matches in this league, newest first. Each opens on the opponent it is about."""
+        league, ours = without_mine(self.league), OUR_TEAMS
+        matches = []
+        for m in imports.kept(imports.folder_of(self.derived, league)):
+            used = [g for g in m["games"] if g["game_id"] in m["used"]]
+            teams = [(used[0][f"team{i}_id"], used[0][f"team{i}_name"]) for i in (1, 2)]
+            matches.append({"id": m["series"]["series_id"], "title": m["series"]["teams"], "event": m["series"]["event"], "started": m["series"]["scheduled_start"],
+                            "maps": [g["map"] for g in used], "left_out": len(m["games"]) - len(used), "rounds": m["rounds"], "open": next((t for t, _ in teams if t not in ours), teams[0][0])})
+        return {"league": league.id, "name": league.name, "mine": with_mine(league).id, "matches": sorted(matches, key=lambda m: m["started"], reverse=True)}
+
+    def close(self) -> None:
+        """Let go of the database, so a match can be added to it. The next question opens it again."""
+        for db in (self.db, self.older):
+            if db:
+                db.close()
+        self.db, self.older, self.maps, self.owner, self.zones, self.kept = None, None, {}, {}, {}, {}
+
+    def bring(self, league: str, change: Callable[[League], object]) -> dict:
+        """Add or remove a match in a league's copy, and say what the copy now holds."""
+        chosen = without_mine(self.of(league).league)
+        copy = self.of(with_mine(chosen).id)
+        with copy.lock:
+            copy.close()
+            try:
+                change(chosen)
+            except imports.Refused as refused:
+                raise Problem(HTTPStatus.UNPROCESSABLE_ENTITY, "refused", str(refused)) from refused
+            return copy.imports({})
 
     def ready(self) -> duckdb.DuckDBPyConnection:
         """Open the database on first use, so the page can explain a missing one instead of not starting."""
@@ -91,6 +128,8 @@ class Answers:
             except DataMissing as missing:
                 title, _, fix = str(missing).partition("\n")
                 raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "no data", title, fix) from missing
+            if self.league.mine:
+                raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "not read", "You have not added any matches to this league.")
             if self.league is not DEFAULT:
                 raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "not read", f"{self.league.name} has not been read yet.",
                               f"Run this in another terminal window, then reload this page:\n  {self.command}")
@@ -98,7 +137,7 @@ class Answers:
                           "Stop the app, run this, then start it again:\n  uv run c9hack build")
         try:
             db = open_store(path)
-            zones = load_zones(db, self.folder / "zones.json")
+            zones = self.cut(db)
             tells.prepare(db, zones)
             self.maps, self.owner = drawing(db, zones)
             self.zones = zones
@@ -107,6 +146,17 @@ class Answers:
                           f"If a build is running, wait for it. Otherwise delete {path} and run:\n  {self.command}") from error
         self.db = db
         return db
+
+    def cut(self, db: duckdb.DuckDBPyConnection) -> Zones:
+        """The map's zones. A copy with imported matches keeps the league's own, so a place means the same in both. Only a map new to the league gets its own."""
+        if not self.league.mine:
+            return load_zones(db, self.folder / "zones.json")
+        base = without_mine(self.league).folder(self.derived)
+        with open_store(base / "matches.duckdb") as theirs:
+            zones = load_zones(theirs, base / "zones.json")
+        if new := {m for (m,) in db.execute("SELECT DISTINCT map FROM games").fetchall()} - set(zones):
+            zones |= {m: cells for m, cells in load_zones(db, self.folder / "zones.json").items() if m in new}
+        return zones
 
     @property
     def command(self) -> str:
@@ -491,7 +541,8 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
         def do_POST(self) -> None:
             """Signing in and out, and asking the AI, which sends counts out and costs money. Another website must not be able to start either."""
             url, origin, size = urlsplit(self.path), self.headers.get("Origin", ""), self.headers.get("Content-Length") or "0"
-            body = self.rfile.read(min(int(size), 1 << 16)) if size.isdecimal() else b""
+            length = int(size) if size.isdecimal() else 0
+            body = self.rfile.read(min(length, 1 << 16)) if url.path != "/api/import" else b""  # a match file is saved as it comes in, once we know who sent it
             if not self.ours():
                 return
             if origin != f"http://{self.headers['Host']}":
@@ -500,9 +551,26 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 return self.sign(url.path, body)
             if url.path.startswith("/api/") and self.who() is None:
                 return self.tell(HTTPStatus.UNAUTHORIZED, SIGNED_OUT)
+            if url.path in IMPORTS:
+                return self.answer(url.query, lambda asked: self.take(asked, length) if url.path == "/api/import" else
+                                   answers.bring(asked.get("league", ""), lambda league: imports.remove(answers.derived, league, asked.get("match", ""))))
             if url.path not in AI_BUTTONS:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
             self.answer(url.query, lambda asked: getattr(answers.of(asked.get("league", "")), AI_BUTTONS[url.path])(asked))
+
+        def take(self, asked: dict[str, str], length: int) -> dict:
+            """Save a match file as it comes in, then add it. The upload itself is always deleted."""
+            if not 0 < length <= imports.BIGGEST_FILE:
+                raise Problem(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "refused", "This file is empty, or larger than 2 GB.")
+            with tempfile.TemporaryDirectory() as folder:
+                upload = Path(folder) / "upload"
+                with open(upload, "wb") as out:
+                    while length and (part := self.rfile.read(min(length, 1 << 20))):
+                        length -= len(part)
+                        out.write(part)
+                if length:
+                    raise Problem(HTTPStatus.BAD_REQUEST, "refused", "The file did not arrive whole. Try again.")
+                return answers.bring(asked.get("league", ""), lambda league: imports.add(answers.derived, league, upload))
 
         def token(self) -> str:
             return signin.token_in(self.headers.get("Cookie", ""), self.server.server_port)

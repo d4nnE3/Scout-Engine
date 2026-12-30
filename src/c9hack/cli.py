@@ -17,6 +17,7 @@ from c9hack.analysis.spot_map import SIDE_WORD, render
 from c9hack.analysis.wording import count, evidence, notes, subject
 from c9hack.analysis.zones import Zones, load_zones
 from c9hack.config import DERIVED, REPO_ROOT, DataMissing, data_dir
+from c9hack.pipeline.imports import Refused, refresh
 from c9hack.pipeline.leagues import BY_ID, DEFAULT, LEAGUES, League
 from c9hack.pipeline.match import read_match
 from c9hack.pipeline.sheets import read_sheet, valid_games
@@ -84,6 +85,11 @@ def read_league(data: Path, league: League) -> list[str]:
     for each in LEAGUES:  # a season that another league can add to its board changes that league's test too
         if (each.folder(DERIVED) / "matches.duckdb").is_file() and (each is league or each.wider == league.id) and (read or not saved(each.folder(DERIVED))):
             Answers(league=each).test_board()
+    try:
+        if mine := refresh(DERIVED, league):
+            print(f"Added {count(mine, 'match', 'matches')} you imported to its copy again.")
+    except (Refused, duckdb.Error) as problem:  # an import must never stop the league itself from being read
+        print(f"Your imported matches could not be added again: {problem}")
     print(f"Read {len(read)} new or changed matches in {time.perf_counter() - began:.0f} seconds. What was left out, and why: {out}", flush=True)
     return read
 

@@ -65,6 +65,8 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
   own spawn. They are not missing setup casts. Leave them out.
 - The feed does not name places or bomb sites. Names come from `library/places.toml`, matched to zones in `analysis/places.py`.
 - Game bounds for drawing: `games[].map.bounds.min/max`.
+- A coach's imported matches (`pipeline/imports.py`, `import.js`) go in a copy of one league, `derived/imports/`, with `.mine` at the end of its ID. Never write them into the league's own database.
+  Import is a button beside League, not a tab. Teams, scores and maps come from the feed itself (`facts`); `scripts/check_import.py` compares that with the organizers' sheets.
 - `!` events undo earlier ones; `series-!started-game` removes an abandoned map.
 - Skip games whose `session_valid` is false in `meta/games.csv`.
 - VCT Americas 2025 positions are sampled at 1 Hz, so they are less precise.
