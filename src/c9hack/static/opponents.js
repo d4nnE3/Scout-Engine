@@ -36,7 +36,7 @@ const number = (label, value, ...more) => h("section", { class: "stat" }, h("h3"
 
 /* 1. All teams */
 
-function allTeams({ teams, covers }) {
+function allTeams({ teams }) {
   const grid = h("div", {});
   const fill = () => {
     const wanted = search.trim().toLowerCase();
@@ -47,8 +47,7 @@ function allTeams({ teams, covers }) {
   };
   fill();
   return [heading("Opponents",
-    h("label", { class: "search" }, h("span", {}, "Find a team"), h("input", { type: "search", id: "find-team", value: search, autocomplete: "off", oninput: (e) => { search = e.target.value; fill(); } })),
-    h("p", { class: "muted" }, `${plural(teams.length, "team")}. ${plural(covers.matches, "match", "matches")} from ${covers.events}, ${covers.from} to ${covers.to}.`)), grid];
+    h("label", { class: "search" }, h("span", {}, "Find a team"), h("input", { type: "search", id: "find-team", value: search, autocomplete: "off", oninput: (e) => { search = e.target.value; fill(); } }))), grid];
 }
 
 function card(team) {
@@ -82,8 +81,9 @@ function oneTeam(team) {
     h("div", { class: "panel stats" },
       number("Matches won", `${r.won}/${r.played}`), number("Maps won", `${r.maps_won}/${r.maps}`),
       number("Attack rounds", `${team.sides.attack.rounds}/${team.sides.attack.of}`), number("Defense rounds", `${team.sides.defense.rounds}/${team.sides.defense.of}`),
-      met.length === 1 ? number("Head-to-head", `${outcome(flip(met[0]))} ${score(flip(met[0]))}`, met[0].date)
-        : met.length ? number("Head-to-head", `${met.filter((m) => m.won === false).length}/${met.length}`, "matches won by us") : state.all.teams.some((t) => t.us) && number("Head-to-head", "Not met")),
+      // Like every number here, this is the team's own result.
+      met.length === 1 ? number(`Against ${ourName(met)}`, `${outcome(met[0])} ${score(met[0])}`, met[0].date)
+        : met.length ? number(`Against ${ourName(met)}`, `${met.filter((m) => m.won).length}/${met.length}`, "matches won") : state.all.teams.some((t) => t.us) && number("Head-to-head", "Not met")),
     h("div", { class: "team-body" },
       box("Matches", h("div", { class: "history" }, team.matches.map((m) => played(m, team))),
         team.left_out.length > 0 && h("div", { class: "left-out" }, h("h3", { class: "group" }, "Not counted"),

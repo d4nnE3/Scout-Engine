@@ -1,5 +1,5 @@
 // One opponent (or Cloud9): its habits, one habit in detail, and every round behind it.
-import { box, chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
+import { bars, box, chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
 import { heatBox } from "./heat.js";
 import { drawMap, smallMap } from "./map.js";
 import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
@@ -33,7 +33,7 @@ export function render() {
   const open = state.data.tells.find((t) => String(t.number) === here().tell);
   const board = h("div", { class: "board" });
   const map = box("Habit map", board, timeline(open));
-  screen.replaceChildren(h("div", { class: "page prep" }, open ? [h("div", { class: "beside" }, map, one(open)), more(open), rounds(open)] : [...overview(map), heatBox(state.data.heat), reading()]));
+  screen.replaceChildren(h("div", { class: "page prep" }, open ? [h("div", { class: "beside" }, map, one(open)), more(open), rounds(open)] : [...overview(map), state.data.plants && plantBox(state.data.plants), heatBox(state.data.heat), reading()].filter(Boolean)));
   paint(board, open);
   // Moving to another habit replaces the page, so put the keyboard back where it was and the reader at the top.
   if (moved && open) { screen.querySelector(".one h2")?.focus({ preventScroll: true }); scrollTo(0, 0); }
@@ -111,9 +111,16 @@ function thin() {
       ["Why:", `we have no match here from before ${state.data.checked.from}.`]));
 }
 
-const FEW_ROUNDS = 30;
+const FEW_ROUNDS = 30, FEW_PLANTS = 10;
 const nothing = () => `We found no habit that stands out in ${plural(state.data.earlier.rounds, "earlier round")} here.`
   + (state.data.earlier.rounds < FEW_ROUNDS ? " With so few rounds, there may be some we cannot see yet." : "");
+
+/** Where they plant when they attack, beside every other team on this map. */
+function plantBox({ rounds, planted, unplaced, sites }) {
+  return box("Plants", h("p", { class: "sub" }, h("b", {}, plural(planted, "plant")), ` in ${plural(rounds, "attack round")}`, unplaced > 0 && `, ${unplaced} with no position`),
+    planted > 0 && planted < FEW_PLANTS && h("p", { class: "doubt" }, `Only ${plural(planted, "plant")}: examples, not a pattern.`),
+    planted > unplaced && bars(sites.map((x) => ({ label: `${x.site} Site`, n: x.n, of: x.of, more: x.others.of > 0 && `Other teams ${of(x.others)}` }))));
+}
 
 /** What the words and counts mean, and which matches they come from. */
 function reading() {

@@ -421,3 +421,21 @@ def test_no_key_still_gives_a_report_and_sends_nothing(answers, monkeypatch):
     told = answers.ai_report({"side": "attack"})
     assert (told["by"], told["sent"], len(told["sections"])) == ("app", None, 3) and told["why"] == ""
     assert answers.report({"side": "attack"})["ai"]["sends"] is None  # so the page shows nothing about AI services
+
+
+def total(id, kind, part, n, of):
+    return {"id": id, "kind": kind, "part": part, "n": n, "of": of, "about": kind, "says": "", "basis": "rounds", "verdict": None, "habit": 0}
+
+
+def test_totals_stand_under_evidence_only_and_first_kills_always_do(season):
+    """Rounds won and Operators are far from normal here and first kills are not, so first kills would be crowded out."""
+    facts = [total("e1", "won", "earlier", 40, 50), total("e2", "won", "others", 50, 100), total("e3", "first", "earlier", 25, 50), total("e4", "first", "others", 50, 100),
+             total("e5", "operator", "earlier", 40, 50), total("e6", "operator", "others", 10, 100)]
+    habit = {"verdict": "held up", "name": "", "where": "from B Site", "when": "early", "came": "It came from", "place": "B Site", "doubt": None, "counter": "Go.", "dependable": True}
+    habits = [total(f"h{n}{part}", None, part, 9, 12) | habit | {"habit": n, "name": f"Habit {n}"} for n in range(1, 6) for part in ("earlier", "later")]
+    written = report.write(facts + habits, "attack", False)
+    assert [b["label"] for b in written["evidence"]] == ["Habit 1", "Habit 2", "Habit 3", "Rounds won", "First kills"]
+    said = {b["label"] for section in ("insight", "recommendation") for b in written[section]}
+    assert not said & {"Results on this side", "Opening fights"}
+    alone = report.write(facts[:4], "attack", False)["insight"]
+    assert [b["label"] for b in alone] == ["No habit stands out"] and "much like other teams" not in alone[0]["text"]

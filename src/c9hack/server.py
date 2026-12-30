@@ -27,6 +27,7 @@ from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import rounds_for, spots
 from c9hack.analysis.operator import operator
+from c9hack.analysis.plants import plants
 from c9hack.analysis.shapes import areas, cast_squares, ground_of, map_shape
 from c9hack.analysis.utility import utility
 from c9hack.analysis.wording import WHEN, nice, player_name
@@ -126,9 +127,10 @@ class Answers:
         return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}), self.maps["names"].get(map_name, {}), self.maps["places"].get(map_name, []))
 
     def prep(self, asked: dict[str, str]) -> dict:
-        """The habits, and where the same team gets kills and dies on this map and side."""
+        """The habits, where the same team gets kills and dies on this map and side, and the sites it plants on when it attacks."""
         found, team = self.find_habits(asked), asked["team"]
-        return {**found, "heat": self.where([(*r, team) for r in rounds_for(self.ready(), team, asked["map"], side=asked["side"])], asked["map"])}
+        planted = plants(self.ready(), team, asked["map"], self.area(asked["map"])) if asked["side"] == "attack" else None
+        return {**found, "plants": planted, "heat": self.where([(*r, team) for r in rounds_for(self.ready(), team, asked["map"], side=asked["side"])], asked["map"])}
 
     def where(self, rounds: list[tuple[str, int, str]], map_name: str) -> dict:
         """The heat map of some rounds. A spot off the floor is looked up among every square, so each answer is kept."""
@@ -242,23 +244,20 @@ class Answers:
                 "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found}
 
     def suggest(self, asked: dict[str, str]) -> dict:
-        """Places for our side on a What If board. The AI picks from spots we counted. When it cannot, the counts pick, and the page says so."""
+        """Places for our side on a What If board. The AI picks from spots we counted. When it cannot, the counts pick, and `why` says what went wrong."""
         with self.lock:
             on = self.set_up(asked)
             found, five, pools = suggest.options(on.rounds, on.side, on.team, on.part, on.pieces)
             counted = suggest.by_count(on.rounds, on.side, on.part, pools, found, on.pieces, five)
-            pool = pools[0]
             habits = [f"{' '.join(filter(None, [t['agent'], t['action']]))} from {t['place']}: {t['earlier']['rounds']}/{t['earlier']['of']} {t['basis']}"
                       for t in self.habits_for(asked, on.part) if t["zone"] and t["verdict"] != "faded"]
-            won = on.rounds.has.get((board.OTHER[on.side], "won"), 0)
-        told = {"near": pool != on.rounds.reached[on.part], "rounds": {"won": (pool & won).bit_count(), "of": pool.bit_count()}}
         if not counted:
-            return {**told, "picks": [], "by": "app", "why": "Nothing to add, or too few rounds to say.", "sent": None}
+            return {"picks": [], "by": "app", "why": "Nothing to add, or too few rounds to say.", "sent": None}
         place, sent = on.called.__getitem__, []
         words = suggest.message(found, on.pieces, five, on.map, on.side, WHEN[on.part], habits, place)
         written, why = self.with_ai(words, lambda words: ai.ask(suggest.SYSTEM, words, suggest.SCHEMA, "LOW"), lambda answer: suggest.check(answer, found, on.pieces, place), sent)
         picks = [(found[int(p["id"][1:]) - 1], p["job"]) for p in written["picks"]] if written else counted
-        return {**told, "picks": suggest.finish(picks, place), "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None}
+        return {"picks": suggest.finish(picks, place), "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None}
 
     def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
         """The opponent's habits in this part of the round, those on the board first."""
@@ -330,13 +329,13 @@ class Answers:
         return {
             "map": map_name, "opponents": {"record": record.tally(results), "met": [{k: m[k] for k in ("won", "maps_won", "maps_lost")} for m in results if m["opponent"]["us"]]},
             "prep": brief_habit(found["tells"]), "utility": zone and {"place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
-            "operator": {"n": held["held"], "of": held["rounds"], "holder": holders and dict(zip(("player", "agent"), min(holders, key=lambda h: (-holders[h], h)), strict=True)) | {"n": max(holders.values())}},
+            "operator": {"n": held["held"], "of": held["rounds"], "holder": dict(zip(("player", "agent"), min(holders, key=lambda h: (-holders[h], h)), strict=True)) | {"n": max(holders.values())} if holders else None},
             "whatif": {"n": empty["events"]["win"]["k"], "of": empty["events"]["win"]["n"], "theirs": empty["scope"] == "opponent"},
             "report": first, "us": brief_habit(mine), "ours": ours and ours["name"]}
 
     def opponents(self, _: dict[str, str]) -> dict:
         db = self.ready()
-        return {"teams": record.opponents(db), "covers": record.everything(db)}
+        return {"teams": record.opponents(db)}
 
     def opponent(self, asked: dict[str, str]) -> dict:
         return record.opponent(self.ready(), asked.get("team", "")) or self.not_held("team")
@@ -412,6 +411,7 @@ def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[in
     """Name each habit for where its own casts came from. A name a person typed for the zone wins. `known` is the map's named places.
 
     Two zones can lie in one named place. If one habit would then have the same name twice, each gets its zone's own name from `unique`.
+    Two habits in different zones never share a name either.
     """
     for tell in found["tells"]:
         early = [[x, y] for x, y, later in tell["spots"] if not later]
@@ -425,7 +425,30 @@ def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[in
         for spot in spots:
             if spot["place"] and shared[spot["place"]] > 1:
                 spot["place"] = unique.get(spot["zone"], spot["place"])
+    tell_apart(found["tells"], unique)
     return found
+
+
+def tell_apart(tells: list[dict], unique: dict[int, str]) -> None:
+    """Add words such as "map right" where habits in different zones have one name. The zone's own words when it has them, so every page says the same."""
+    for same in clashes(tells):
+        for tell in same:
+            if (own := unique.get(tell["zone"], "")).startswith(f"{tell['place']} ("):
+                tell["place"] = own
+    for same in clashes(tells):  # zones that are mostly somewhere else are told apart by where the casts came from
+        zones = {t["zone"]: [s[:2] for s in t["spots"] if not s[2]] or [[0, 0]] for t in same}
+        words = places.apart([(sum(x for x, _ in s) / len(s), sum(y for _, y in s) / len(s)) for s in zones.values()])
+        for tell in same:
+            tell["place"] += f" ({dict(zip(zones, words, strict=True))[tell['zone']]})"
+
+
+def clashes(tells: list[dict]) -> list[list[dict]]:
+    """Habits that share a place name but not a zone."""
+    by_place: dict[str, list[dict]] = {}
+    for tell in tells:
+        if tell["place"]:
+            by_place.setdefault(tell["place"], []).append(tell)
+    return [same for same in by_place.values() if len({t["zone"] for t in same}) > 1]
 
 
 def names(zones: Zones) -> dict[str, dict[int, str]]:

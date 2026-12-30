@@ -41,35 +41,50 @@ def study(_: argparse.Namespace) -> None:
     print(f"Wrote {out}")
 
 
+class InUse(Exception):
+    """Another program has a league's database open, most often this app itself. Nothing is wrong with the file."""
+
+    def __init__(self, league: League):
+        super().__init__(f"{league.name} is open in another program, most likely SCOUT ENGINE itself. Stop the app (Ctrl+C where it runs), then run this again.")
+
+
 def build(args: argparse.Namespace) -> None:
     """The default league, one other, or all of them. Each goes in its own database."""
-    chosen = LEAGUES if getattr(args, "all", False) else [BY_ID[getattr(args, "league", DEFAULT.id)]]
-    for league in chosen:
-        read_league(data_dir(), league)
+    everything = getattr(args, "all", False)
+    for league in LEAGUES if everything else [BY_ID[getattr(args, "league", DEFAULT.id)]]:
+        try:
+            read_league(data_dir(), league)
+        except InUse as problem:
+            if not everything:
+                sys.exit(str(problem))
+            print(f"Skipped {league.name}: the app has it open, so it has been read already. To look for changes in it, stop the app and run this again.", flush=True)
 
 
 def read_league(data: Path, league: League) -> list[str]:
     began = time.perf_counter()
     folder = league.folder(DERIVED)
     path = folder / "matches.duckdb"
+    listed = sum(league.has(s["event"]) for s in read_sheet(data, "val/series.csv"))
+    print(f"{league.name}: checking {listed} matches for changes…" if path.is_file() else f"{league.name}: reading {listed} matches. This can take a minute or two…", flush=True)
     try:
         read = build_store(data, path, league)
         text = report(path, league)
     except duckdb.IOException as problem:
+        if re.search(r"lock on file|being used by another process", str(problem)):
+            raise InUse(league) from problem
         sys.exit(
             f"Could not open {path}\nClose any other program using it, such as PyCharm's database view. "
             f"If that does not help, delete the file and build again.\nDetails: {problem}"
         )
     out = folder / "build-report.md"
     out.write_text(text, encoding="utf-8")
-    print(text)
+    print(text.splitlines()[2])  # the rest is in the file
     if read or not (folder / "held-up.json").is_file():
         whole_league.save(_open_tells(league)[0], folder)
     for each in LEAGUES:  # a season that another league can add to its board changes that league's test too
         if (each.folder(DERIVED) / "matches.duckdb").is_file() and (each is league or each.wider == league.id) and (read or not saved(each.folder(DERIVED))):
             Answers(league=each).test_board()
-    print(f"Updated {len(read)} matches in {time.perf_counter() - began:.0f} seconds; the rest had not changed.")
-    print(f"Wrote {path} and {out}. They hold match data, so keep them on this computer.")
+    print(f"Read {len(read)} new or changed matches in {time.perf_counter() - began:.0f} seconds. What was left out, and why: {out}", flush=True)
     return read
 
 
@@ -102,7 +117,10 @@ def update(args: argparse.Namespace) -> None:
         path = league.folder(DERIVED) / "matches.duckdb"
         if league is DEFAULT or path.is_file():
             before = held(path)[0]
-            read_league(data, league)
+            try:
+                read_league(data, league)
+            except InUse as problem:
+                sys.exit(str(problem))
             now, newest = held(path)
             said.append(f"{league.name}: {len(now - before)} matches added, {len(now)} in all. Newest match: {newest}.")
     print("\n" + "\n".join(said))

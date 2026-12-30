@@ -18,9 +18,10 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Opponents:** every team's record, matches and kills
 - **Maps a coach can read:** the minimaps, agent portraits and place names players already know
 - **Prep:** habits marked on the map and on the round clock, each with its count, whether it held up, and every round behind it
+- **Plants:** which site a team plants on when it attacks, beside other teams, on Prep
 - **Kill map:** where a team gets kills and dies, on Prep
 - **Utility:** where and when each ability is cast from, with placed devices first
-- **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and forward or deep over time
+- **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, and where they are with it over time
 - **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there. A button suggests a setup from spots we counted, by past wins, or with AI if you add your own key
 - **Report:** one button for the evidence, what it may mean and a game plan, ready to print for the room
 - **Us:** the same check on Cloud9, to see how predictable we are
@@ -46,9 +47,9 @@ on teams the habit was not about.
 situation. We find it in older matches, then count it in the newest ones. It held up if it still happened more than for
 other teams, and at least 70% as often as before.
 
-**Data sources:** match data from GRID, provided for this hackathon. Place names and points from valorant-api.com, a community site.
+**Data sources:** match data © GRID eSports GmbH and Riot Games, Inc., with ability supplements and tables © 2026 Cloud9 Esports, Inc., provided for this hackathon. Place names and points from valorant-api.com, a community site.
 Minimaps and agent portraits belong to Riot Games and are used with permission.
 
 ## Testing instructions
-The README has the steps: two clones and one command. It takes about 35 seconds after the download, and runs only on your
+The README has the steps: two clones and one command. It takes about a minute after the download, and runs only on your
 computer. Press **Open the demo** to get in: it needs no account or key.

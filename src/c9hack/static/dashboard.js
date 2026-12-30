@@ -3,10 +3,11 @@ import { face, h, of, title, tone } from "./dom.js";
 import { smallMap } from "./map.js";
 import { openTeam } from "./opponents.js";
 import { name } from "./prep.js";
-import { go, here, mapKit, namedFor, screen, state, team, tellPlace } from "./state.js";
+import { CLEAR, go, here, mapKit, namedFor, screen, state, team, tellPlace } from "./state.js";
 
 const bar = (n, all) => h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${all ? (100 * n) / all : 0}%` }));
-const open = (view) => () => go({ view, us: view === "us" ? "1" : "", tell: "", zone: "", open: "", match: "" });
+/** A tile opens the very number it shows, so choices made earlier on that page do not come along. Back brings them back. */
+const open = (view) => () => go({ ...CLEAR, view, us: view === "us" ? "1" : "", open: "", weapon: "" });
 
 const tile = (kind, words, act, ...rest) => h("button", { type: "button", class: `card tile-${kind} dash-tile`, onclick: act }, h("h2", {}, words), rest);
 /** One count, what it counts, and a bar when it is a share worth seeing. */
@@ -28,6 +29,8 @@ function prep(t) {
 export function render() {
   const { opponents: o, prep: habit, utility: u, operator: gun, whatif: board, report: first, us, ours } = state.data, met = o.met.length;
   screen.replaceChildren(h("div", { class: "dash" }, prep(habit),
+    ours && tile("us", "Us", open("us"), us ? h("div", { class: "dash-us" }, what(us), h("div", {}, h("span", { class: "big" }, of(us.earlier)), h("p", {}, us.basis), later(us)))
+      : none(`No ${here().side} habit of ours stands out on ${title(state.data.map)}.`)),
     tile("opponents", "Opponents", () => openTeam(team().id), stat(o.record.won, o.record.played, "matches won"),
       ours && none(met ? `${ours} beat them ${o.met.filter((m) => m.won === false).length}/${met}` : `Never met ${ours}`)),
     tile("utility", "Utility", open("utility"), u ? stat(u.n, u.of, `rounds cast from ${u.place}`) : none("No utility seen here.")),
@@ -35,7 +38,5 @@ export function render() {
       gun.holder && h("div", { class: "who small" }, face(gun.holder.agent), h("p", {}, `${gun.holder.player} ${gun.holder.n}/${gun.n}`))),
     tile("whatif", "What If?", open("whatif"), stat(board.n, board.of, board.theirs ? "rounds won against them" : `rounds won by the ${here().side === "attack" ? "defense" : "attack"}, all teams`)),
     tile("report", "Report", open("report"), first.earlier ? stat(first.earlier.n, first.earlier.of, "first kills") : none("No kills here yet."),
-      first.others && none(`Other teams ${first.others.n}/${first.others.of}`)),
-    ours && tile("us", "Us", open("us"), us ? h("div", { class: "dash-us" }, what(us), h("div", {}, h("span", { class: "big" }, of(us.earlier)), h("p", {}, us.basis), later(us)))
-      : none(`No ${here().side} habit of ours stands out on ${title(state.data.map)}.`))));
+      first.others && none(`Other teams ${first.others.n}/${first.others.of}`))));
 }

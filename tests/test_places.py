@@ -104,6 +104,20 @@ def test_two_zones_in_one_place_keep_their_own_names():
     assert (typed["place"], typed["moved"][0]["place"]) == ("C Lobby", "Cave")
 
 
+def test_two_habits_in_different_zones_never_share_a_name():
+    owner = {(0, 0): "B Site", (1, 0): "B Site", (9, 0): "B Main"}
+
+    def places_of(unique, *habits):
+        tells = [{"zone": zone, "counter": "Go.", "spots": [[x, 10, False]], "moved": []} for zone, x in habits]
+        return [t["place"] for t in server.name_habits({"tells": tells}, owner, {}, unique)["tells"]]
+
+    both = {1: "B Site (map bottom)", 2: "B Site (map top)"}
+    assert places_of(both, (1, 10), (2, 160)) == ["B Site (map bottom)", "B Site (map top)"]
+    assert places_of(both, (1, 10), (1, 160)) == ["B Site", "B Site"]  # one zone is one place
+    assert places_of({1: "B Main", 2: "B Site (map top)"}, (1, 10), (2, 160)) == ["B Site", "B Site (map top)"]
+    assert places_of({1: "B Main", 2: "B Link"}, (1, 10), (2, 160)) == ["B Site (map bottom)", "B Site (map top)"]  # told apart by their own casts
+
+
 def test_a_plant_belongs_to_the_nearest_site_not_the_nearest_place():
     """On Lotus one corner of B Site is nearer to C Link, and 19 plants there were once counted as C."""
     lotus = places.site_of(places.listed()["lotus"])

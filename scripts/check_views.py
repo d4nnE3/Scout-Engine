@@ -1,5 +1,6 @@
-"""Recount the Utility and Operator views, and the heat map, for every team, map and side with plain Python, not the views' own queries.
+"""Recount the Utility and Operator views, the plants and the heat map, for every team, map and side with plain Python, not the views' own queries.
 
+The app takes the nearest site to a plant in a straight line, and this one by walking.
 Reads derived/matches.duckdb, whose rows check_build.py compares with the raw feeds. Run: uv run python scripts/check_views.py [league]
 """
 
@@ -9,11 +10,12 @@ from concurrent.futures import ProcessPoolExecutor
 
 from check_build import folder_of
 
-from c9hack.analysis import kills, tells
+from c9hack.analysis import kills, places, tells
 from c9hack.analysis.abilities import GROUP_OF
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters
 from c9hack.analysis.operator import operator
+from c9hack.analysis.plants import plants
 from c9hack.analysis.utility import utility
 from c9hack.analysis.zones import CELL_CM, load_zones
 from c9hack.pipeline.store import open_store
@@ -55,6 +57,13 @@ def check(league: str, part: int) -> tuple[list, int, int]:
             used[team, maps[game], side, ability].add((game, number))
             casts[team, maps[game], side] += 1
 
+    walks, straight = {}, {}
+    for m, found in places.listed().items():
+        if m in zones:
+            floor = set(zones[m])
+            walks[m] = places.nearest(floor, places.on_floor([p for p in found if p["name"] == f"{p['area']} Site"], floor))
+            straight[m] = places.site_of(found)
+    planted = {(g, n): places.at(walks[maps[g]], x, y)[0] if x is not None else "" for g, n, x, y in db.execute("SELECT game_id, round, plant_x, plant_y FROM rounds WHERE planted").fetchall()}
     won = {(g, n): w for g, n, w in db.execute("SELECT game_id, round, winner FROM rounds").fetchall()}
     there = set(db.execute("SELECT game_id, round, player_id FROM round_players").fetchall())
     half = defaultdict(dict)  # the side each team was on, round by round, to find where the second half starts
@@ -99,9 +108,8 @@ def check(league: str, part: int) -> tuple[list, int, int]:
                 got[name] = w["seen"], w["gone"], w["seen"] + w["gone"] + w["no_sample"]
                 # Every spot is a real sample, and the zones count exactly those spots.
                 zone_at = {(x, y): z for *_, z, x, y in spots}
-                want[name, "spots"] = len(sampled), Counter(z for x, y, _ in w["spots"] if (z := zone_at.get((x, y))))
-                got[name, "spots"] = sum((x, y) in zone_at for x, y, _ in w["spots"]), {z["zone"]: z["rounds"] for z in w["zones"]}
-                want[name, "depth"], got[name, "depth"] = len(sampled), sum(w["depth"].values())
+                want[name, "spots"] = len(sampled), Counter(z for x, y in w["spots"] if (z := zone_at.get((x, y))))
+                got[name, "spots"] = sum((x, y) in zone_at for x, y in w["spots"]), {z["zone"]: z["rounds"] for z in w["zones"]}
             checked += 1
             wrong += [(team, map_name, side, weapon, k, got[k], want[k]) for k in want if got[k] != want[k]]
         # The heat map: the whole side, then won, lost and pistol rounds, then its busiest player.
@@ -116,6 +124,16 @@ def check(league: str, part: int) -> tuple[list, int, int]:
             checked += 1
             if got != want:
                 wrong.append((team, map_name, side, "heat", kind, who, got, want))
+        if side == "attacker":
+            others = {r for (t, m, s), some in rounds.items() if (m, s) == (map_name, side) and t != team for r in some}
+            ours, theirs = (Counter(planted[r] for r in some if r in planted) for some in (mine, others))
+            page = plants(db, team, map_name, straight[map_name])
+            got = page["rounds"], page["planted"], page["unplaced"], {s["site"]: (s["n"], s["of"], *s["others"].values()) for s in page["sites"]}
+            known, rest = ours.total() - ours[""], theirs.total() - theirs[""]
+            want = len(mine), ours.total(), ours[""], {s: (ours[s], known, theirs[s], rest) for s in sorted(set(ours) | set(theirs)) if s}
+            checked += 1
+            if got != want:
+                wrong.append((team, map_name, side, "plants", got, want))
         found = utility(db, team, side, map_name, Filters())
         got = {a["id"]: a["rounds"] for g in found["groups"] for a in g["abilities"]}
         want = {a: len(r) for (t, m, s, a), r in used.items() if (t, m, s) == (team, map_name, side)}

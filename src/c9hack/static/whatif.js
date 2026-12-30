@@ -16,7 +16,7 @@ let change = null; // what the last move did: { words, rounds, scope }
 let mine = null; // the board, part and season `undo` and `change` belong to
 let focusAfter = null;
 let saying = ""; // a short message, such as "Saved"
-let ideas = null; // the suggestions on screen: { key, waiting } or { key, picks, by, why, near, rounds, sent }
+let ideas = null; // the suggestions on screen: { key, waiting } or { key, picks, by, why, sent }
 const sent = { open: false };
 
 // ---- pieces. In the address: side, kind, agent (or buy level), ability, zone, x, y
@@ -140,9 +140,8 @@ function side(who) {
   const on = pieces().filter((p) => p.side === who), team = new Set(on.map((p) => p.kind !== "b" && p.agent).filter(Boolean));
   const listed = state.data.agents[who === "t" ? "theirs" : "ours"], chosen = open[who];
   const short = listed.filter((a, i) => i < SHORT_LIST || team.has(a.id) || a.id === chosen), full = team.size >= FIVE;
-  const attacks = (here().side === "attack") === (who === "t");
   return h("div", { class: `tray-team ${who}` },
-    h("div", { class: "tray-head" }, h("h2", {}, who === "t" ? teamName() : "Our side"), h("span", { class: "muted" }, `${attacks ? "attacks" : "defends"}, ${team.size}/${FIVE}`)),
+    h("div", { class: "tray-head" }, h("h2", {}, who === "t" ? teamName() : "Our side")),
     h("div", { class: "faces" }, (more[who] ? listed : short).map((a) => h("button", {
       type: "button", id: `pick-${who}-${a.id.replace("/", "")}`, class: team.has(a.id) ? "on" : null, "aria-pressed": String(a.id === chosen), disabled: full && !team.has(a.id),
       title: `${a.name}${a.rounds ? `, ${plural(a.rounds, "round")} here` : ""}`, "aria-label": `${whose(who)} ${a.name}${team.has(a.id) ? ", on the board" : ""}`,
@@ -189,12 +188,11 @@ function onBoard() {
   const now = pieces(), kept = savedBoards();
   return h("div", { class: "on-board" },
     h("div", { class: "tray-head" }, h("h2", {}, "Placed"), h("span", { class: "muted" }, String(now.length))),
-    now.length ? h("ul", {}, now.map((p, i) => h("li", { class: p.side },
+    now.length > 0 && h("ul", {}, now.map((p, i) => h("li", { class: p.side },
       h("button", { type: "button", id: `piece-${i}`, class: "piece", disabled: "aob".includes(p.kind) || (p.kind === "h" && !p.zone), "aria-pressed": String(hand?.index === i), title: "Move",
         onclick: () => pickUp(p, i) }, h("b", {}, called(p)), h("span", {}, where(p))),
       h("button", { type: "button", class: "drop", "aria-label": `Remove ${spoken(p)}`, onclick: () => remove(i) }, "×"),
-      hand?.index === i && placer())))
-      : h("p", { class: "muted" }, "Pick an agent above."),
+      hand?.index === i && placer()))),
     h("div", { class: "tray-buttons" },
       h("button", { type: "button", id: "undo", disabled: !undo.length, onclick: takeBack }, "Undo"),
       h("button", { type: "button", id: "clear", disabled: !now.length, onclick: () => put([], "Board cleared.", "undo") }, "Clear"),
@@ -300,7 +298,7 @@ async function suggest() {
   if (ideas?.key !== key) return; // the board changed while the AI was thinking
   ideas = { key, ...found };
   if (here().view !== "whatif") return;
-  if (["ideas-say", undefined, ""].includes(document.activeElement?.id)) focusAfter = "ideas-say";
+  if (["ideas-say", undefined, ""].includes(document.activeElement?.id)) focusAfter = found.picks?.length ? idOf(found.picks[0]) : "ideas-say";
   render();
 }
 
@@ -313,9 +311,8 @@ function accept(picks) {
 }
 
 function suggestions() {
-  const found = ideas, waiting = found?.waiting, picks = found?.picks ?? [], { won, of } = found?.rounds ?? {};
-  const says = waiting ? "This can take a minute." : !found ? "" : found.failed ? found.failed : !picks.length ? found.why
-    : [found.by === "ai" ? "Picked by AI." : `Picked by win counts, not AI. ${found.why}`, ` ${won}/${of} ${found.near ? "of the closest rounds" : "rounds here"} won.`];
+  const found = ideas, waiting = found?.waiting, picks = found?.picks ?? [];
+  const says = waiting ? "This can take a minute." : !found ? "" : found.failed ?? (found.by === "ai" ? "Picked by AI." : found.why); // without a key there is nothing to say
   return h("section", { class: "ideas", "aria-label": "Suggestions" },
     h("div", { class: "ideas-head" }, h("button", { type: "button", id: "suggest", class: "ai-button", disabled: waiting, onclick: suggest }, waiting ? spinner() : clipboard(), waiting ? "Thinking…" : "Suggest setup"),
       picks.length > 1 && h("button", { type: "button", class: "clear", id: "place-all", onclick: () => accept(picks) }, "Place all"),
@@ -376,6 +373,7 @@ function info() {
   return box("Info", changed(), matched(),
     h("div", { class: "numbers" }, three.map(([c, words, more]) => number(c, words, more))),
     pieces().length > 0 && three.some(([c]) => c.uses !== "board") && h("p", { class: "muted not-proven" }, "Counts show the past. They do not predict."),
+    [...three.map(([c]) => c), ...events.site, ...(next ? events.casts : [])].some((c) => c.uses === "board") && h("p", { class: "muted not-proven" }, "Percentages lean toward normal, because the samples are small."),
     h("div", { class: "info-lists" },
       events.site.length > 0 && h("div", {}, h("h3", { class: "group" }, "Plant sites"), sites(events.site)),
       next && h("div", {}, h("h3", { class: "group" }, "Next casts"),

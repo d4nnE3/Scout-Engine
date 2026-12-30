@@ -206,8 +206,13 @@ def suggested(rounds: list[dict], team: str, side: str, pieces: list[dict], part
     chosen, placed = {p["agent"] for p in mine}, {p["agent"]: p["zone"] for p in mine if p["kind"] == "s"}
     pools = [[r["sides"][ours] | {"won": r["winner"] == r["sides"][ours]["team"]} for n, r in points if n >= least] for least in sorted({n for n, _ in points}, reverse=True)]
 
+    def normal(won: int, of: int) -> bool:  # at least as good as this side's rounds as a whole
+        return won * len(pools[-1]) >= of * sum(t["won"] for t in pools[-1])
+
     def places_of(pool: list[dict], agent: str) -> bool:
-        return max(Counter(s for t in pool for s in t["seen"] if s[:2] == (agent, part) and s[2]).values(), default=0) >= 10
+        there = [(s, t["won"]) for t in pool for s in t["seen"] if s[:2] == (agent, part) and s[2]]
+        won = Counter(s for s, good in there if good)
+        return any(n >= 10 and normal(won[s], n) for s, n in Counter(s for s, _ in there).items())
 
     for i, pool in enumerate(pools):
         fives = Counter(frozenset(t["played"]) for t in pool if chosen <= t["played"])
@@ -215,8 +220,6 @@ def suggested(rounds: list[dict], team: str, side: str, pieces: list[dict], part
         often = [a for a, _ in sorted(Counter(a for t in pool for a in t["played"]).items(), key=lambda kv: (-kv[1], kv[0])) if a not in chosen][:10] if len(chosen) < 5 else []
         if len(five) == 5 and all(a in placed or (a in chosen or a in often) and places_of(pool, a) for a in five):
             break
-    if got["rounds"] != {"won": sum(t["won"] for t in pool), "of": len(pool)}:
-        return f"closest rounds: app {got['rounds']}, recount {len(pool)}"
     stands = placed | {p["agent"]: p["zone"] for p in got["picks"] if p["kind"] == "s"}
     for p in got["picks"]:
         key = (p["agent"], part, p["zone"]) if p["kind"] == "s" else (p["agent"], p["ability"], part, p["zone"])
@@ -227,6 +230,8 @@ def suggested(rounds: list[dict], team: str, side: str, pieces: list[dict], part
                 counts.append((sum(t["won"] for t in did), len(did)))
         if (p["won"], p["of"]) not in counts or p["of"] < 10:
             return f"{key}: app {p['won']}/{p['of']}, recount {counts}"
+        if not normal(p["won"], p["of"]):
+            return f"{key}: {p['won']}/{p['of']} is below this side's normal rate"
     if len(stands) > 5 or len({(p["kind"], p["agent"]) for p in got["picks"]}) < len(got["picks"]):
         return "more than five agents, or one agent twice"
     return ""
@@ -299,6 +304,7 @@ def main() -> None:
         setup = app.suggest(asked)
         if bad := suggested(pool, team, side, pieces, part, now, setup):
             wrong.append((asked, "suggestion", bad))
+        kinds["full setups"] += len({p["agent"] for p in setup["picks"] if p["kind"] == "s"} | {p["agent"] for p in pieces if not p["theirs"] and p["kind"] == "s"}) == 5
         kinds["suggested agents"] += sum(p["kind"] == "s" for p in setup["picks"])
         kinds["suggested abilities"] += sum(p["kind"] == "c" for p in setup["picks"])
         kinds[f"{len(pieces)} pieces"] += 1

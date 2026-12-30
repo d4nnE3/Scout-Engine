@@ -25,6 +25,7 @@ that team's later matches. The app says whether it held up.
 **Changed on Dec 24, 2026:** the owner added AI (coaching report, What If plan, notes on probabilities), probabilities from
 counted rounds, and a sign-in for this computer. `docs/SCOUT_ENGINE_PROMPT.md` sets out how, and wins where the two differ.
 **Changed again on Dec 25, 2026:** the owner took live AI out. AI notes written ahead of time took its place for a few hours, and then the owner took those out too.
+Late that day the AI report came back, as a button on the Report page. Since Dec 27, 2026 "Suggest setup" on What If uses AI too, and those two buttons are the only AI in the app.
 
 ### Hackathon requirements (Category 1 and bonus)
 
@@ -32,7 +33,7 @@ counted rounds, and a sign-in for this computer. `docs/SCOUT_ENGINE_PROMPT.md` s
 |---|---|
 | Built with a JetBrains tool | Work happens in JetBrains Air or PyCharm; `.idea` / `.air` committed as evidence |
 | Utility placement, placeables first | Utility view: sentinel placeables, then recon, smokes, stall, flashes |
-| Operator (and Odin) profile | Operator view: possession, holder, forward or deep position, time window, shifts between players |
+| Operator (and Odin) profile | Operator view: possession, holder, position on the map by time window, shifts between players |
 | Filters | Opponent, map, player, agent, composition, patch, side, weapon, ability |
 | Clear visuals with hard numbers | Heatmap plus "14/19 rounds" beside every claim |
 | Evidence and sample size | Rounds, maps and matches on every tell, plus a round-by-round evidence grid |
@@ -187,7 +188,7 @@ reviewed file. We know where a player stood and aimed, so say "cast from", never
   states (damage, ability, kill, clock). In the match we tested, all 18 Operator rounds had many
   samples. Use 0-20s, 20-40s and 40s+. A round counts in a window only if there is a sample there.
   Show "no sample" instead of filling gaps. Stop when the holder dies or drops the weapon.
-- *Forward or deep:* progress from the defender start area to the attacker start area, compared with
+- *Forward or deep* (built, then taken out by the owner on Dec 29, 2026): progress from the defender start area to the attacker start area, compared with
   all Operator samples on that map and side. Top third = forward, bottom third = deep. Explain this
   on hover.
 - *Shifts:* who held it, on which agent, match by match.

@@ -46,10 +46,13 @@ def free(pieces: list[Piece]) -> tuple[set[str], set[str], int]:
 
 
 def spots(r: Rounds, side: str, part: str, pool: int, pieces: list[Piece]) -> list[Spot]:
-    """What our side could do, most used first. `side` is the opponent's. Anything seen in fewer than 10 of these rounds is left out."""
+    """What our side could do, most used first. `side` is the opponent's. Anything seen in fewer than 10 of these rounds is left out, and so is anything
+    that won less often than our side normally does: every round on this map and side that got this far."""
     ours, (team, placed, seats) = OTHER[side], free(pieces)
     won, common = r.has.get((ours, "won"), 0), played(r, ours, pool)
     agents = [*sorted(team), *([a for a, _ in sorted(common.items(), key=lambda kv: (-kv[1], kv[0])) if a not in team][:AGENTS] if seats else [])]
+    every = r.reached[part]
+    usual, all_of = (every & won).bit_count(), every.bit_count()
     there = {(p.agent, p.ability) for p in pieces if not p.theirs and p.kind == "cast"}
     found: dict[tuple[str, str], list[Spot]] = {}
     for key, rounds in r.has.items():
@@ -60,7 +63,8 @@ def spots(r: Rounds, side: str, part: str, pool: int, pieces: list[Piece]) -> li
         n = (rounds & pool).bit_count()
         if when != part or agent not in agents or n < ENOUGH_ROUNDS or (what == "seen" and agent in placed) or (ability and (ability not in GROUP_OF or (agent, ability) in there)):
             continue
-        found.setdefault((what, agent), []).append(Spot(what, agent, ability, zone, (rounds & pool & won).bit_count(), n))
+        if (good := (rounds & pool & won).bit_count()) * all_of >= usual * n:
+            found.setdefault((what, agent), []).append(Spot(what, agent, ability, zone, good, n))
     return [s for what, most in (("seen", SPOTS), ("cast", CASTS)) for agent in agents
             for s in sorted(found.get((what, agent), []), key=lambda s: (-s.of, s.zone, s.ability))[:most]]
 

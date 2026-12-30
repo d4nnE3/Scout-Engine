@@ -47,13 +47,13 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
    ```
 
 If the data is somewhere else, set `STL_DATA_DIR` to its folder. The last command installs what it needs
-(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about 35 seconds on our laptop, and opens the app.
+(uv fetches Python 3.14 if you do not have it), reads all 82 matches in about a minute on our laptop, and opens the app.
 **Press Open the demo: no account needed.** Next time, `uv run c9hack app` opens it straight away. Ctrl+C stops it.
 
 **Its own window.** With Chrome or Edge on the computer, the app opens in a window without tabs or an address bar. Without them, or with `--browser`, it opens in your normal browser.
 On a Mac you can also double-click `SCOUT ENGINE.command` instead of typing a command. It opens a Terminal window too: closing that one stops the app.
 
-That covers Game Changers North America 2026. To add the other seven leagues and seasons, about 4 minutes, run
+That covers Game Changers North America 2026. To add the other seven leagues and seasons, about 8 minutes, stop the app and run
 `uv run c9hack build --all`, or one of them with `--league`. Then pick one under **League**. Each has its own database, so
 their numbers are never mixed, unless you tick **Add Game Changers NA 2025** on the What If board. `uv run c9hack update` asks before it fetches newer data from the organizers.
 
@@ -67,7 +67,7 @@ the account does not protect the files on disk, and there is no encryption betwe
 `export GEMINI_API_KEY=...`, made in [Google AI Studio](https://aistudio.google.com/apikey). **Use a key from a project with billing on.** The match data's license forbids AI tools that train on it,
 and Google may train on what its free keys send. The app cannot tell the two apart. It also asks Google not to log each request.
 Only when you press a button, the app sends counts and rates with map, agent, ability and place names. It never sends team or player names, dates, positions or match files, and the page shows the exact text.
-Each press is billed to your key, and can take two requests. Without a key both buttons still work: our own rules write the report, and past win counts pick the setup. The page says which one you got.
+Each press is billed to your key, and can take two requests. Without a key both buttons still work: our own rules write the report, and past win counts pick the setup. The Report says which one wrote it, and What If? says when the AI picked.
 
 In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount every view** configuration.
 
@@ -76,12 +76,12 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 |---|---|
 | **Dashboard** | What matters most in this match-up? One number from each other page. Click it to open that page. |
 | **Opponents** | Who are they? Every team, its record and matches, then one match round by round, with kills, deaths and K/D. |
-| **Prep** | What do they keep doing, did it hold up, and what exactly could we do about it? The habit to plan for comes first. Open any habit to see every round behind it. A second map shows where they get kills and die. |
-| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, stalls and flashes. |
-| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and is it forward or deep? One match at a time, it also shows what both teams carried each round. |
-| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
-| **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. It prints on one page, or two when there is a lot to say. |
+| **Prep** | What do they keep doing, did it hold up, and what exactly could we do about it? The habit to plan for comes first. Open any habit to see every round behind it. On attack it also counts which site they plant on. A second map shows where they get kills and die. |
 | **Us** | How predictable are we? The same check on Cloud9. |
+| **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, stalls and flashes. |
+| **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and where are they with it as the round goes on? One match at a time, it also shows what both teams carried each round. |
+| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
+| **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. It prints on one page, or two when there is a lot to say. |
 
 Every page reads from the top down, one box for each question. On Prep and Utility the map has its data beside it.
 
@@ -115,7 +115,7 @@ Minimaps and agent portraits are Riot's.
 
 ## Check our work
 ```sh
-uv run pytest                              # 639 tests; 15 are skipped without the match data
+uv run pytest                              # 649 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
@@ -130,7 +130,8 @@ uv run python scripts/check_record.py      # compares results and economy charts
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 
-Data by GRID, licensed for the hackathon only and not included here.
+Match data © GRID eSports GmbH and Riot Games, Inc. Ability supplements and tables © 2026 Cloud9 Esports, Inc. The data is not included here, is not
+covered by our MIT license, and may only be used by registered participants during the hackathon.
 
 SCOUT ENGINE isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially
 involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or

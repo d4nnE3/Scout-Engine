@@ -17,7 +17,8 @@ const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif,
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
-  prep: HABITS, us: HABITS, report: ["report", HABITS[1]], dashboard: ["dashboard", MATCHUP],
+  prep: HABITS, us: HABITS, report: ["report", MATCHUP], // always checked against the newest, whatever Prep is set to
+  dashboard: ["dashboard", MATCHUP],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
   whatif: ["board", [...MATCHUP, "board", "when", "wide"]],
 };

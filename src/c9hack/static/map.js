@@ -239,14 +239,7 @@ function marker(tell, x, y, px, onclick) {
       : s("text", { class: "alone", x, y: y + px(6.5), "font-size": px(19) }, String(tell.number)));
 }
 
-const SHAPES = { // a shape for each depth, so it never rests on color
-  deep: (x, y, r) => s("rect", { x: x - r, y: y - r, width: 2 * r, height: 2 * r }),
-  middle: (x, y, r) => s("circle", { cx: x, cy: y, r: r * 1.1 }),
-  forward: (x, y, r) => s("path", { d: `M${x} ${y - r * 1.3}l${r * 1.25} ${r * 2.3}h${-2.5 * r}Z` }),
-};
-export const depthMark = (depth) => s("svg", { class: "depth-mark", viewBox: "0 0 14 14", "aria-hidden": "true" }, SHAPES[depth](7, 7, 4.5));
-
-/** One part of the round: a mark for each round, zones shaded by how many marks they hold, and the busiest zones named. */
+/** One part of the round: zones shaded by how many rounds they hold, and the busiest zones named. */
 export function holdMap(board, { map, picture, shape }, starts, found, zoneName) {
   const view = wholeMap(shape, 100), unit = Math.max(view.width / board.clientWidth, view.height / (board.clientHeight - 24));
   view.left -= (board.clientWidth * unit - view.width) / 2;
@@ -259,13 +252,12 @@ export function holdMap(board, { map, picture, shape }, starts, found, zoneName)
     class: "hold-zone", d: path(zone.shape), "fill-rule": "evenodd", "stroke-width": px(1),
     "fill-opacity": Math.min(0.85, (2.6 * (count.get(Number(n)) ?? 0)) / Math.max(found.seen, 12)).toFixed(2),
   }, s("title", {}, `${zoneName(n)}: ${count.get(Number(n)) ?? 0}/${found.seen} rounds`)));
-  const dots = found.spots.map(([x, y, depth]) => ({ at: at([x, y]), depth }));
   const begin = Object.entries(starts).map(([side, spot]) => {
     const [x, y] = at(spot), words = side === "attack" ? "Attackers start" : "Defenders start";
     const inside = Math.min(Math.max(x, view.left + px(56)), view.left + view.width - px(56));
     return s("g", { class: "start" }, s("text", { x: inside, y: y + px(5), "font-size": px(13), "stroke-width": px(4) }, words));
   });
-  // Name the busiest zones, ties included, each in the free place nearby that hides the fewest marks.
+  // Name the busiest zones, ties included, each in the nearest free place.
   const least = Math.max(2, found.zones[Math.min(3, found.zones.length - 1)]?.rounds ?? 0);
   const tall = px(37);
   const placed = Object.values(starts).map(at).map(([x, y]) => [Math.max(x, view.left + px(56)) - px(50), y - tall / 2, px(100)]); // keep off the start labels
@@ -275,8 +267,7 @@ export function holdMap(board, { map, picture, shape }, starts, found, zoneName)
       const left = x - wide / 2 + px(20 * i), top = y - tall / 2 + px(20 * j), gap = px(3);
       const out = left < view.left + gap || top < view.top + gap || left + wide > view.left + view.width - gap || top + tall > view.top + view.height - gap;
       if (out || placed.some(([a, b, c]) => left < a + c + gap && a < left + wide + gap && top < b + tall + gap && b < top + tall + gap)) continue;
-      const hides = dots.filter(({ at: [a, b] }) => a > left - px(5) && a < left + wide + px(5) && b > top - px(5) && b < top + tall + px(5)).length;
-      tries.push([hides * 60 + Math.hypot(20 * i, 20 * j), left, top]);
+      tries.push([Math.hypot(20 * i, 20 * j), left, top]);
     }
     const best = tries.sort((a, b) => a[0] - b[0])[0];
     if (!best) return null;
@@ -289,6 +280,5 @@ export function holdMap(board, { map, picture, shape }, starts, found, zoneName)
   });
   const words = found.zones.slice(0, 5).map((z) => `${zoneName(z.zone)} ${z.rounds}/${found.seen}`).join(", ");
   board.replaceChildren(s("svg", { viewBox: viewBox(view), role: "img", "aria-label": `Map. Most rounds: ${words || "none seen"}` },
-    ground(map, picture, shape, px(1.5)), s("g", trim(map, picture), zones), begin,
-    s("g", { class: "hold-dots", "stroke-width": px(1.2) }, dots.map(({ at: [x, y], depth }) => SHAPES[depth](x, y, px(3.8)))), names));
+    ground(map, picture, shape, px(1.5)), s("g", trim(map, picture), zones), begin, names));
 }

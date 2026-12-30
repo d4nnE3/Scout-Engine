@@ -25,7 +25,7 @@ def r():
     """Our side attacks. Sova stands in place 1 in 20 rounds and we win 12 of them; Omen in place 2 in the same 20. Then 9 rounds elsewhere."""
     agents = {"attacker": FIVE}
     each = [{"agents": agents, "seen": SEEN, "casts": [BOLT], "we_win": i < 12} for i in range(20)]
-    return Board().play("a", 1, each + [{"agents": agents, "seen": {"sova": [("setup", (10, 0))]}, "we_win": True}] * 9).load()
+    return Board().play("a", 1, each + [{"agents": agents, "seen": {"sova": [("setup", (10, 0))]}, "we_win": False}] * 9).load()
 
 
 def spots(r, *pieces, pool=None):
@@ -45,6 +45,14 @@ def test_fewer_than_ten_rounds_is_not_a_suggestion(r):
     assert not any(s.agent == "sova" and s.zone == 2 for s in spots(r))  # seen there in 9
     assert spots(r, pool=(1 << 9) - 1) == []
     assert {s.of for s in spots(r, pool=(1 << 10) - 1)} == {10}
+
+
+def test_a_spot_that_won_less_than_normal_is_not_a_suggestion():
+    """Sova wins 3 of 12 from place 1 and 9 of 12 from place 2, where 12 of 24 is normal. In the bad rounds alone, place 1 is still a bad place."""
+    rounds = [{"agents": {"attacker": FIVE}, "seen": {"sova": [("setup", at)]}, "casts": [BOLT] if at == (0, 0) else [], "we_win": i < good} for at, good in (((0, 0), 3), ((10, 0), 9)) for i in range(12)]
+    r = Board().play("a", 1, rounds).load()
+    assert [(s.zone, s.won, s.of) for s in spots(r)] == [(2, 9, 12)]
+    assert spots(r, pool=(1 << 12) - 1) == []
 
 
 def test_what_is_on_the_board_is_not_suggested_again(r):
@@ -156,7 +164,7 @@ def test_the_ai_picks_from_counted_spots_and_the_app_stays_free(app, monkeypatch
 
     monkeypatch.setattr(ai, "ask", ask)
     told = made(app, monkeypatch).suggest({**ASKED, "board": "t:c:viper:toxic-screen:1:50:50"})
-    assert (told["by"], told["why"], sorted(p["agent"] for p in told["picks"]), told["rounds"]) == ("ai", "", ["omen", "sova"], {"won": 12, "of": 20})
+    assert (told["by"], told["why"], sorted(p["agent"] for p in told["picks"])) == ("ai", "", ["omen", "sova"])
     assert told["sent"]["messages"] == sent and "a-key" not in json.dumps(told)
     assert not any(name in sent[0] for name in ("Quokkas", "them", "2026", "50"))  # no team, player, date or coordinate
     assert json.loads(sent[0])["opponent_on_the_board"] == ["Viper Toxic screen at B Site"] and json.loads(sent[0])["options"][0]["rounds_won"] == "12/20"

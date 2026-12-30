@@ -11,28 +11,17 @@ from c9hack.analysis.filters import BANDS, Filters, choose
 from c9hack.analysis.wording import nice, player_name
 
 WINDOWS = (("0-20s", 0), ("20-40s", 20), ("40s+", 40))
-THIRDS = ("deep", "middle", "forward")
-BOTH_ENDS = ("fracture",)  # attackers can come from both ends, so forward and deep mean less
 
-# One row per holder, round and window: the real sample nearest the middle of them all, and how far along the line from the defenders' start (0)
-# to the attackers' start (1). For attackers "forward" is towards the defenders, so it is turned round.
-PROGRESS = """
-WITH ends AS (
-  SELECT map, median(start_x) FILTER (side = 'attacker') AS ax, median(start_y) FILTER (side = 'attacker') AS ay,
-         median(start_x) FILTER (side = 'defender') AS dx, median(start_y) FILTER (side = 'defender') AS dy
-  FROM round_teams JOIN games USING (series_id, game_id) GROUP BY 1
-), sample AS (
-  SELECT turn, win, player_id, side, map, seconds, x, y, zone, median(x) OVER w AS mx, median(y) OVER w AS my, count(*) OVER w AS samples
+# One row per holder, round and window: the real sample nearest the middle of them all.
+SIGHTINGS = """
+WITH sample AS (
+  SELECT turn, win, player_id, seconds, x, y, zone, median(x) OVER w AS mx, median(y) OVER w AS my, count(*) OVER w AS samples
   FROM held JOIN turns USING (turn) WHERE weapon = $weapon AND map = $map AND side = $side
   WINDOW w AS (PARTITION BY turn, win, player_id)
-), spot AS (
-  SELECT * FROM sample
-  QUALIFY row_number() OVER (PARTITION BY turn, win, player_id ORDER BY (x - mx) ** 2 + (y - my) ** 2, seconds, x, y) = 1
 )
-SELECT turn, win, player_id, x, y, zone, samples, ntile(3) OVER (PARTITION BY win ORDER BY along, turn, player_id) AS third,
-       count(*) OVER (PARTITION BY win)
-FROM (SELECT *, ((x - dx) * (ax - dx) + (y - dy) * (ay - dy)) * (CASE WHEN side = 'attacker' THEN -1 ELSE 1 END) AS along
-      FROM spot JOIN ends USING (map))
+SELECT turn, win, player_id, x, y, zone, samples FROM sample
+QUALIFY row_number() OVER (PARTITION BY turn, win, player_id ORDER BY (x - mx) ** 2 + (y - my) ** 2, seconds, x, y) = 1
+ORDER BY turn, win, player_id
 """
 
 
@@ -55,7 +44,6 @@ def operator(db: duckdb.DuckDBPyConnection, team: str, side: str, map_name: str,
         "matches": _matches(db, turns, holds),
         "windows": _windows(db, side, map_name, weapon, {(turn, who) for turn, who, _, _ in holds}, until),
         "other_side": _other_side(db, team, side, map_name, weapon, f),
-        "both_ends": map_name in BOTH_ENDS,
     }
 
 
@@ -110,27 +98,23 @@ def _windows(db: duckdb.DuckDBPyConnection, side: str, map_name: str, weapon: st
              until: dict[int, float]) -> list[dict]:
     """Seen, no sample, or already gone. The three always add up to every round with the weapon.
 
-    A round is one spot per window, so spots, zones and depth all count the same rounds.
+    A round is one spot per window, so spots and zones count the same rounds.
     With two holders, it is the one with more samples.
     """
     spots: dict[tuple[int, str], tuple] = {}
-    total: dict[str, int] = {}
-    for turn, win, who, x, y, zone, samples, third, count in db.execute(
-        PROGRESS, {"weapon": weapon, "side": side, "map": map_name}
+    for turn, win, who, x, y, zone, samples in db.execute(
+        SIGHTINGS, {"weapon": weapon, "side": side, "map": map_name}
     ).fetchall():
-        total[win] = count
         if (turn, who) in chosen and samples > spots.get((turn, win), (0,))[0]:
-            spots[turn, win] = samples, round(x), round(y), THIRDS[third - 1], zone
+            spots[turn, win] = samples, round(x), round(y), zone
     out = []
     for win, start in WINDOWS:
         seen = [turn for turn in until if (turn, win) in spots]
-        zones = Counter(spots[turn, win][4] for turn in seen if spots[turn, win][4])
+        zones = Counter(spots[turn, win][3] for turn in seen if spots[turn, win][3])
         gone = sum(end <= start for turn, end in until.items() if (turn, win) not in spots)
         out.append({
             "window": win, "seen": len(seen), "gone": gone, "no_sample": len(until) - len(seen) - gone,
-            "depth": {name: sum(spots[turn, win][3] == name for turn in seen) for name in THIRDS},
-            "compared": total.get(win, 0),
             "zones": [{"zone": z, "rounds": n} for z, n in sorted(zones.items(), key=lambda zn: (-zn[1], zn[0]))],
-            "spots": [list(spots[turn, win][1:4]) for turn in seen],
+            "spots": [list(spots[turn, win][1:3]) for turn in seen],
         })
     return out

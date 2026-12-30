@@ -1,11 +1,10 @@
 // Who has the Operator (or Odin), when, and where they were seen with it. The main count comes first, then one box for each question.
 import * as economy from "./economy.js";
 import { bars, box, face, h, howTo, of, plural, title } from "./dom.js";
-import { depthMark, holdMap } from "./map.js";
-import { go, here, mapKit, mapName, screen, state, teamName, when, zoneName } from "./state.js";
+import { holdMap } from "./map.js";
+import { go, here, mapKit, screen, state, teamName, when, zoneName } from "./state.js";
 
 const WINDOWS = { "0-20s": "First 20 s", "20-40s": "20 to 40 s", "40s+": "After 40 s" };
-const DEPTHS = ["deep", "middle", "forward"];
 const sum = (list, pick) => list.reduce((n, x) => n + pick(x), 0);
 const weapon = () => (state.data.weapon === "odin" ? "Odin" : "Operator");
 const an = () => `an ${weapon()}`;
@@ -51,7 +50,6 @@ function places(data, who, w, board) {
     h("div", { class: "choices", role: "group", "aria-label": "Part of the round" }, data.windows.map((x, i) => h("button", {
       type: "button", "data-part": String(i + 1), "aria-pressed": String(x === w), onclick: () => go({ when: String(i + 1) }, true) }, WINDOWS[x.window]))),
     board,
-    h("div", { class: "depths" }, DEPTHS.map((d) => h("div", {}, h("span", { class: "big" }, `${w.depth[d]}/${w.seen}`), h("span", {}, depthMark(d), ` ${title(d)}`)))),
     h("div", { class: "sure" }, h("div", { class: "track", "aria-hidden": "true" }, share.map(([c, , n]) => n > 0 && h("i", { class: c, style: `flex: ${n}` }))),
       h("p", {}, share.map(([c, words, n]) => h("span", {}, h("i", { class: `swatch ${c}` }), `${words} ${n}/${data.held}`)))));
 }
@@ -72,9 +70,7 @@ const loadouts = (data) => box("By loadout",
 const notes = (data) => howTo(
   ["Economy:", "bright rounds are the chosen side."],
   ["Average loadout:", "the team's total divided by five."],
-  ...(data.held ? [["Each map mark:", "one round, at one place they were seen with it."],
-    ["Deep, middle, forward:", `each hold a third of every team's spots on ${mapName()} ${here().side}.`],
-    data.both_ends && ["Less clear here:", "attackers can come from both ends of this map."],
+  ...(data.held ? [["On the map:", "each round counts once, at one place they were seen with it."],
     ["Not seen:", "no event showed where the holder was, so an empty zone is not a safe one."],
     ["Gone:", "the holder died, the round ended or the weapon was lost."]] : []));
 

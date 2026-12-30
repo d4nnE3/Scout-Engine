@@ -202,7 +202,11 @@ def _what_happened(held: list, faded: list, unsure: list, kinds: dict, versus: d
     if kinds["died"]:
         totals.append(bullet("First deaths", f"Most often at {kinds['died']['earlier']['place']}: {{}}.", kinds["died"]["earlier"]))
     room = max(MOST - len(totals), 3)
-    return [*out[:room], *totals[:MOST - len(out[:room])]]
+    fits = totals[:MOST - len(out[:room])]
+    # The Dashboard shows first kills as the Report's number, so they always have a place here.
+    if (first := next((b for b in totals if b["label"] == "First kills"), None)) and first not in fits:
+        fits[-1] = first
+    return [*out[:room], *fits]
 
 
 def _what_it_could_mean(held: list, faded: list, unsure: list, kinds: dict, versus: dict, they: str, their: str) -> list[dict]:
@@ -212,18 +216,13 @@ def _what_it_could_mean(held: list, faded: list, unsure: list, kinds: dict, vers
         out.append(bullet(e["name"], f"It kept happening, {{}} in the newest matches{' against {} for other teams' if others else ''}. {_reading(h, they, their)}",
                           h["later"], *([others] if others else [])))
     words = {
-        ("won", 1): f"{they} may be stronger here than most: {{}} won, against {{}} for other teams.",
-        ("won", -1): f"This may be a weak side for {'us' if they == 'We' else 'them'}: {{}} won, against {{}} for other teams.",
-        ("first", 1): f"{they} may be good at winning the opening fight: {{}}, against {{}} for other teams.",
-        ("first", -1): f"{they} may be losing the opening fight more than most: {{}} won, against {{}} for other teams.",
-        ("operator", 1): f"{they} may plan around an Operator here: {{}}, against {{}} for other teams.",
-        ("operator", -1): f"{they} seem to use an Operator less than most here: {{}}, against {{}} for other teams.",
+        1: f"{they} may plan around an Operator here: {{}}, against {{}} for other teams.",
+        -1: f"{they} seem to use an Operator less than most here: {{}}, against {{}} for other teams.",
     }
-    label = {"won": "Results on this side", "first": "Opening fights", "operator": "Operator"}
-    for k in label:
-        if versus[k]:
-            lately = [kinds[k]["later"]] if versus[k] > 0 and "later" in kinds[k] else []
-            out.append(bullet(label[k], words[k, versus[k]] + (" In the newest matches: {}." if lately else ""), kinds[k]["earlier"], kinds[k]["others"], *lately))
+    if versus["operator"]:  # rounds won and first kills stand under Evidence, beside other teams, and are not said again here
+        gun = kinds["operator"]
+        lately = [gun["later"]] if versus["operator"] > 0 and "later" in gun else []
+        out.append(bullet("Operator", words[versus["operator"]] + (" In the newest matches: {}." if lately else ""), gun["earlier"], gun["others"], *lately))
     for h in faded[:1]:
         e, moved = h["earlier"], h.get("moved")
         text = f"{they} may {'have changed' if moved['n'] > h['later']['n'] else 'be mixing up'} where it comes from. {e['came']} {e['place']} in {{}} before and {{}} lately, and {e['came'].split()[-1]} {moved['now']} in {{}}." if moved else \
@@ -235,8 +234,9 @@ def _what_it_could_mean(held: list, faded: list, unsure: list, kinds: dict, vers
         out.append(bullet("Too early to say", f"{some} stood out in earlier matches. The newest matches cannot confirm {'it' if len(listed) == 1 else 'them'} yet.",
                           *[h["earlier"] for h in unsure[:3]]))
     if not out and kinds["won"]:
-        out.append(bullet("Nothing stands out", f"{they} look much like other teams on this map and side, or we have too few rounds to see a difference.",
-                          *kinds["won"].values()))
+        apart = versus["won"] or versus["first"]
+        out.append(bullet("No habit stands out" if apart else "Nothing stands out", f"{they} may differ from other teams in results here, but we found no habit that explains it." if apart else
+                          f"{they} look much like other teams on this map and side, or we have too few rounds to see a difference.", *kinds["won"].values(), *(kinds["first"].values() if versus["first"] else ())))
     return out[:MOST]
 
 
@@ -279,7 +279,7 @@ def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dic
     f = kinds["died"].get("earlier")
     # Only when it is a real share of them, and never against a team that already wins more opening fights than most.
     if f and f["n"] >= OFTEN[1] * f["of"] and (us or versus["first"] <= 0):
-        out.append(bullet("Opening fights", f"{f['place']} is where we most often lose our first player. Try another way to play that space." if us else
+        out.append(bullet("Protect the first player" if us else "Take an early fight", f"{f['place']} is where we most often lose our first player. Try another way to play that space." if us else
                           f"Look for an early fight near {f['place']}, where they most often lose their first player. Have a teammate ready to trade.", f))
     if faded:
         out.append(_less_often(faded[0], us))

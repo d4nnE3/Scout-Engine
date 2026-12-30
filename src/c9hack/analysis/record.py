@@ -102,13 +102,6 @@ def covers(matches: list[dict]) -> dict:
     return {"events": event_words(list(dict.fromkeys(m["event"] for m in reversed(matches)))), "from": matches[-1]["date"], "to": matches[0]["date"]}
 
 
-def everything(db: duckdb.DuckDBPyConnection) -> dict:
-    """What all the matches we hold cover, for pages about more than one team."""
-    first, last, n = db.execute("SELECT min(scheduled_start), max(scheduled_start), count(*) FROM matches WHERE used").fetchone()
-    events = [e for (e,) in db.execute("SELECT event FROM matches WHERE used GROUP BY 1 ORDER BY min(scheduled_start)").fetchall()]
-    return {"events": event_words(events), "from": first and day(first), "to": last and day(last), "matches": n}
-
-
 def _head(team: str, names: list[str]) -> dict:
     return {"id": team, "name": names[0], "was": names[1:], "initials": initials(names[0]), "us": team in OUR_TEAMS}
 

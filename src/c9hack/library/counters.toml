@@ -145,6 +145,39 @@ action = ["blaze"]
 side = ["attack"]
 text = "Fall back to an angle Blaze does not cover, and pre-aim its edge with a teammate. Be ready for a flash over it."
 
+# Cove can get a shield that stops bullets, so never say to shoot through it.
+
+[[rule]]
+action = ["cove"]
+side = ["attack"]
+text = "Fall back to an angle Cove does not cover, and crossfire its edge with a teammate. Do not shoot into it, because its shield can stop bullets."
+
+[[rule]]
+action = ["cove"]
+text = "Wait behind cover until Cove fades, then flash and run in together. Do not count on shooting through it, because its shield can stop bullets."
+
+# The other walls. Blaze and an early Toxic screen have rules of their own above.
+
+[[rule]]
+action = ["toxic-screen", "high-tide", "fast-lane"]
+window = ["40s+"]
+side = ["attack"]
+text = "Before a plant, fall back and crossfire the wall's edges. After one, flash over the wall and retake as a pair: one defuses, one covers."
+
+[[rule]]
+action = ["toxic-screen", "high-tide", "fast-lane"]
+window = ["40s+"]
+text = "Before a plant, wait for the wall to drop, then flash and run in together. After one, shoot through the wall at the spike when you hear a defuse."
+
+[[rule]]
+action = ["toxic-screen", "high-tide", "fast-lane"]
+side = ["attack"]
+text = "Fall back to an angle the wall does not cover, and crossfire its edges with a teammate. Throw a molly at the edge when you hear steps."
+
+[[rule]]
+action = ["toxic-screen", "high-tide", "fast-lane"]
+text = "Flash over the wall and push through it as a pair, one going left and one going right. With no flash, wait behind cover until it drops, or hit another site."
+
 [[rule]]
 group = ["smoke"]
 window = ["setup"]

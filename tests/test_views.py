@@ -2,7 +2,6 @@
 
 import json
 
-import pytest
 from tests.test_screen import add_names
 from tests.test_tells import IN_1, IN_2, THEM, US, WIRE, League
 
@@ -46,14 +45,14 @@ def test_two_operators_in_one_round_count_once_but_both_holders_are_named():
     assert found["held"] == 1 and found["windows"][0]["seen"] == 1
     [match] = found["matches"]
     assert (match["rounds"], match["of"], len(match["holders"])) == (1, 4, 2)
-    assert found["windows"][0]["spots"][0][:2] == list(IN_2)  # the holder with more samples
+    assert found["windows"][0]["spots"][0] == list(IN_2)  # the holder with more samples
 
 
 def test_a_spot_is_a_real_sample_and_zones_count_only_spots():
     league = League().match("a", 1, US, [[]])
     hold(league, "a", 1, samples=((2, IN_1), (4, IN_1), (6, IN_2)))
     [early, *_] = look(league)["windows"]
-    assert early["spots"][0][:2] == list(IN_1) and early["zones"] == [{"zone": 1, "rounds": 1}]
+    assert early["spots"][0] == list(IN_1) and early["zones"] == [{"zone": 1, "rounds": 1}]
 
 
 def test_the_other_side_is_counted_too():
@@ -70,21 +69,10 @@ def test_bands_add_up_and_other_teams_are_kept_apart():
     assert bands == {"under 5k": (0, 3, 0, 0), "5k to 10k": (0, 0, 0, 0), "10k to 20k": (0, 0, 0, 0), "over 20k": (1, 5, 1, 7)}
 
 
-@pytest.mark.parametrize(("side", "order"), [("defender", ["deep", "middle", "forward"]), ("attacker", ["forward", "middle", "deep"])])
-def test_forward_means_towards_the_other_teams_start(side, order):
-    league = League().match("a", 1, US, [[]] * 3, side=side).match("o", 1, THEM, [[]], side="attacker" if side == "defender" else "defender")
-    league.db.execute("UPDATE round_teams SET start_x = 3000 WHERE side = 'attacker'")
-    for number, x in enumerate((100, 1000, 2900), 1):
-        hold(league, "a", number, samples=((5, (x, 0)),))
-    found = operator(add_names(league), US, side, "testmap", "operator", ALL)["windows"][0]
-    assert [depth for *_, depth in sorted(found["spots"])] == order
-    assert found["compared"] == 3
-
-
 def test_a_weapon_nobody_had_says_so_without_breaking():
     found = look(League().match("a", 1, US, [[]] * 4))
     assert found["held"] == 0 and found["matches"][0]["holders"] == []
-    assert all(w["seen"] == w["gone"] == w["no_sample"] == w["compared"] == 0 for w in found["windows"])
+    assert all(w["seen"] == w["gone"] == w["no_sample"] == 0 for w in found["windows"])
     json.dumps(found)
 
 

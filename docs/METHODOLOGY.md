@@ -121,13 +121,13 @@ the habits in the match against Cloud9.
   is the value of what the five carry when the round starts, not money. A round with two Operators counts once.
 - In each part of the round, a round is placed at one real sighting: the one nearest the middle of the holder's sightings
   then. Rounds with the weapon but no sighting, and rounds where it was already gone, are counted beside the map.
-- **Deep, middle, forward.** We take every team's spots on that map and side in that part of the round, measure each along
-  the line from one start area to the other, and cut them into thirds. So "forward" means further forward than two thirds of
-  all teams' spots. It is not a distance, and it means less on Fracture, where attackers can come from both ends.
 
 **The Dashboard** shows one number from each other page, for the chosen opponent, map and side. Each comes from that page's own count, so the two always agree.
 
-**The Opponents pages** count every match we could use, and name the events and dates they cover.
+**Plants, on Prep,** are this team's rounds on attack on that map, in every match we could use. A plant counts for the nearest of the map's sites, and only if it came
+before the round was won. Each site is counted out of plants whose place we know. When GRID gave no position, the page says how many.
+
+**The Opponents pages** count every match we could use. A team's own page names the events and dates it covers.
 - A match is won by the team that won more of its maps. With level maps it counts as neither won nor lost.
 - The two Cloud9 teams are never added together. A team that changed its name stays one team, and its old name is shown.
 - Matches GRID marked invalid are listed under "Not counted", never in a total.
@@ -186,7 +186,8 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
 - "Our side" is whoever played this opponent in those rounds, mostly not Cloud9.
 
 **Suggested setups** are spots we counted, never spots the AI made up.
-- For each agent our side played, we list the zones it was seen in and its ability casts, in the closest rounds, with how many of those rounds that side won. A spot needs at least 10 rounds.
+- For each agent our side played, we list the zones it was seen in and its ability casts, in the closest rounds, with how many of those rounds that side won. A spot needs at least 10 rounds,
+  and it is left out if that side won there less often than in all its rounds on this map that got that far.
 - The closest rounds: every round on that map and side gets a point for this opponent, and one for each different thing a placed piece asks for (the agent is played, the ability is cast, it is in
   that place, the buy level, the Operator). We take the rounds with the most points, and add the next most alike until the usual five all have a counted spot. So every piece counts, even when no round has them all.
 - The AI picks from that list by ID and says what each agent does. It never sees a team or player name, and may not write a number. A program checks the IDs, one place for each agent, five agents at most, and the wording.

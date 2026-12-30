@@ -19,6 +19,6 @@ No music unless it is licensed. Speak at a normal pace; the words below take abo
 | 2:08 | PyCharm, with the project and `AI_SHOWCASE.md` open | We built it in PyCharm with Claude Code. Separate AI agents judged the designs blind, then tried to prove us wrong. One found our advice was written for the wrong side. |
 | 2:23 | Second window, opened before recording: Prep, FlyQuest Red, Haven, Defense | Across the league, about half of the habits we could test held up. That is twice the rate for teams the habit was not about. So it is a lead, not a promise. And now you know which leads to trust. |
 
-**True as of Dec 25, 2026.** If the data, the counting or a place name changes, check every line here against the app.
+**True as of Dec 29, 2026.** If the data, the counting or a place name changes, check every line here against the app.
 The rules allow no copyrighted material without permission, so show only our app and PyCharm: no game footage, logos or team art.
 The app shows Riot's minimaps and agent portraits. Check that our permission covers a public video before posting it.

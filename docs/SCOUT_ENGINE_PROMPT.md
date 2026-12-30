@@ -18,7 +18,7 @@ visible as the app grows.
 ## Decisions the owner has made
 
 **Changed on Dec 25, 2026:** the owner took live AI out, tried AI notes written ahead of time instead, and then took those out too. Late that day
-the owner asked for the AI report back, as a button on the Report page. It is the only AI in the app. Where this file describes an API key, an AI report, AI notes or an AI plan, it is history. `AGENTS.md` rule 9 is current.
+the owner asked for the AI report back, as a button on the Report page. Since Dec 27, 2026 "Suggest setup" on What If uses AI too, and those two buttons are the only AI in the app. Where this file describes an API key, an AI report, AI notes or an AI plan, it is history. `AGENTS.md` rule 9 is current.
 
 These replace older text in `docs/BUILD_PROMPT.md`, which ruled out AI calls, accounts and win prediction. Update that
 file and `AGENTS.md` in Phase 1 so the documents agree.
@@ -259,7 +259,7 @@ agrees, the test results are written up, and the page is useful with AI turned o
 
 ## Phase 7: finish
 
-- Tabs, in order: Dashboard, Opponents, Prep, Utility, Operator, What If?, Report, Us. They must fit at 1280 px wide.
+- Tabs, in order: Dashboard, Opponents, Prep, Us, Utility, Operator, What If?, Report. They must fit at 1280 px wide.
 - Update the README, methodology, showcase, submission text, video script and screenshots. Remove claims that are no longer true,
   such as "DuckDB is the only package it needs". Say plainly what is sent when AI is on.
 - Follow the README on a clean copy of the project.
