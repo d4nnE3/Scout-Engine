@@ -2,6 +2,9 @@
 
 The app counts first: spots where each agent was seen in past rounds, and how many of those rounds that side won. The AI may only pick from that
 list and say what each agent does there. So a suggestion always names a real spot with its count, whoever picked it.
+
+The coach's slider only changes the order the spots are taken in, toward fewer first fights or more. Plan B keeps the agents and moves them, counted in
+rounds where the opponent did not do what is on the board.
 """
 
 import json
@@ -10,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from c9hack.analysis.abilities import GROUP_OF
-from c9hack.analysis.board import OTHER, Piece, Rounds, needs
+from c9hack.analysis.board import OTHER, Piece, Rounds, needs, strictest
 from c9hack.analysis.report import TOKEN, claims
 from c9hack.analysis.tells import ENOUGH_ROUNDS, wilson_low
 from c9hack.analysis.whatif import FIVE
@@ -19,6 +22,8 @@ from c9hack.analysis.wording import nice
 AGENTS, SPOTS, CASTS = 10, 4, 4  # how many of each the AI may choose from: agents, then spots and casts for each of them
 MOST_CASTS = FIVE  # one for each agent
 LONGEST = 110  # characters in what one agent does
+RISKS = (-2, -1, 0, 1, 2)  # the slider's stops, from safe to risky. 0 is the order without it
+NARROWED = 2  # spots an agent keeps for the AI to choose from when the slider is off its middle
 
 
 @dataclass(frozen=True)
@@ -32,6 +37,8 @@ class Spot:
     won: int
     of: int
     wider: bool = False  # counted in less similar rounds than the rest, because too few of the closest ones had it
+    fights: int = 0  # for a place: rounds in which this agent got, or was, the first kill from this part of the round on
+    stays: bool = False  # in plan B: there was nowhere else to go
 
 
 def played(r: Rounds, side: str, pool: int) -> Counter:
@@ -64,7 +71,8 @@ def spots(r: Rounds, side: str, part: str, pool: int, pieces: list[Piece]) -> li
         if when != part or agent not in agents or n < ENOUGH_ROUNDS or (what == "seen" and agent in placed) or (ability and (ability not in GROUP_OF or (agent, ability) in there)):
             continue
         if (good := (rounds & pool & won).bit_count()) * all_of >= usual * n:
-            found.setdefault((what, agent), []).append(Spot(what, agent, ability, zone, good, n))
+            fights = (rounds & pool & r.has.get((ours, "fought", agent, part), 0)).bit_count() if what == "seen" else 0
+            found.setdefault((what, agent), []).append(Spot(what, agent, ability, zone, good, n, fights=fights))
     return [s for what, most in (("seen", SPOTS), ("cast", CASTS)) for agent in agents
             for s in sorted(found.get((what, agent), []), key=lambda s: (-s.of, s.zone, s.ability))[:most]]
 
@@ -104,18 +112,29 @@ def options(r: Rounds, side: str, team: str, part: str, pieces: list[Piece]) -> 
     return found, five, pools[i:]
 
 
-def by_count(r: Rounds, side: str, part: str, pools: list[int], found: list[Spot], pieces: list[Piece], five: list[str]) -> list[tuple[Spot, str]]:
-    """The version without AI: the usual five, each where that side did best, then one ability for each. Best is the low end of the 95% Wilson interval.
+def order(risk: int) -> Callable[[Spot], tuple]:
+    """Best first: the low end of the 95% Wilson interval for rounds won. Each stop of the slider adds or takes away half the share of first fights."""
+    return lambda s: (-(wilson_low(s.won, s.of) + risk / 2 * s.fights / s.of), s.agent, s.zone, s.ability)
+
+
+def narrowed(found: list[Spot], risk: int) -> list[Spot]:
+    """What the AI may choose from. Off the middle, each agent keeps only the spots that rank highest there, so the slider counts whoever picks."""
+    if not risk:
+        return found
+    seats = Counter()
+    keep = {s for s in sorted((s for s in found if s.kind == "seen"), key=order(risk)) if seats.update([s.agent]) or seats[s.agent] <= NARROWED}
+    return [s for s in found if s.kind != "seen" or s in keep]
+
+
+def by_count(r: Rounds, side: str, part: str, pools: list[int], found: list[Spot], pieces: list[Piece], five: list[str], risk: int = 0) -> list[tuple[Spot, str]]:
+    """The version without AI: the usual five, each where that side did best, then one ability for each. `order` says what best is.
 
     Two agents share a zone only when one has nowhere else, and another agent joins only when one of the five has no spot at all.
     An ability must have been cast in 10 rounds in which the agent also stood in its zone. When the closest rounds have none, wider ones are tried in turn.
     """
     team, placed, _ = free(pieces)
     stands = {p.agent: p.zone for p in pieces if not p.theirs and p.kind == "seen"}
-
-    def rank(s: Spot) -> tuple:
-        return -wilson_low(s.won, s.of), s.agent, s.zone, s.ability
-
+    rank = order(risk)
     out, best = [], sorted(found, key=rank)
     for fits in (lambda s: s.agent in five and s.zone not in stands.values(), lambda s: s.agent in five, lambda s: s.zone not in stands.values()):
         for s in best:
@@ -138,6 +157,51 @@ def together(r: Rounds, side: str, part: str, pool: int, cast: Spot, zone: int) 
     """Rounds in which the agent both made this cast and was seen in this zone, so nobody is told to cast from across the map."""
     ours = OTHER[side]
     return (pool & r.has.get((ours, "cast", cast.agent, cast.ability, part, cast.zone), 0) & r.has.get((ours, "seen", cast.agent, part, zone), 0)).bit_count()
+
+
+# ---- plan B: the same agents somewhere else, for when the opponent does something else
+
+def otherwise(r: Rounds, part: str, side: str, pieces: list[Piece]) -> int:
+    """Rounds, as bits, in which the opponent played the agents on the board but did nothing the coach placed for them. All rounds when nothing was placed."""
+    rounds = r.reached[part]
+    for p in (p for p in pieces if p.theirs):
+        if p.agent:
+            rounds &= r.has.get((side, "played", p.agent), 0)
+        if p.kind != "agent":
+            rounds &= ~r.has.get((side, *strictest(p, part)), 0)
+    return rounds
+
+
+def plan_b(r: Rounds, side: str, team: str, part: str, pieces: list[Piece], plan_a: list[Spot], risk: int = 0) -> list[tuple[Spot, str]]:
+    """Plan A's agents, each in another place, because agents are fixed for the whole map. Empty when nobody could stand anywhere else.
+
+    It uses the most alike of the other rounds in which each of them has another counted place. One without any stays, and the rest avoid its place.
+    """
+    was = {s.agent: s for s in plan_a if s.kind == "seen"}
+    left, kept = otherwise(r, part, side, pieces), [p for p in pieces if not p.theirs or p.kind == "agent"]
+    pools = list(dict.fromkeys(some for pool in closest(r, side, team, part, kept) if (some := pool & left)))
+    for i, pool in enumerate(pools):
+        found = [s for s in spots(r, side, part, pool, pieces) if s.agent in was and (s.kind != "seen" or s.zone != was[s.agent].zone)]
+        if {s.agent for s in found if s.kind == "seen"} == set(was):
+            break
+    moves = {s.agent for s in found if s.kind == "seen"} if pools else set()
+    if not moves:
+        return []
+    stays = [replace(s, stays=True) for agent, s in was.items() if agent not in moves]
+    around = [*pieces, *(Piece(False, "seen", s.agent, zone=s.zone) for s in stays)]
+    return [*by_count(r, side, part, pools[i:], found, around, sorted(was), risk), *((s, "") for s in stays)]  # who moves comes first
+
+
+def switch_when(pieces: list[Piece], place: Callable[[int], str]) -> str:
+    """When to change to plan B, in one line: when what the coach placed for the opponent does not happen."""
+    theirs = [p for p in pieces if p.theirs and p.kind != "agent"]
+    if len(theirs) != 1:
+        return "Switch if they do none of what you placed." if theirs else "Switch if they read Plan A."
+    p, who = theirs[0], nice(theirs[0].agent) if theirs[0].agent else ""
+    if p.kind == "cast":
+        return f"Switch if {who}'s {nice(p.ability)} does not come from {place(p.zone)}." if p.zone else f"Switch if {who} does not use {nice(p.ability)}."
+    return {"seen": f"Switch if {who} is not at {place(p.zone) if p.zone else ''}.", "hold": f"Switch if no Operator is at {place(p.zone) if p.zone else ''}.",
+            "operator": f"Switch if {who or 'nobody'} has {'no' if who else 'an'} Operator.", "buy": f"Switch if it is not their {p.buy.lower()}."}[p.kind]
 
 
 # ---- the version with AI
@@ -213,4 +277,4 @@ def check(answer: object, found: list[Spot], pieces: list[Piece], place: Callabl
 def finish(picks: list[tuple[Spot, str]], place: Callable[[int], str]) -> list[dict]:
     """The picks as the page draws them, agents first."""
     return [{"kind": "c" if s.ability else "s", "agent": s.agent, "ability": s.ability, "zone": s.zone, "name": " ".join(filter(None, [nice(s.agent), s.ability and nice(s.ability)])),
-             "place": place(s.zone), "won": s.won, "of": s.of, "wider": s.wider, "job": job.strip()} for s, job in sorted(picks, key=lambda p: p[0].kind != "seen")]
+             "place": place(s.zone), "won": s.won, "of": s.of, "fights": None if s.ability else s.fights, "wider": s.wider, "stays": s.stays, "job": job.strip()} for s, job in sorted(picks, key=lambda p: p[0].kind != "seen")]

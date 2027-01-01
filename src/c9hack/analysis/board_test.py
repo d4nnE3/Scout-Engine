@@ -186,9 +186,9 @@ def by_vote(league: str, found: dict) -> dict:
     return found | {"by_vote": True, "events": events}
 
 
-def save(folder: Path, found: dict, wider: dict | None, buys: dict) -> None:
+def save(folder: Path, found: dict, wider: dict | None, buys: dict, risk: dict) -> None:
     """Scores only, but it sits with the match data because it is made from it."""
-    (folder / FILE).write_text(json.dumps({"usual": found, "wider": wider, "buys": buys}, indent=1), encoding="utf-8")
+    (folder / FILE).write_text(json.dumps({"usual": found, "wider": wider, "buys": buys, "risk": risk}, indent=1), encoding="utf-8")
 
 
 def saved(folder: Path) -> dict:

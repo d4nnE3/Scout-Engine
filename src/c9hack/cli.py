@@ -83,7 +83,7 @@ def read_league(data: Path, league: League) -> list[str]:
     if read or not (folder / "held-up.json").is_file():
         whole_league.save(_open_tells(league)[0], folder)
     for each in LEAGUES:  # a season that another league can add to its board changes that league's test too
-        if (each.folder(DERIVED) / "matches.duckdb").is_file() and (each is league or each.wider == league.id) and (read or not saved(each.folder(DERIVED))):
+        if (each.folder(DERIVED) / "matches.duckdb").is_file() and (each is league or each.wider == league.id) and (read or "risk" not in saved(each.folder(DERIVED))):
             Answers(league=each).test_board()
     try:
         if mine := refresh(DERIVED, league):

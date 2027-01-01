@@ -22,7 +22,7 @@ function first() {
 // The address holds every choice, so a view can be shared or reloaded.
 export function here() {
   const start = first();
-  const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "", board: "", wide: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
+  const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "", board: "", wide: "", risk: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
   if (now.view === "print") now.view = "report"; // its old name, in saved addresses
   if (!VIEWS[now.view]) now.view = "dashboard";
   // An address naming our own team is about us. The opponent choice stays an opponent.
@@ -30,6 +30,7 @@ export function here() {
   if (now.view === "us") now.us = "1";
   if (now.us && state.all && !state.all.teams.some((t) => t.us)) Object.assign(now, { us: "", view: now.view === "us" ? "prep" : now.view });
   if (!/^[0-3]$/.test(now.when)) now.when = "";
+  if (!/^-?[12]$/.test(now.risk)) now.risk = ""; // the coach's slider on What If. It stays when the team or map changes
   return now;
 }
 

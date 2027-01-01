@@ -195,6 +195,38 @@ teams, then rounds won, first kills, Operators at round start, and where the tea
   Then each agent gets one ability, picked the same way, if it was cast in 10 rounds in which that agent also stood in its spot. When the closest rounds have too few, less similar ones are used, and the card says so.
 - A spot with more wins is not proven to be why they won. We have not tested whether a suggested setup wins more.
 
+**Safe to Risky** is a slider for the coach's taste. It changes which counted spots are taken first, and nothing else.
+- Risk means the first fight: of the rounds in which an agent was seen in a place, how many had that agent get, or be, the first kill from that part of the round on. Each spot shows that count beside its wins.
+- Spots are ordered by the low end of the 95% interval for wins, plus r times the share of first fights. r is -1 at Safe, +1 at Risky and 0 in the middle, which is the order without a slider. A spot must still
+  have won at least as often as normal, and the five agents and the order of abilities do not change.
+- **Its test,** written down on January 1, 2027 before any score was seen. In each league, the oldest 80% of matches pick a setup for every opponent, map, side and part of the round, on an empty board. Where Safe and
+  Risky differ, the newest 20% count how often those agents, seen in those places, were in the first fight from there on. It holds up in a league when Risky has the higher share and the whole 95% range of
+  the difference is above zero, drawing whole matches again 1,000 times. Where it does not, the page says so beside the slider.
+- **The result:** it held up in six of the eight leagues, and not in Brazil, in Japan, or in NA 2026 with last season added. First fights and rounds won in the newest matches:
+
+  | League (newest matches) | First fight: Safe | Middle | Risky | Risky minus Safe (95% range) | Won: Safe | Won: Risky | Held up |
+  |---|---|---|---|---|---|---|---|
+  | Game Changers NA 2026 (17) | 17.2% | 18.1% | 19.0% | +0.6 to +3.0 points | 52.3% | 52.8% | Yes |
+  | Game Changers NA 2026, with 2025 added (17) | 16.8% | 16.1% | 17.7% | -0.7 to +2.3 points | 50.5% | 52.4% | No |
+  | Game Changers BR 2026 (10) | 17.9% | 18.0% | 18.9% | -0.2 to +2.5 points | 53.3% | 52.0% | No |
+  | Game Changers EMEA 2026 (12) | 17.0% | 18.0% | 20.0% | +1.9 to +4.4 points | 54.2% | 54.2% | Yes |
+  | Game Changers JPN 2026 (3) | 19.2% | 18.2% | 16.6% | -5.0 to +0.5 points | 51.5% | 50.5% | No |
+  | Game Changers KR 2026 (3) | 16.4% | 16.7% | 19.4% | +2.0 to +5.0 points | 54.0% | 54.2% | Yes |
+  | Game Changers LATAM 2026 (16) | 15.2% | 16.4% | 17.0% | +0.6 to +3.0 points | 54.2% | 53.0% | Yes |
+  | Game Changers NA 2025 (24) | 16.1% | 17.9% | 19.2% | +2.1 to +4.1 points | 53.3% | 53.2% | Yes |
+  | VCT Americas 2025 (22) | 17.7% | 17.6% | 18.5% | +0.2 to +1.3 points | 52.1% | 52.9% | Yes |
+
+- The effect is small, 1 to 3 points where it held up, when the setups differed by about 7 in the matches they were picked from. Korea and Japan have only 3 newest matches each, too few to lean on either way.
+- Neither end won more in any steady way. So the slider says what a place was like before. It does not make a setup safer.
+- Two agents rarely share a place, so one agent can land somewhere riskier at Safe because a teammate took the calmer spot. The setup as a whole is what moves: on 5,300 boards from the older matches, Safe had the higher
+  share of first fights 9 times.
+
+**Plan B** is where the same agents go when the opponent does something else. Agents are fixed for a whole map, so nobody is swapped.
+- Each agent stands somewhere other than in Plan A. One with no other counted place stays, and its card says so.
+- It is counted in the other rounds: the opponent played the agents on the board, but nothing the coach placed for them happened. With nothing of theirs on the board, it uses the same rounds as Plan A.
+- It follows the same rules as Plan A (10 rounds, won at least as often as normal, the slider) and always comes from our counts, never from the AI.
+- It is often partial. In Game Changers NA 2026, for 281 habits put on a board, all five agents could move for 141, at least four for 187, and none for 6. A habit a team nearly always shows leaves few other rounds to count.
+
 **Does the board predict anything?** Mostly not, and the page says so. We fixed the method first. Then the oldest 80% of Game Changers NA 2026 matches
 made the estimates and the newest 17 matches scored them, once, against the normal rate. Lower Brier scores are better:
 

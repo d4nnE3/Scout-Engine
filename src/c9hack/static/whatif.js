@@ -7,6 +7,7 @@ import { go, here, mapKit, screen, state, teamName, zoneName } from "./state.js"
 const PARTS = ["Before", "0 to 20 s", "20 to 40 s", "After 40 s"];
 const FIVE = 5, SHORT_LIST = 10; // agents a side, and portraits shown before "More"
 const SAVED = "scout-engine-boards"; // kept by this browser, on this computer only
+const CHOICES = ["league", "team", "map", "side", "when", "wide", "board"]; // what a board is an answer to
 
 let open = { t: "", o: "" }; // the agent whose kit is open, for each side
 let hand = null; // the piece being placed: { piece, index } where index is the piece it replaces, or null
@@ -16,7 +17,7 @@ let change = ""; // what the last move did, in words, for a screen reader: the n
 let mine = null; // the board, part and season `undo` and `change` belong to
 let focusAfter = null;
 let saying = ""; // a short message, such as "Saved"
-let ideas = null; // the suggestions on screen: { key, waiting } or { key, picks, by, why, sent }
+let ideas = null; // the suggestions on screen: { key, waiting } or { key, plans: [plan A, plan B], shown, when, by, why, sent }
 const sent = { open: false };
 
 // ---- pieces. In the address: side, kind, agent (or buy level), ability, zone, x, y
@@ -213,8 +214,8 @@ function keep(boards) {
 }
 function save() {
   const now = here(), list = pieces(), name = `${called(list[0])}${list.length > 1 ? ` and ${list.length - 1} more` : ""}, ${PARTS[Number(now.when) || 0].toLowerCase()}`;
-  const board = { name, opponent: teamName(), ...Object.fromEntries(["league", "team", "map", "side", "when", "board", "wide"].map((k) => [k, now[k]])) };
-  const rest = savedBoards().filter((b) => ["league", "team", "map", "side", "when", "board", "wide"].some((k) => b[k] !== board[k]));
+  const board = { name, opponent: teamName(), ...Object.fromEntries([...CHOICES, "risk"].map((k) => [k, now[k]])) };
+  const rest = savedBoards().filter((b) => [...CHOICES, "risk"].some((k) => (b[k] ?? "") !== board[k]));
   saying = keep([board, ...rest]) ? "Saved in this browser." : "This browser would not save it.";
   focusAfter = "save";
   render();
@@ -223,7 +224,7 @@ function load({ name, opponent, ...board }) {
   forget();
   showSaved = false;
   focusAfter = "load";
-  go(board);
+  go({ risk: "", ...board }); // boards saved before the slider have no stop
 }
 /** A different opponent, map or saved board starts a new history. */
 function forget() { undo = []; change = ""; hand = null; }
@@ -261,7 +262,7 @@ function drawBoard(board) {
     return s("g", { class: "next-mark" }, s("title", {}, `${c.agent} ${c.ability}, cast from ${c.place} next: ${outOf(c)} similar rounds`), s("circle", { cx: x, cy: y, r: px(r), "stroke-width": px(2) }), s("text", { x, y: y + px(5), "font-size": px(14) }, String(c.rank)));
   });
   // Suggestions are see-through until they are pressed. The list under the map holds the same ones.
-  const faint = (ideas?.picks ?? []).filter((p) => shape.zones[p.zone]).map((p) => {
+  const faint = offered().filter((p) => shape.zones[p.zone]).map((p) => {
     let [x, y] = at(middle(p.zone));
     for (let n = 0; n < 12 && spots.some(([a, b]) => Math.hypot(a - x, b - y) < px(34)); n++) x += px(18);
     spots.push([x, y]);
@@ -286,40 +287,72 @@ function clock() {
 }
 
 // ---- suggestions: places for our side, picked from spots we counted
-const keyOf = (now) => JSON.stringify(["league", "team", "map", "side", "when", "wide", "board"].map((k) => now[k]));
+const STOPS = ["Safe", "Mostly safe", "Usual", "Mostly risky", "Risky"]; // the slider, from -2 to 2
+const keyOf = (now) => JSON.stringify([...CHOICES, "risk"].map((k) => now[k]));
 const idOf = (p) => `idea-${p.kind}-${p.agent}-${p.ability}`.replace(/[^a-z0-9-]/g, "");
+const isOn = (p, list) => list.some((q) => q.side === "o" && ["kind", "agent", "ability", "zone"].every((k) => p[k] === q[k]));
+/** One plan's picks that are not on the board yet. */
+const left = (plan, list = pieces()) => (plan ?? []).filter((p) => !isOn(p, list));
+const offered = () => left(ideas?.plans?.[ideas.shown]);
 
-async function suggest() {
-  const key = keyOf(here());
-  ideas = { key, waiting: true };
-  focusAfter = "ideas-say";
-  render();
-  const found = await press(state.data.query.replace("/api/board", "/api/suggest"));
+/** Ask for a setup. `counted` is for the slider: it uses our own counts, never the AI, and leaves the screen as it is until they arrive. */
+async function suggest(counted = false) {
+  const key = keyOf(here()), shown = counted ? ideas.shown : 0;
+  if (!counted) { ideas = { key, waiting: true }; focusAfter = "ideas-say"; render(); }
+  const { picks, plan_b: other, ...found } = await press(`${state.data.query.replace("/api/board", "/api/suggest")}&risk=${here().risk}${counted ? "&counted=1" : ""}`);
   if (ideas?.key !== key) return; // the board changed while the AI was thinking
-  ideas = { key, ...found };
+  ideas = { key, ...found, plans: picks?.length ? [picks, other?.picks] : null, when: other?.switch, shown: other ? shown : 0 };
   if (here().view !== "whatif") return;
-  if (["ideas-say", undefined, ""].includes(document.activeElement?.id)) focusAfter = found.picks?.length ? idOf(found.picks[0]) : "ideas-say";
+  if (!counted && ["ideas-say", undefined, ""].includes(document.activeElement?.id)) focusAfter = picks?.length ? idOf(picks[0]) : "ideas-say";
   render();
 }
 
-/** Put suggestions on the board. The ones left stay, because they were made to go with these. */
-function accept(picks) {
-  const next = [...pieces(), ...picks.map((p) => ({ side: "o", kind: p.kind, agent: p.agent, ability: p.ability, zone: p.zone, x: middle(p.zone)[0], y: middle(p.zone)[1] }))];
-  const left = ideas.picks.filter((p) => !picks.includes(p));
-  ideas = left.length ? { ...ideas, picks: left, key: keyOf({ ...here(), board: write(next) }) } : null;
-  put(next, picks.length > 1 ? `${picks.length} suggestions placed.` : `Our ${picks[0].name} added, ${picks[0].place}.`, left.length ? idOf(left[0]) : "suggest");
+/** Move the slider. A setup on screen is picked again at the new stop. */
+async function setRisk(stop) {
+  const risk = stop ? String(stop) : "", again = Boolean(ideas?.plans);
+  ideas = again ? { ...ideas, key: keyOf({ ...here(), risk }) } : null;
+  focusAfter = "risk";
+  await ours({ risk });
+  if (again && ideas) suggest(true);
 }
+
+/** Put suggestions on the board. What the other plan had placed for the same agents makes way, and the rest stays. */
+function accept(picks) {
+  const { plans, shown } = ideas, moving = new Set(picks.map((p) => p.agent)), other = plans[1 - shown] ?? [];
+  const stays = pieces().filter((q) => !(q.side === "o" && moving.has(q.agent) && isOn(q, other.map((p) => ({ ...p, side: "o" }))) && !isOn(q, plans[shown].map((p) => ({ ...p, side: "o" })))));
+  const next = [...stays, ...picks.map((p) => ({ side: "o", kind: p.kind, agent: p.agent, ability: p.ability, zone: p.zone, x: middle(p.zone)[0], y: middle(p.zone)[1] }))];
+  const rest = left(plans[shown], next), more = left(other, next).length > 0;
+  ideas = rest.length || more ? { ...ideas, key: keyOf({ ...here(), board: write(next) }) } : null;
+  put(next, picks.length > 1 ? `${picks.length} suggestions placed.` : `Our ${picks[0].name} added, ${picks[0].place}.`, rest.length ? idOf(rest[0]) : more ? `plan-${1 - shown}` : "suggest");
+}
+
+/** The coach's own taste, not a forecast: it only changes which counted places come first. */
+function slider(waiting) {
+  const stop = Number(here().risk);
+  return h("div", { class: "risk", title: "Safe: places that met the first fight less often. Risky: more often. It is not a forecast." }, h("span", {}, "Safe"),
+    h("input", { type: "range", id: "risk", min: -2, max: 2, step: 1, value: stop, disabled: waiting, "aria-label": "Safe to risky", "aria-valuetext": STOPS[stop + 2],
+      oninput: (e) => e.target.setAttribute("aria-valuetext", STOPS[Number(e.target.value) + 2]), onchange: (e) => setRisk(Number(e.target.value)) }),
+    h("span", {}, "Risky"), !state.data.slider_held && h("small", {}, "Not proven to hold in later matches"));
+}
+
+/** What one pick's card says under its name. An agent that stays was counted for plan A, so its count is there. */
+const counts = (p) => (p.stays ? `Stays at ${p.place}` : `${p.ability ? "Cast from " : ""}${p.place}, won ${p.won}/${p.of}${p.wider ? " in less similar rounds" : ""}${
+  p.ability ? "" : `, ${partOf() > 1 ? "next" : "first"} fight ${p.fights}/${p.of}`}`);
 
 function suggestions() {
-  const found = ideas, waiting = found?.waiting, picks = found?.picks ?? [];
+  const found = ideas, waiting = Boolean(found?.waiting), plans = found?.plans, picks = offered();
   const says = waiting ? "This can take a minute." : !found ? "" : found.failed ?? (found.by === "ai" ? "Picked by AI." : found.why); // without a key there is nothing to say
   return h("section", { class: "ideas", "aria-label": "Suggestions" },
-    h("div", { class: "ideas-head" }, h("button", { type: "button", id: "suggest", class: "ai-button", disabled: waiting, onclick: suggest }, waiting ? spinner() : clipboard(), waiting ? "Thinking…" : "Suggest setup"),
+    h("div", { class: "ideas-head" }, h("button", { type: "button", id: "suggest", class: "ai-button", disabled: waiting, onclick: () => suggest() }, waiting ? spinner() : clipboard(), waiting ? "Thinking…" : "Suggest setup"),
+      slider(waiting), h("p", { id: "ideas-say", role: "status", tabindex: -1 }, says)),
+    plans && h("div", { class: "plans" },
+      plans[1] && h("div", { class: "plan-pick", role: "group", "aria-label": "Plan" }, ["Plan A", "Plan B"].map((words, i) => h("button", { type: "button", id: `plan-${i}`, "aria-pressed": String(i === found.shown),
+        onclick: () => { ideas.shown = i; focusAfter = `plan-${i}`; render(); } }, words))),
       picks.length > 1 && h("button", { type: "button", class: "clear", id: "place-all", onclick: () => accept(picks) }, "Place all"),
-      picks.length > 0 && h("button", { type: "button", class: "clear", id: "hide-ideas", onclick: () => { ideas = null; focusAfter = "suggest"; render(); } }, "Hide"),
-      h("p", { id: "ideas-say", role: "status", tabindex: -1 }, says)),
+      h("button", { type: "button", class: "clear", id: "hide-ideas", onclick: () => { ideas = null; focusAfter = "suggest"; render(); } }, "Hide"),
+      (found.shown === 1 || !picks.length) && h("p", {}, [found.shown === 1 && found.when, !picks.length && "All on the board."].filter(Boolean).join(" "))),
     picks.length > 0 && h("ul", {}, picks.map((p) => h("li", {}, h("button", { type: "button", id: idOf(p), class: "idea-card", title: "Place it", onclick: () => accept([p]) }, face(agentName(p.agent)),
-      h("span", {}, h("b", {}, p.name), h("span", { class: "muted" }, `${p.ability ? "Cast from " : ""}${p.place}, won ${p.won}/${p.of}${p.wider ? " in less similar rounds" : ""}`), p.job && h("span", {}, p.job)))))),
+      h("span", {}, h("b", {}, p.name), h("span", { class: "muted" }, counts(p)), p.job && h("span", {}, p.job)))))),
     found?.sent && sentData(sent, found.sent, true));
 }
 

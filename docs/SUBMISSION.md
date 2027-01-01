@@ -22,7 +22,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Kill map:** where a team gets kills and dies, on Prep
 - **Utility:** where and when each ability is cast from, with placed devices first
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, in how many matches, and where they are with it over time. Press a holder to see which way they faced for each kill
-- **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there. A button suggests a setup from spots we counted, by past wins, or with AI if you add your own key
+- **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there. A button suggests a setup from spots we counted, by past wins, or with AI if you add your own key. A slider makes it safer or riskier by how often each place met the first fight, and Plan B says where the same agents go when the opponent does something else
 - **Report:** one button for the evidence, what it may mean and a game plan, ready to print for the room
 - **Us:** the same check on Cloud9, to see how predictable we are
 - **Eight leagues and seasons:** each compared only with itself. The What If board can add last season, if the coach asks

@@ -75,6 +75,8 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 - `seen` holds the squares each living player was in, by part of the round, up to and including the event that won it. `rounds.ended` is when that was.
 - Every `/api/` address needs a session (`signin.py`). Sign-in is on `/session`, `/sign-in`, `/sign-up`, `/demo` and `/sign-out`, which must never answer with match data.
 - What If shows a board's own rate only where `board-test.json` (made by `build`) says it beat the normal rate. Everywhere else the count in similar rounds is the large number. The normal rate is the white mark on the bar under it, written out with its count when you point at the line (the owner's choice, Dec 29, 2026). Blue bars are counts, amber ones tested rates, and the key says which. Do not loosen that rule or tune on the newest matches.
+- The slider on What If (`suggest.order`) is the coach's taste, by share of first fights. Its middle must give exactly the picks there were without it. Never say a setup is safer or wins more. `risk_test.py` was scored once on the newest matches
+  (Jan 1, 2027): do not tune the slider on them. Plan B keeps Plan A's agents, comes from our counts only, and is counted in rounds where nothing placed for the opponent happened. Moving the slider never asks the AI.
 - Buy levels in NA 2026 are the one exception: its newest matches had been seen, so `BUYS_BY_VOTE` holds what the seven other leagues decided. `scripts/check_buys.py` works it out again.
 - IDs are strings. Join on IDs, never on names.
 

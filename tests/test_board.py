@@ -38,14 +38,15 @@ class Board(League):
                 self.n += 1
                 team = them if side == "defender" else us
                 self.add("casts", *key, f"c{self.n}", team, side, f"{team}-{agent}", agent, ability, seconds, "setup" if seconds < 0 else "live", x, y, "grid")
-            for i, (seconds, side) in enumerate(r.get("kills", ())):
-                self.kill(key, seconds, them if side == "defender" else us, side, us if side == "defender" else them, first=i == 0)
+            for i, (seconds, side, *who) in enumerate(r.get("kills", ())):
+                self.kill(key, seconds, them if side == "defender" else us, side, us if side == "defender" else them, i == 0, *who)
         return self
 
-    def kill(self, key, seconds, killer, side, victim, first):
+    def kill(self, key, seconds, killer, side, victim, first, by=None, died=None):
         columns = [c[0] for c in self.db.execute("SELECT * FROM kills LIMIT 0").description]
         row = dict.fromkeys(columns) | dict(zip(("series_id", "game_id", "round"), key, strict=True)) | {
-            "seconds": seconds, "phase": "live", "first": first, "killer_team": killer, "victim_team": victim, "killer_side": side}
+            "seconds": seconds, "phase": "live", "first": first, "killer_team": killer, "victim_team": victim, "killer_side": side,
+            "killer_id": by and f"{killer}-{by}", "victim_id": died and f"{victim}-{died}"}
         self.add("kills", *(row[c] for c in columns))
 
     def load(self, area=None, into=None):
@@ -63,6 +64,17 @@ def bits(*numbers):
 
 def ask(r, *pieces, part="setup", team=THEM, **more):
     return board.similar(r, "defender", team, list(pieces), part, **more)
+
+
+# ---- who was in the first fight
+
+def test_the_first_fight_names_who_got_the_kill_and_who_died_from_each_part_on():
+    kills = [(5, "defender", "viper", "sova"), (25, "attacker", "sova", "killjoy")]
+    r = Board().play("a", 1, [{"kills": kills}, {}]).load()
+    for side, agent, parts in (("defender", "viper", ("setup", "0-20s")), ("attacker", "sova", ("setup", "0-20s", "20-40s")), ("defender", "killjoy", ("20-40s",))):
+        assert [p for p in board.PARTS if r.has.get((side, "fought", agent, p))] == list(parts), agent
+    assert r.has["attacker", "fought", "sova", "setup"] == bits(0)
+    assert r.has["attacker", "kill", "20-40s"] == bits(0) and not r.has.get(("attacker", "kill", "setup"))
 
 
 # ---- which rounds match
@@ -344,5 +356,5 @@ def test_scores_from_before_the_buy_test_are_not_used(tmp_path):
     (tmp_path / "matches.duckdb").write_text("")
     (tmp_path / board_test.FILE).write_text('{"usual": {}, "wider": null}')
     assert board_test.saved(tmp_path) == {}
-    board_test.save(tmp_path, {"a": 1}, None, {"b": 2})
-    assert board_test.saved(tmp_path) == {"usual": {"a": 1}, "wider": None, "buys": {"b": 2}}
+    board_test.save(tmp_path, {"a": 1}, None, {"b": 2}, {"c": 3})
+    assert board_test.saved(tmp_path) == {"usual": {"a": 1}, "wider": None, "buys": {"b": 2}, "risk": {"c": 3}}

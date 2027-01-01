@@ -29,6 +29,7 @@ we could test held up (52%), against 789/3284 (24%) for the same check on teams 
 
 - **Can a setup predict the round?** Mostly not, and the app says so. We tested the What If board on matches it had not seen. An ability cast before the round
   starts helps predict what they cast next, but not who wins. Buy levels do help with who wins.
+- **Does Safe to Risky mean anything?** A little. In six of eight leagues, Risky places met the first fight more often in matches we had held back, by 1 to 3 points. Neither end won more, so it is a coach's choice and not a forecast.
 
 ![The What If board: FlyQuest Red's Viper screen from B Site, and what they cast next in 70 past rounds like it](docs/images/whatif.png)
 
@@ -83,7 +84,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Us** | How predictable are we? The same check on Cloud9. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, stalls and flashes. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and where are they with it as the round goes on? Press a holder to put their portrait on the map, with a cone toward each player they killed with it. One match at a time, it also shows what both teams carried each round. |
-| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
+| **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. A slider from **Safe** to **Risky** picks places that met the first fight less or more often, and **Plan B** moves the same agents for when the opponent does something else. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
 | **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. It prints on one page, or two when there is a lot to say. |
 
 Every page reads from the top down, one box for each question. On Prep, Utility and Operator the map has its data beside it.

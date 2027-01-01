@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 import duckdb
 
 from c9hack import ai, signin, window
-from c9hack.analysis import board, board_test, library, places, record, report, screen, suggest, tells, whatif
+from c9hack.analysis import board, board_test, library, places, record, report, risk_test, screen, suggest, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import rounds_for, spots
@@ -247,13 +247,13 @@ class Answers:
         return self.older
 
     def test_board(self) -> None:
-        """Test the What If board on the newest matches, with and without last season. Run after matches are read."""
+        """Test the What If board and its slider on the newest matches, with and without last season. Run after matches are read."""
         db, older = self.ready(), self.last_season()
         cuts = board_test.cuts(db)
-
-        maps = board_test.every_map(db, self.area)
+        maps, wider = board_test.every_map(db, self.area), board_test.every_map(db, self.area, older) if older else None
         usual, buys = board_test.run(maps, *cuts), board_test.by_vote(self.league.id, board_test.run(maps, *cuts, buys=True))
-        board_test.save(self.folder, usual, board_test.run(board_test.every_map(db, self.area, older), *cuts) if older else None, buys)
+        risk = {"usual": risk_test.run(maps, cuts[1]), "wider": risk_test.run(wider, cuts[1]) if wider else None}
+        board_test.save(self.folder, usual, board_test.run(wider, *cuts) if wider else None, buys, risk)
 
     def keep(self, key: tuple, find: Callable[[], object]) -> object:
         if key not in self.kept:
@@ -282,7 +282,8 @@ class Answers:
         def answer(pieces: list[board.Piece], part: str) -> tuple[dict, board.Similar]:
             return whatif.answer(rounds, side, team, pieces, part, tested, called.__getitem__)
 
-        return SimpleNamespace(db=db, team=team, name=name, side=side, map=map_name, wide=wide, older=older, rounds=rounds, kits=kits, called=called,
+        slider = (scores.get("risk") or {}).get("wider" if wide else "usual")
+        return SimpleNamespace(slider_held=bool(slider and slider["held"]), db=db, team=team, name=name, side=side, map=map_name, wide=wide, older=older, rounds=rounds, kits=kits, called=called,
                                pieces=pieces, part=board.PARTS[int(asked["when"]) if asked.get("when") in ("0", "1", "2", "3") else 0], answer=answer)
 
     def board(self, asked: dict[str, str]) -> dict:
@@ -291,23 +292,29 @@ class Answers:
         found, _ = on.answer(on.pieces, on.part)
         return {"map": on.map, "wide": {"on": on.wide, "can": bool(self.last_season()), "name": BY_ID[self.league.wider].name if self.league.wider else None},
                 "agents": self.keep(("agents", on.map, on.team, on.side), lambda: board.agents(on.db, on.map, on.team, on.side)),
-                "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, **found}
+                "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, "slider_held": on.slider_held, **found}
 
     def suggest(self, asked: dict[str, str]) -> dict:
-        """Places for our side on a What If board. The AI picks from spots we counted. When it cannot, the counts pick, and `why` says what went wrong."""
+        """Places for our side on a What If board. The AI picks from spots we counted. When it cannot, the counts pick, and `why` says what went wrong.
+
+        `risk` is where the coach's slider stands. Moving it asks again with `counted`, which never asks the AI. Plan B always comes from our own counts.
+        """
+        risk = int(asked["risk"]) if asked.get("risk") in map(str, suggest.RISKS) else 0
         with self.lock:
             on = self.set_up(asked)
             found, five, pools = suggest.options(on.rounds, on.side, on.team, on.part, on.pieces)
-            counted = suggest.by_count(on.rounds, on.side, on.part, pools, found, on.pieces, five)
+            counted = suggest.by_count(on.rounds, on.side, on.part, pools, found, on.pieces, five, risk)
+            found = suggest.narrowed(found, risk)
             habits = [f"{' '.join(filter(None, [t['agent'], t['action']]))} from {t['place']}: {t['earlier']['rounds']}/{t['earlier']['of']} {t['basis']}"
                       for t in self.habits_for(asked, on.part) if t["zone"] and t["verdict"] != "faded"]
         if not counted:
-            return {"picks": [], "by": "app", "why": "Nothing to add, or too few rounds to say.", "sent": None}
+            return {"picks": [], "by": "app", "why": "Nothing to add, or too few rounds to say.", "sent": None, "plan_b": None}
         place, sent = on.called.__getitem__, []
         words = suggest.message(found, on.pieces, five, on.map, on.side, WHEN[on.part], habits, place)
-        written, why = self.with_ai(words, lambda words: ai.ask(suggest.SYSTEM, words, suggest.SCHEMA, "LOW"), lambda answer: suggest.check(answer, found, on.pieces, place), sent)
+        written, why = (None, "") if asked.get("counted") == "1" else self.with_ai(words, lambda words: ai.ask(suggest.SYSTEM, words, suggest.SCHEMA, "LOW"), lambda answer: suggest.check(answer, found, on.pieces, place), sent)
         picks = [(found[int(p["id"][1:]) - 1], p["job"]) for p in written["picks"]] if written else counted
-        return {"picks": suggest.finish(picks, place), "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None}
+        other = suggest.plan_b(on.rounds, on.side, on.team, on.part, on.pieces, [s for s, _ in picks], risk)
+        return {"picks": suggest.finish(picks, place), "plan_b": {"picks": suggest.finish(other, place), "switch": suggest.switch_when(on.pieces, place)} if other else None, "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None}
 
     def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
         """The opponent's habits in this part of the round, those on the board first."""

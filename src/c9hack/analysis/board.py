@@ -118,15 +118,20 @@ def load(db: duckdb.DuckDBPyConnection, map_name: str, area: Callable[[float, fl
         bit, side = turn[number]
         out.has[side, "seen", agent, part, zone] |= bit
     kills = defaultdict(list)
-    for number, seconds, first in db.execute(
-        "SELECT turn, seconds, first FROM kills k JOIN turns t ON (t.game_id, t.round, t.team_id) = (k.game_id, k.round, k.killer_team) "
+    for number, seconds, first, killer, victim in db.execute(
+        "SELECT turn, seconds, first, a.agent, b.agent FROM kills k JOIN turns t ON (t.game_id, t.round, t.team_id) = (k.game_id, k.round, k.killer_team) "
+        "LEFT JOIN round_players a ON (a.game_id, a.round, a.player_id) = (k.game_id, k.round, k.killer_id) "
+        "LEFT JOIN round_players b ON (b.game_id, b.round, b.player_id) = (k.game_id, k.round, k.victim_id) "
         "WHERE t.map = $map AND phase = 'live' ORDER BY k.seconds, NOT first, k.rowid", spot).fetchall():
         bit, side = turn[number]
-        kills[bit].append((seconds, side))
+        kills[bit].append((seconds, side, killer, victim))
     for bit, found in kills.items():
         for part, start in BEGINS.items():
-            if side := next((side for seconds, side in found if not start or seconds >= start), None):
+            if kill := next((kill for kill in found if not start or kill[0] >= start), None):
+                _, side, killer, victim = kill
                 out.has[side, "kill", part] |= bit
+                out.has[side, "fought", killer, part] |= bit  # the first fight from here on: who got that kill, and who died
+                out.has[OTHER[side], "fought", victim, part] |= bit
     out.casts = defaultdict(list)
     for (side, what, *rest), rounds in sorted((k, v) for k, v in out.has.items() if k[1] == "cast"):
         agent, ability, part, zone = rest
@@ -157,6 +162,11 @@ def needs(piece: Piece, part: str) -> list[tuple | None]:
     if piece.kind == "operator":
         return [("operator", piece.agent), *([played] if piece.agent else []), None]  # no agent: anyone on the team
     return [played, None] if piece.kind == "agent" else [("buy", piece.buy), None]
+
+
+def strictest(piece: Piece, part: str) -> tuple:
+    """Exactly what was placed. A cast from anywhere asks only that it was cast."""
+    return needs(piece, part)[int(piece.kind == "cast" and not piece.zone)]
 
 
 def loosened(pieces: list[Piece]) -> Iterable[tuple[int, ...]]:
