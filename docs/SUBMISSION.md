@@ -22,6 +22,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Plants:** which site a team plants on when it attacks, beside other teams, on Prep
 - **Kill map:** where a team gets kills and dies, on Prep
 - **Utility:** where and when each ability is cast from, with placed devices first, and which two abilities a team casts together more often than other teams
+- **Agents:** a page for each agent on a map and side: where teams start it, what they cast and when, and where it is seen later. Plans are in order of use, because past wins did not last when we tested them
 - **Operator:** how often they have an Operator or Odin, at what team loadout, who holds it, in how many matches, and where they are with it over time. Press a holder to see which way they faced for each kill
 - **What If?:** set up a round on the map and see what happened in past rounds like it. We tested when that says more than the normal rate, and the page shows its own rate only there. A button suggests a setup from spots we counted, by past wins, or with AI if you add your own key. A slider makes it safer or riskier by how often each place met the first fight, and Plan B says where the same agents go when the opponent does something else
 - **Report:** one button for the evidence, what it may mean and a game plan, ready to print for the room

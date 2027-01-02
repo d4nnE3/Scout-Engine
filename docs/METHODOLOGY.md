@@ -127,7 +127,25 @@ the habits in the match against Cloud9.
 - In each part of the round, a round is placed at one real sighting: the one nearest the middle of the holder's sightings
   then. Rounds with the weapon but no sighting, and rounds where it was already gone, are left out, so each count on the map is out of the rounds we saw.
 
-**The Dashboard** shows one number from each other page, for the chosen opponent, map and side. Each comes from that page's own count, so the two always agree.
+**Agents** shows how every team in the league plays one agent on one map and side, ours too. It describes, so it counts every match.
+- A page needs 20 rounds from 2 teams. A plan is a place the agent stood as the round went live, in at least 5 rounds by 2 teams. The page shows the three used most. A start in no zone stays in the total and is never a plan.
+- A step is an ability cast in one part of the round: in at least 5 of the plan's rounds, by 2 teams, and in a fifth of the plan's rounds that got that far. At most two for each part.
+- Where a step was cast from, and where the agent was seen later, are named only if they pass the same three limits. Later places are out of rounds in which the agent was still alive.
+- In Game Changers NA 2026 that is 223 pages with 590 plans. 83 plans have no step, and 5 pages have no plan. `scripts/check_views.py` recounts them all with plain loops.
+- **What lasts:** on January 1, 2027 we picked plans from the oldest 60% of matches and counted them in the next 20%, each league on its own. The newest 20% were not read. The table adds up the eight leagues, for this test only.
+  It was a one-time script that is not in the repository.
+
+  | | In the matches it was picked from | In the next matches |
+  |---|---|---|
+  | The three commonest starts, each | 24% of the agent's rounds (67,577/285,049) | 23% (25,900/113,620) |
+  | Ability steps | 49% (83,830/171,272) | 48% (35,836/75,397) |
+  | Later places | 35% (21,806/62,848) | 29% (8,353/28,653) |
+  | The start that had won most | won 57.1% (13,514/23,682) | won 50.9% (4,364/8,574), normal 50.1% |
+  | The start that had won least | won 40.6% (4,141/10,197) | won 48.4% (2,193/4,535), normal 49.9% |
+
+- What teams do with an agent lasts. What won mostly does not. So plans are in order of use, and rounds won are only a count beside them.
+
+**The Dashboard** shows one number from each other page, for the chosen opponent, map and side. The Agents tile is about every team in the league. Each comes from that page's own count, so the two always agree.
 
 **Plants, on Prep,** are this team's rounds on attack on that map, in every match we could use. A plant counts for the nearest of the map's sites, and only if it came
 before the round was won. Each site is counted out of plants whose place we know. When GRID gave no position, the page says how many.

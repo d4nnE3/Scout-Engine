@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 import duckdb
 
 from c9hack import ai, private, signin, window
-from c9hack.analysis import board, board_test, library, marks, places, record, report, risk_test, roster, screen, suggest, tells, whatif
+from c9hack.analysis import agents, board, board_test, library, marks, places, record, report, risk_test, roster, screen, suggest, tells, whatif
 from c9hack.analysis.combos import combos
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
@@ -45,7 +45,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
-QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "imports", "roster"}  # what the page may ask
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "agents", "report", "board", "imports", "roster"}  # what the page may ask
 AI_BUTTONS = {"/api/report": "ai_report", "/api/suggest": "suggest"}  # what a press may ask, by POST only
 IMPORTS = ("/api/import", "/api/forget")  # a coach's own match files, by POST only. Nothing leaves this computer
 MARKED = {"prep", "dashboard", "ai_report"}  # answers that follow the coach's own marks. They are laid on last, and never kept with the shared answers
@@ -358,6 +358,17 @@ class Answers:
     def utility(self, asked: dict[str, str]) -> dict:
         return self.browse(asked, lambda db, where, filters: utility(db, *where, filters) | {"combos": combos(db, *where, filters)})
 
+    def agents(self, asked: dict[str, str]) -> dict:
+        """How every team in the league plays one agent. `side` is the agent's own, and `hero` names it: the most-played one unless the page asks for another."""
+        db, (_, side, map_name) = self.ready(), self.choice(asked)
+        if map_name not in self.zones:
+            raise Problem(HTTPStatus.NOT_FOUND, "no rounds", "No rounds on this map in this league.")
+        listed, every = agents.playable(db, side, map_name)
+        hero = asked.get("hero") or (listed[0]["id"] if listed else "")
+        known = hero in every
+        found = agents.plans(db, side, map_name, hero, OUR_TEAMS) if hero in {a["id"] for a in listed} else {"rounds": 0, "teams": 0, **every.get(hero, {}), "plans": []}
+        return {"map": map_name, "agents": listed, "hero": {"id": hero if known else "", "name": nice(hero) if known else ""}, **found}
+
     def operator(self, asked: dict[str, str]) -> dict:
         weapon = asked.get("weapon") or WEAPONS[0]
         if weapon not in WEAPONS:
@@ -408,6 +419,8 @@ class Answers:
             holders[x["player"], x["agent"]] += x["rounds"]
         empty, _ = self.set_up({k: asked.get(k, "") for k in ("team", "side", "map")}).answer([], board.PARTS[0])
         first = {f["part"]: {"n": f["n"], "of": f["of"]} for f in facts if f.get("kind") == "first"}
+        played = self.agents({"side": asked["side"], "map": map_name})
+        start = next(iter(played["plans"]), None)
         try:
             our_habits = self.find_habits({**asked, "team": ours["id"], "check": ""})["tells"] if ours and team not in OUR_TEAMS else []
         except Problem:
@@ -417,6 +430,7 @@ class Answers:
             "prep": brief_habit(lead), "skipped": len(habits) - len(lead), "utility": zone and {"zone": zone, "place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
             "operator": {"n": held["held"], "of": held["rounds"], "holder": dict(zip(("player", "agent"), min(holders, key=lambda h: (-holders[h], h)), strict=True)) | {"n": max(holders.values())} if holders else None},
             "whatif": {"n": empty["events"]["win"]["k"], "of": empty["events"]["win"]["n"], "theirs": empty["scope"] == "opponent"},
+            "agents": start and {**played["hero"], "zone": start["zone"], "n": start["rounds"], "of": played["rounds"]},
             "report": first, "us": brief_habit(our_habits), "ours": ours and ours["name"]}
 
     def opponents(self, _: dict[str, str]) -> dict:

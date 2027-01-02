@@ -3,6 +3,7 @@ import { face, h, plural, title } from "./dom.js";
 import { choices, get, openLeague } from "./league.js";
 import * as motion from "./motion.js";
 import * as opponents from "./opponents.js";
+import * as agents from "./agents.js";
 import * as dashboard from "./dashboard.js";
 import * as prep from "./prep.js";
 import * as report from "./report.js";
@@ -15,14 +16,14 @@ import * as bring from "./import.js";
 import * as roster from "./roster.js";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report, import: bring, roster };
+const PAGES = { dashboard, opponents, prep, us: prep, utility, agents, operator, whatif, report, import: bring, roster };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
   prep: HABITS, us: HABITS, report: ["report", MATCHUP], // always checked against the newest, whatever Prep is set to
   dashboard: ["dashboard", MATCHUP],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
-  import: ["imports", []], roster: ["roster", ["map"]],
+  agents: ["agents", ["map", "side", "hero"]], import: ["imports", []], roster: ["roster", ["map"]],
   whatif: ["board", [...MATCHUP, "board", "when", "wide"]],
 };
 const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match"]] : now.open ? ["opponent", ["team"]] : ["opponents", []]);
@@ -44,8 +45,10 @@ const option = (value, text, chosen) => h("option", { value, selected: chosen },
 /** The report is about whoever is on screen. The other tabs are about the opponent, and Us is about us. */
 function openTab(view) {
   const now = here(), us = view === "us" || (view === "report" && now.us) ? "1" : "";
+  // Agents lists every map in the league. The other tabs are about one team, which may not have played the one on screen.
+  const maps = state.all?.teams.find((t) => (us ? t.us : t.id === now.team))?.maps, lost = now.view === "agents" && view !== "agents" && maps && !maps.some((m) => m.map === now.map);
   // A match to check against belongs to one team, so it does not cross over.
-  return go({ view, us, tell: "", zone: "", open: "", match: "", ...(us !== now.us && { check: "" }) });
+  return go({ ...(lost && { ...CLEAR, map: maps[0].map }), view, us, tell: "", zone: "", open: "", match: "", ...(us !== now.us && { check: "" }) });
 }
 
 function fillChoices() {
@@ -60,12 +63,13 @@ function fillChoices() {
     type: "button", "data-view": id, "aria-current": id === now.view ? "page" : null, onclick: () => openTab(id),
   }, words)));
   if (focused) $("tabs").querySelector(`[data-view="${focused}"]`).focus(); // the tabs were rebuilt under the keyboard
-  $("team-label").hidden = us;
+  const everyone = now.view === "agents"; // about every team in the league, so no opponent, and every map in it
+  $("team-label").hidden = us || everyone;
   $("team").replaceChildren(...teams.filter((t) => !t.us).map((t) => option(t.id, t.name, t.id === now.team)));
-  const maps = (state.all && team()?.maps) ?? [];
+  const maps = (everyone ? Object.keys(state.all?.shapes ?? {}).map((map) => ({ map })) : state.all && team()?.maps) ?? [];
   const all = maps.some((m) => m.map === now.map) ? maps : [{ map: now.map, matches: 0 }, ...maps];
   $("map").replaceChildren(...all.toSorted((a, b) => a.map.localeCompare(b.map))
-    .map((m) => option(m.map, `${title(m.map)} (${plural(m.matches, "match", "matches")})`, m.map === now.map)));
+    .map((m) => option(m.map, everyone ? title(m.map) : `${title(m.map)} (${plural(m.matches, "match", "matches")})`, m.map === now.map)));
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
@@ -76,6 +80,12 @@ function fillChoices() {
   $("choice").hidden = !state.all || ["opponents", ...NO_TAB].includes(now.view); // not about one map and side
   if (now.view !== "opponents") opponents.leave();
 }
+
+/** A row of agents to choose from. Pressing one runs `act` with its ID. */
+const faces = (agents, chosen, act) => agents.map((a) => h("button", {
+  type: "button", id: `agent-${a.id.replace(/[^a-z]/g, "")}`, "aria-pressed": String(a.id === chosen), title: `${a.name}, ${plural(a.rounds, "round")}`,
+  "aria-label": `${a.name}, ${plural(a.rounds, "round")}`, onclick: () => act(a.id),
+}, face(a.name)));
 
 function fillMore() {
   const now = here(), { data } = state, more = [];
@@ -102,12 +112,10 @@ function fillMore() {
       h("label", { class: "check", title: five.agents.join(", ") },
         h("input", { type: "checkbox", id: "five", checked: now.five === "1", onchange: (e) => go({ five: e.target.checked ? "1" : "", tell: "", zone: "" }) }),
         `Usual five agents (${five.games}/${five.of} maps)`),
-      h("div", { class: "agents", role: "group", "aria-label": "Agent" }, agents.map((a) => h("button", {
-        type: "button", id: `agent-${a.id.replace(/[^a-z]/g, "")}`, "aria-pressed": String(a.id === now.agent), title: `${a.name}, ${plural(a.rounds, "round")}`,
-        "aria-label": `${a.name}, ${plural(a.rounds, "round")}`, onclick: () => go({ agent: a.id === now.agent ? "" : a.id, tell: "", zone: "", ability: "" }),
-      }, face(a.name))), now.agent && !agents.some((a) => a.id === now.agent) && h("span", {}, "Chosen agent not on this map")));
+      h("div", { class: "agents", role: "group", "aria-label": "Agent" }, faces(agents, now.agent, (id) => go({ agent: id === now.agent ? "" : id, tell: "", zone: "", ability: "" })), now.agent && !agents.some((a) => a.id === now.agent) && h("span", {}, "Chosen agent not on this map")));
     if (FILTERS.some((f) => now[f])) more.push(h("button", { type: "button", class: "clear", onclick: () => go({ player: "", agent: "", patch: "", five: "" }) }, "Clear filters"));
   }
+  if (now.view === "agents") more.push(h("div", { class: "agents", role: "group", "aria-label": "Agent" }, faces(data.agents, data.hero.id, (id) => go({ hero: id, plan: "", when: "" }))));
   const was = document.activeElement?.id;
   $("more").replaceChildren(...more);
   if (was && $("more").querySelector(`#${was}`)) $(was).focus(); // the list was rebuilt under the keyboard

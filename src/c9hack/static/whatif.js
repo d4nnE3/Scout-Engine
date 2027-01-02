@@ -32,6 +32,8 @@ const write = (pieces) => pieces.map((p) => [p.side, p.kind, p.agent, p.ability,
 const pieces = () => read(here().board);
 const same = (a, b) => ["side", "kind", "agent", "ability", "zone"].every((k) => a[k] === b[k]);
 export const boardOf = (piece) => write([{ side: "t", kind: piece.kind, agent: piece.agent, ability: piece.ability, zone: piece.zone, x: middle(piece.zone)[0], y: middle(piece.zone)[1] }]);
+/** A board with one of our agents standing where a plan on Agents starts. */
+export const ourBoard = ({ agent, zone, at: [x, y] }) => write([{ side: "o", kind: "s", agent, ability: "", zone, x, y }]);
 
 const kit = () => state.data.kits;
 const agentName = (id) => kit()[id]?.name ?? id;

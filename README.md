@@ -87,6 +87,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Prep** | What do they keep doing, did it hold up, and what exactly could we do about it? The habit to plan for comes first. Open any habit to see every round behind it, and to make your own call: plan for it, skip it or add a note. On attack it also counts which site they plant on. A second map shows where they get kills and die. |
 | **Us** | How predictable are we? The same check on Cloud9. |
 | **Utility** | Where and when is each ability cast from? Placed devices first, then recon, smokes, stalls and flashes. **Combos** lists two abilities from two agents that this team casts within 3 seconds of each other clearly more often than other teams. Press one to see both on the map. |
+| **Agents** | How do teams play this agent here? Pick a map, a side and an agent for up to three plans: where they start, what they cast and when, and where they are seen later, from every team in the league. Press a part of the round to see it on the map. **Try in What If?** puts the agent there on our side of the board. |
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and where are they with it as the round goes on? Press a holder to put their portrait on the map, with a cone toward each player they killed with it. One match at a time, it also shows what both teams carried each round. |
 | **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. A slider from **Safe** to **Risky** picks places that met the first fight less or more often, and **Plan B** moves the same agents for when the opponent does something else. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
 | **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. The game plan starts with the habits you plan for, and leaves out the ones you skip. It prints on one page, or two when there is a lot to say. |
@@ -95,7 +96,7 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 Choose one as "Our five", and **Suggest setup** uses only agents those five can play there, and names them. **Load example** adds six made-up players to try it with.
 The counts are how often teams played a line-up. They do not say how your players would do, and nothing here is linked to a player in the match data.
 
-Every page reads from the top down, one box for each question. On Prep, Utility and Operator the map has its data beside it.
+Every page reads from the top down, one box for each question. On Prep, Utility, Agents and Operator the map has its data beside it.
 
 Filter by player, agent, patch, the team's usual five agents, ability and weapon. The address holds every choice, so a
 view can be bookmarked.
@@ -127,11 +128,11 @@ Minimaps and agent portraits are Riot's.
 
 ## Check our work
 ```sh
-uv run pytest                              # 784 tests; 15 are skipped without the match data
+uv run pytest                              # 798 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute
-uv run python scripts/check_views.py       # recounts Utility, its combos, Operator and the kill map for every team, map and side
+uv run python scripts/check_views.py       # recounts Utility, its combos, Operator and the kill map for every team, map and side, and every page of Agents
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
 uv run python scripts/check_report.py      # recounts the report's and Dashboard's totals, checks its sentences, and looks for names, notes and marks in what the AI would be sent
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half

@@ -23,5 +23,5 @@ export async function openLeague(id, more = {}) {
   const rivals = found.teams.filter((t) => !t.us), kept = rivals.find((t) => t.id === was.team), next = kept ?? rivals.toSorted((a, b) => b.maps[0].matches - a.maps[0].matches)[0];
   state.leagues = null; // one may have been read since
   state.all = found;
-  return go({ ...CLEAR, league: id, team: next.id, map: next.maps.some((m) => m.map === was.map) ? was.map : next.maps[0].map, ...(!kept && { open: "" }), ...more });
+  return go({ ...CLEAR, league: id, team: next.id, map: (was.view === "agents" && found.shapes[was.map]) || next.maps.some((m) => m.map === was.map) ? was.map : next.maps[0].map, ...(!kept && { open: "" }), ...more });
 }

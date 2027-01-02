@@ -240,6 +240,23 @@ export function drawPairs(board, { casts, links, abilities }, when) {
   return now.length;
 }
 
+/** A plan on a map that is already drawn: where the agent is, and where its one or two abilities in this part of the round were cast from.
+ *  The portrait stands beside its spot, on the side where it hides the fewest casts, with a line to the spot itself. */
+export function drawPlan(board, { casts, stands, label }) {
+  const drawing = board.querySelector("svg"), px = (n) => (n * drawing.viewBox.baseVal.width) / board.clientWidth, r = px(5);
+  const marks = casts.map(({ spot, second }) => { const [x, y] = at(spot);
+    return second ? s("rect", { class: "b", x: x - r, y: y - r, width: 2 * r, height: 2 * r, "stroke-width": px(1) }) : s("circle", { class: "a", cx: x, cy: y, r, "stroke-width": px(1) }); });
+  const taken = [], faces = stands.map(({ spot, agent, number, words }) => {
+    const [x, y] = at(spot), hidden = ([i, j]) => casts.filter((c) => Math.hypot(at(c.spot)[0] - x - i, at(c.spot)[1] - y - j) < px(23)).length + 1000 * taken.some(([a, b]) => Math.hypot(a - x - i, b - y - j) < px(42));
+    const [i, j] = [[0, -44], [44, 0], [-44, 0], [0, 44], [31, -31], [-31, -31], [31, 31], [-31, 31], [0, -70], [70, 0], [-70, 0], [0, 70]].map((way) => way.map(px)).reduce((best, way) => (hidden(way) < hidden(best) ? way : best));
+    taken.push([x + i, y + j]);
+    return s("g", { class: words ? "stand past area-tag" : "stand area-tag" }, s("path", { d: `M${x} ${y}L${x + i} ${y + j}`, "stroke-width": px(2.5) }), s("circle", { class: "foot", cx: x, cy: y, r: px(4), "stroke-width": px(1.5) }),
+      marker({ agent, number, first: true }, x + i, y + j, px), words && s("text", { class: "name", x: x + i, y: y + j + px(34), "font-size": px(14), "stroke-width": px(4) }, words));
+  });
+  drawing.setAttribute("aria-label", label);
+  drawing.append(s("g", { class: "pairs plan-casts" }, marks), ...faces);
+}
+
 /** One habit on the map: its agent in a ring, with the habit's number. */
 function marker(tell, x, y, px, onclick) {
   const kind = look(tell), r = 17;

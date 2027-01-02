@@ -3,7 +3,7 @@ import { face, h, of, title, tone } from "./dom.js";
 import { smallMap } from "./map.js";
 import { openTeam } from "./opponents.js";
 import { name } from "./prep.js";
-import { advice, CLEAR, go, here, mapKit, screen, state, team, tellPlace } from "./state.js";
+import { advice, CLEAR, go, here, mapKit, screen, state, team, tellPlace, zoneName } from "./state.js";
 import { showZones } from "./utility.js";
 
 const bar = (n, all) => h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${all ? (100 * n) / all : 0}%` }));
@@ -28,13 +28,14 @@ function prep(t, skipped) {
 }
 
 export function render() {
-  const { opponents: o, prep: habit, skipped, utility: u, operator: gun, whatif: board, report: first, us, ours } = state.data, met = o.met.length;
+  const { opponents: o, prep: habit, skipped, utility: u, agents: played, operator: gun, whatif: board, report: first, us, ours } = state.data, met = o.met.length;
   screen.replaceChildren(h("div", { class: "dash" }, prep(habit, skipped),
     ours && tile("us", "Us", open("us"), us ? h("div", { class: "dash-us" }, what(us), h("div", {}, h("span", { class: "big" }, of(us.earlier)), h("p", {}, us.basis), later(us)))
       : none(`No ${here().side} habit of ours stands out on ${title(state.data.map)}.`)),
     tile("opponents", "Opponents", () => openTeam(team().id), stat(o.record.won, o.record.played, "matches won"),
       ours && none(met ? `${ours} beat them ${o.met.filter((m) => m.won === false).length}/${met}` : `Never met ${ours}`)),
     tile("utility", "Utility", () => { showZones(); open("utility", u ? { zone: String(u.zone) } : {})(); }, u ? stat(u.n, u.of, `rounds cast from ${u.place}`) : none("No utility seen here.")),
+    tile("agents", "Agents", open("agents", played ? { hero: played.id } : {}), played ? [stat(played.n, played.of, `rounds start at ${zoneName(played.zone)}`), h("div", { class: "who small" }, face(played.name), h("p", {}, `${played.name}, all teams`))] : none("Too few rounds here.")),
     tile("operator", "Operator", open("operator"), stat(gun.n, gun.of, "rounds with an Operator"),
       gun.holder && h("div", { class: "who small" }, face(gun.holder.agent), h("p", {}, `${gun.holder.player} ${gun.holder.n}/${gun.n}`))),
     tile("whatif", "What If?", open("whatif"), stat(board.n, board.of, board.theirs ? "rounds won against them" : `rounds won by the ${here().side === "attack" ? "defense" : "attack"}, all teams`)),

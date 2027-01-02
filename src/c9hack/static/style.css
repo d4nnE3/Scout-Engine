@@ -40,8 +40,9 @@ h1::before { content: ""; align-self: stretch; width: 34px; margin-left: -16px; 
 #sign-out, #import, #roster { align-self: center; background: none; border: 1px solid var(--line); border-radius: 6px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
 :is(#import, #roster)[aria-current=page] { color: var(--text); border-color: var(--red); }
 #sign-out:hover, #import:hover, #roster:hover { color: var(--text); border-color: var(--muted); }
-@media (max-width: 1480px) { header .bar { column-gap: 12px; } #tabs button { padding: 3px 8px 0; font-size: 15px; } }
-@media (max-width: 1360px) { header .bar { column-gap: 8px; } #tabs button { padding: 3px 6px 0; font-size: 14px; } #league-label > span { position: absolute; clip-path: inset(50%); } #league { max-width: 220px; } }
+@media (max-width: 1600px) { header .bar { column-gap: 12px; } #tabs button { padding: 3px 6px 0; } } /* nine tabs stay on one row from 1268 px up */
+@media (max-width: 1480px) { #tabs button { font-size: 15px; } }
+@media (max-width: 1430px) { header .bar { column-gap: 8px; } #tabs button { padding: 3px 4px 0; font-size: 14px; } #league-label > span { position: absolute; clip-path: inset(50%); } #league { max-width: 220px; } }
 
 /* Sign-in: nothing else is on screen */
 .signed-out header, .signed-out #league-note { display: none; }
@@ -91,7 +92,7 @@ fieldset:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .big-board, .page div.board { position: relative; height: min(72vh, 620px); min-height: 440px; background: var(--ground); border: 0; border-radius: 6px; overflow: hidden; } .big-board > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Prep, Utility and Operator: the map with its data beside it. Both scroll with the page: the owner did not want the map to move on its own. */
-.prep, .utility, .operator { width: min(1320px, 100%); }
+.prep, .utility, .agents-page, .operator { width: min(1320px, 100%); }
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 20px; align-items: start; }
 .beside .board { height: clamp(400px, calc(100vh - 250px), 620px) !important; min-height: 0; }
 .beside .tell, .beside .tell.first { padding: 9px 12px; gap: 0 12px; grid-template-columns: 28px minmax(0, 1fr) 88px; } .beside .tell:has(.face), .beside .tell.first:has(.face) { grid-template-columns: 28px 40px minmax(0, 1fr) 88px; }
@@ -288,6 +289,15 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .combo .others { grid-column: 1 / -1; font-size: 14px; color: var(--muted); } .combo .doubt { font-size: 14px; } .beside .ability.combo { padding: 8px 6px; }
 .pairs path { stroke: var(--text); opacity: .35; fill: none; } .pairs .a { fill: var(--held); stroke: var(--ground); } .pairs .b { fill: #fff; stroke: var(--ground); }
 .key i.pair-key { width: 12px; height: 12px; } .key i.pair-key.a { background: var(--held); border-radius: 50%; } .key i.pair-key.b { background: #fff; border-radius: 0; }
+/* Agents: one card for each plan, and only the open one shows its steps */
+.agents-page .with-face { font-size: 16px; } .agents-page .with-face .face { width: 36px; height: 36px; } .agents-page .sub { margin: 8px 0 10px; }
+.plan-card { border: 1px solid var(--line); border-radius: 6px; } .plan-card + .plan-card { margin-top: 8px; } .plan-card.on { border-color: var(--first); }
+.agent-plan { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; background: none; border: 0; padding: 10px 12px; text-align: left; } .agent-plan b { font-size: 17px; font-weight: 600; }
+.agent-plan .bar { grid-column: 2 / -1; display: block; min-height: 0; height: 6px; background: var(--line); border-radius: 2px; } .agent-plan small { grid-column: 2 / -1; font-size: 14px; color: var(--muted); }
+.plan-steps { padding: 0 12px 10px; } .plan-part { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px; padding: 7px 8px; border-radius: 4px; } .plan-part.now { background: var(--raised); } .plan-part h3 { font-size: 15px; color: var(--muted); padding-top: 2px; } .plan-part.now h3 { color: var(--side); }
+.plan-part ul { list-style: none; padding: 0; margin: 0; } .plan-part li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: 16px; } .plan-part li + li { margin-top: 4px; } .plan-part small { display: block; font-size: 14px; color: var(--muted); }
+.plan-foot { display: flex; align-items: center; gap: 16px; padding: 10px 8px 0; } .plan-foot .clear { margin-left: auto; }
+.stand path { stroke: var(--first); } .stand .foot { fill: var(--first); stroke: var(--ground); } .stand.past :is(path, .foot, .marker) { opacity: .5; } .plan-casts { opacity: .8; }
 .ability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; } .utility .zone-row { padding: 10px 12px; }
 .ability .bar, .zone-row .bar { height: 9px !important; } .ability b, .zone-row b, .count { font-size: 16px; }
 
@@ -404,7 +414,7 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .tile-prep { grid-column: span 6; grid-row: span 2; border-top-color: var(--first); } .tile-prep .face { width: 60px; height: 60px; } .tile-prep h3 { font-size: 24px; } .tile-prep .big { font-size: 60px; color: var(--first); } .tile-prep .advice { margin: auto 0 0; font-size: 16px; }
 .dash-prep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 16px; align-items: center; } .dash-prep > svg { width: 100%; height: 250px; min-width: 0; }
 .tile-us { grid-column: span 6; } .dash-us { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; } .tile-whatif, .tile-report { grid-column: span 3; }
-@media (min-width: 1081px) { .tile-us ~ :is(.tile-operator, .tile-whatif, .tile-report) { grid-column: span 4; } } /* one full row under Prep and Us */
+@media (min-width: 1081px) { .dash:not(:has(.tile-us)) > :is(.tile-whatif, .tile-report) { grid-column: span 6; } } /* the last row is always full */
 @media (max-width: 1080px) { .dash-tile { grid-column: span 6; } .tile-prep, .tile-us { grid-column: span 12; } }
 @media (max-width: 620px) { .dash-tile { grid-column: span 12; } .dash-prep, .dash-us { grid-template-columns: minmax(0, 1fr); } .dash-prep > svg { height: 200px; } }
 

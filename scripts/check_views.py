@@ -1,4 +1,5 @@
 """Recount the Utility and Operator views, the combos, the plants and the heat map, for every team, map and side with plain Python, not the views' own queries.
+Agents is recounted for every agent, map and side.
 
 The app takes the nearest site to a plant in a straight line, and this one by walking.
 Reads derived/matches.duckdb, whose rows check_build.py compares with the raw feeds. Run: uv run python scripts/check_views.py [league]
@@ -12,6 +13,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from check_build import folder_of
 
+from c9hack.analysis import agents as agent_page
 from c9hack.analysis import kills, places, tells
 from c9hack.analysis.abilities import GROUP_OF
 from c9hack.analysis.combos import combos
@@ -21,6 +23,7 @@ from c9hack.analysis.operator import operator
 from c9hack.analysis.plants import plants
 from c9hack.analysis.utility import utility
 from c9hack.analysis.zones import CELL_CM, load_zones
+from c9hack.config import OUR_TEAMS
 from c9hack.pipeline.store import open_store
 
 PARTS = 6
@@ -209,12 +212,86 @@ def check(league: str, part: int) -> tuple[list, int, int, int]:
     return wrong, checked, len(share), found_pairs
 
 
+def check_agents(league: str) -> tuple[list, int, int]:
+    """Every agent's page again, one round at a time. The rules are written out here, not taken from the app."""
+    folder = folder_of(league)
+    db = open_store(folder / "matches.duckdb")
+    zones = load_zones(db, folder / "zones.json")
+    tells.prepare(db, zones)
+    maps = dict(db.execute("SELECT game_id, map FROM games").fetchall())
+    over = {(g, n): (winner, ended) for g, n, winner, ended in db.execute("SELECT game_id, round, winner, ended FROM rounds").fetchall()}
+    sides = {(g, n, t): side for g, n, t, side in db.execute("SELECT game_id, round, team_id, side FROM round_teams").fetchall()}
+    stood, cast = defaultdict(lambda: defaultdict(set)), defaultdict(list)
+    for g, n, who, part, cx, cy in db.execute("SELECT game_id, round, player_id, win, cx, cy FROM seen").fetchall():
+        if zone := zones[maps[g]].get((cx, cy)):
+            stood[g, n, who][part].add(zone)
+    for g, n, who, ability, phase, at, x, y in db.execute("SELECT game_id, round, player_id, ability, phase, seconds, x, y FROM casts").fetchall():
+        if ability in GROUP_OF and phase != "after":
+            cast[g, n, who].append(("setup" if phase == "setup" else window(at), ability, zones[maps[g]].get((int(x // CELL_CM), int(y // CELL_CM)))))
+    pages = defaultdict(list)
+    for g, n, team, who, agent in db.execute("SELECT game_id, round, team_id, player_id, agent FROM round_players").fetchall():
+        pages[maps[g], sides[g, n, team], agent].append({"team": team, "won": over[g, n][0] == team, "ended": over[g, n][1], "stood": stood[g, n, who], "cast": cast[g, n, who]})
+
+    def often(rows: list[dict], has, of: list[dict]) -> int:
+        """In how many rounds it happened, or 0 when that is not 5 rounds, 2 teams and a fifth."""
+        did = [r for r in rows if has(r)]
+        return len(did) if len(did) >= 5 and len({r["team"] for r in did}) >= 2 and len(did) / len(of) >= 0.2 else 0
+
+    def top(rows: list[dict], values) -> tuple[int, int] | None:
+        """The zone in most rounds, the lowest number first when two are equal."""
+        count = Counter(z for r in rows for z in set(values(r)))
+        return min(((-n, z) for z, n in count.items()), default=None)
+
+    wrong, shown, listed = [], 0, defaultdict(list)
+    for (map_name, side, agent), rows in sorted(pages.items()):
+        if len(rows) < 20 or len({r["team"] for r in rows}) < 2:
+            continue
+        shown += 1
+        listed[map_name, side].append((agent, len(rows)))
+        starts = defaultdict(list)
+        for r in rows:
+            for zone in r["stood"]["setup"]:
+                starts[zone].append(r)
+        order = sorted((-len(v), -len({r["team"] for r in v}), z) for z, v in starts.items() if len(v) >= 5 and len({r["team"] for r in v}) >= 2)[:3]
+        want = []
+        for _, _, zone in order:
+            mine, steps, later = starts[zone], [], []
+            for number, (part, begins) in enumerate((("setup", -1), ("0-20s", 0), ("20-40s", 20), ("40s+", 40))):
+                there = [r for r in mine if number < 2 or r["ended"] > begins]
+                found = [(-k, a) for a in {a for r in there for p, a, _ in r["cast"] if p == part} if (k := often(there, lambda r: any(c[:2] == (part, a) for c in r["cast"]), there))]
+                for k, a in sorted(found)[:2]:
+                    best = top(there, lambda r: [z for p, b, z in r["cast"] if (p, b) == (part, a) and z])
+                    known = best and often(there, lambda r: (part, a, best[1]) in r["cast"], there)
+                    steps.append((number, a, -k, len(there), best[1] if known else 0, known or 0))
+                if number > 1:
+                    alive = [r for r in mine if r["stood"][part]]
+                    best = top(alive, lambda r: r["stood"][part])
+                    if best and (k := often(alive, lambda r: best[1] in r["stood"][part], alive)):
+                        later.append((number, best[1], k, len(alive)))
+            drawn = sum((("setup", "0-20s", "20-40s", "40s+").index(p), a) in {s[:2] for s in steps} for r in mine for p, a, _ in r["cast"])
+            want.append((zone, len(mine), len({r["team"] for r in mine}), sum(r["won"] for r in mine), sum(r["team"] in OUR_TEAMS for r in mine), steps, later, drawn))
+        page = agent_page.plans(db, side, map_name, agent, OUR_TEAMS)
+        got = [(p["zone"], p["rounds"], p["teams"], p["won"], p["us"], [(s["part"], s["id"], s["rounds"], s["of"], s["zone"], s["from"]) for s in p["steps"]],
+                [(x["part"], x["zone"], x["rounds"], x["of"]) for x in p["later"]], len(p["casts"])) for p in page["plans"]]
+        whole = len(rows), len({r["team"] for r in rows}), sum(r["won"] for r in rows), sum(r["team"] in OUR_TEAMS for r in rows)
+        if got != want or whole != tuple(page[k] for k in ("rounds", "teams", "won", "us")):
+            wrong.append((map_name, side, agent, got, want))
+        listed["plans"].append(len(want))
+    for (map_name, side), want in ((k, v) for k, v in listed.items() if k != "plans"):
+        got = [(a["id"], a["rounds"]) for a in agent_page.playable(db, side, map_name)[0]]
+        if got != sorted(want, key=lambda a: (-a[1], a[0])):
+            wrong.append((map_name, side, "agents", got, want))
+    return wrong, shown, sum(listed["plans"])
+
+
 def main() -> None:
     league = sys.argv[1] if len(sys.argv) > 1 else "gc-na-2026"
     with ProcessPoolExecutor(PARTS) as pool:
+        pages = pool.submit(check_agents, league)
         found = list(pool.map(check, [league] * PARTS, range(PARTS)))
-    wrong = [line for part, *_ in found for line in part]
-    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, *_ in found)} views over {sum(n for *_, n, _ in found)} team, map and side choices, with {sum(n for *_, n in found)} combos")
+        unlike, shown, plans = pages.result()
+    wrong = [line for part, *_ in found for line in part] + unlike
+    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, *_ in found)} views over {sum(n for *_, n, _ in found)} team, map and side choices, with {sum(n for *_, n in found)} combos; {shown} agent pages with {plans} plans")
     for line in wrong[:10]:
         print("    ", line)
     sys.exit(bool(wrong))
