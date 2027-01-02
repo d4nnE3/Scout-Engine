@@ -84,7 +84,7 @@ def read_league(data: Path, league: League) -> list[str]:
         whole_league.save(_open_tells(league)[0], folder)
     for each in LEAGUES:  # a season that another league can add to its board changes that league's test too
         if (each.folder(DERIVED) / "matches.duckdb").is_file() and (each is league or each.wider == league.id) and (read or "risk" not in saved(each.folder(DERIVED))):
-            Answers(league=each).test_board()
+            Answers(DERIVED, each).test_board()
     try:
         if mine := refresh(DERIVED, league):
             print(f"Added {count(mine, 'match', 'matches')} you imported to its copy again.")

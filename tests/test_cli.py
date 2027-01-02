@@ -28,8 +28,12 @@ def building(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "read_sheet", lambda data, name: [{"event": f"{x.region} - Split 1 {x.year}"} for x in LEAGUES])
     monkeypatch.setattr(cli, "build_store", build_store)
     monkeypatch.setattr(cli, "report", lambda path, league: f"# {league.name}\n\nUsed 1 of 1 matches.\n\n## Fifty more lines\n")
-    monkeypatch.setattr(cli, "saved", lambda folder: {"usual": {}})
+    monkeypatch.setattr(cli, "saved", lambda folder: {"usual": {}, "risk": {}})
+    monkeypatch.setattr(cli, "Answers", lambda folder, league: SimpleNamespace(test_board=lambda: tested.append((folder, league.id))))
     return tmp_path
+
+
+tested = []  # the folder and league of each board test that was asked for
 
 
 def test_building_every_league_goes_on_when_the_app_has_one_open(building, capsys):
@@ -38,6 +42,15 @@ def test_building_every_league_goes_on_when_the_app_has_one_open(building, capsy
     assert f"Skipped {DEFAULT.name}" in said and "delete" not in said
     assert all(f"{x.name}: reading 1 matches" in said for x in LEAGUES)
     assert said.count("Used 1 of 1 matches.") == len(LEAGUES) - 1 and "Fifty more lines" not in said
+
+
+def test_a_board_test_from_before_the_slider_is_run_again_in_the_folder_being_built(building, monkeypatch):
+    tested.clear()
+    cli.build(SimpleNamespace(all=True))
+    assert tested == []  # nothing new was read, and every league has its scores
+    monkeypatch.setattr(cli, "saved", lambda folder: {"usual": {}})
+    cli.build(SimpleNamespace(all=True))
+    assert set(tested) == {(building, x.id) for x in LEAGUES if x is not DEFAULT}
 
 
 def test_building_the_league_the_app_has_open_says_to_stop_the_app(building):
