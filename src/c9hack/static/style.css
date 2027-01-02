@@ -225,6 +225,12 @@ radialGradient stop:first-child { stop-opacity: .55; }
 .tell.first .verdict { color: var(--first); }
 .tell.first .advice { grid-column: 1 / -1; margin-top: 8px; padding: 8px 12px; border-radius: 4px; background: var(--first); color: #17191c; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .verdict { font-weight: 600; font-size: 15px; }
+/* The coach's own words and calls are white on an outline, so they never look like one of our verdicts. */
+.my-call { display: inline-block; border: 1px solid var(--text); color: var(--text); border-radius: 4px; padding: 0 7px; font-size: 13px; font-weight: 600; margin-top: 4px; } .report-part .my-call { margin: 0 0 0 8px; }
+.my-note, .tell p.my-note { color: var(--text); font-size: 14px; overflow-wrap: anywhere; } .tell.skipped { opacity: .7; }
+.your-call { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; display: grid; gap: 8px; } .call-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.call-buttons button { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; min-height: 36px; padding: 0 14px; font-size: 15px; font-weight: 600; } .call-buttons [aria-pressed=true] { background: var(--text); border-color: var(--text); color: #17191c; }
+.your-call input { background: var(--ground); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 15px; width: 100%; }
 .half .verdict { display: block; }
 .verdict.held { color: var(--held); } .verdict.unsure { color: var(--unsure); } .verdict.faded { color: var(--faded); }
 .label { font-size: 14px; color: var(--muted); font-weight: 600; }

@@ -2,6 +2,7 @@
 import { bars, box, chip, face, h, howTo, look, of, plural, points, rail, title, tone } from "./dom.js";
 import { heatBox } from "./heat.js";
 import { drawMap, smallMap } from "./map.js";
+import { call, noteOf, tag, yourCall } from "./marks.js";
 import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
 import { boardOf } from "./whatif.js";
 
@@ -81,15 +82,17 @@ const seenIn = ({ earlier }) => `${earlier.matches}/${plural(earlier.of_matches,
 const result = (tell) => h("span", { class: `verdict ${tone(tell.verdict)}` }, tell.later.of ? title(tell.verdict) : "No newer rounds");
 const later = (tell) => (tell.later.matches === 1 ? `the ${tell.later.from} match` : `${tell.later.matches} matches since ${tell.later.from}`);
 
-/** The map with every habit beside it, the one to plan for first at the top, so the numbers on the map can be read without scrolling. */
+/** The map with every habit beside it, the one to plan for first at the top, so the numbers on the map can be read without scrolling.
+    What the coach plans for takes the place of our own first choice, and what the coach skips goes last. */
 function overview(map) {
-  const { tells, earlier } = state.data, first = tells.find((t) => t.first), rest = tells.filter((t) => t !== first), us = team().us;
+  const { tells, earlier } = state.data, us = team().us, skipped = tells.filter((t) => call(t) === "skip");
+  const lead = tells.filter((t) => t.first), rest = tells.filter((t) => !t.first && !skipped.includes(t));
   const group = (words, some) => some.length > 0 && [h("h3", { class: "group" }, words), ...some.map(row)];
   const by = (...verdicts) => rest.filter((t) => verdicts.includes(t.verdict));
   return [
     earlier.rounds === 0 ? thin() : !tells.length && box("No habits", h("p", {}, nothing())),
     !tells.length ? map : h("div", { class: "beside" }, map, box(us ? "Our habits" : "Habits",
-      first && group(us ? "Most readable" : "Plan first", [first]), group("Held up", by("held up")), group("Faded", by("faded")), group("Untested", by("not tested yet", "thin evidence"))))];
+      group(us ? "Most readable" : "Plan first", lead), group("Held up", by("held up")), group("Faded", by("faded")), group("Untested", by("not tested yet", "thin evidence")), group("Skipped", skipped)))];
 }
 
 /** What we can say about a team with no earlier match on this map. */
@@ -131,6 +134,7 @@ function reading() {
     ["Held up:", "kept at least 7/10 of its earlier rate, and beat other teams."],
     ["Faded:", "we could test it, and it did not hold up."],
     tells.some((t) => t.any_map) && ["Any map:", "counts their matches on every map."],
+    !team().us && ["Your call:", "open a habit to plan for it, skip it or add a note. It changes what leads here, on the Dashboard and in the Report's game plan, never a count."],
     league && ["A lead, not a promise:", `${league.held_up}/${league.tested} listed habits held up across the league.`]);
 }
 
@@ -138,9 +142,9 @@ function reading() {
 const repeated = (tell) => h("p", { class: "again" }, tell.later.of ? ["Later ", h("b", {}, of(tell.later)), " "] : "", result(tell));
 
 function row(tell) {
-  return h("button", { class: `tell ${look(tell)}`, ...lights(tell), onclick: () => openTell(tell.number) },
+  return h("button", { class: `tell ${look(tell)}${call(tell) === "skip" ? " skipped" : ""}`, ...lights(tell), onclick: () => openTell(tell.number) },
     chip(tell), face(tell.agent),
-    h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), repeated(tell), warning(tell)),
+    h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), repeated(tell), warning(tell), tag(tell), noteOf(tell)),
     h("div", { class: "result" }, h("span", { class: "big" }, of(tell.earlier)), h("p", {}, tell.basis)),
     tell.first && h("div", { class: "advice" }, h("b", {}, `${adviceLabel()}: `), namedFor(tell, tell.counter)));
 }
@@ -167,7 +171,8 @@ function one(tell) {
       half("Earlier", tell.earlier, "earlier", `${tell.basis}, seen in ${seenIn(tell)}`),
       half(`In ${later(tell)}`, tell.later, "later", tell.basis, result(tell))),
     h("div", { class: "advice-box" }, h("p", { class: "label" }, adviceLabel()), h("p", { class: "advice" }, namedFor(tell, tell.counter)),
-      tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try in What If?")));
+      tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try in What If?")),
+    !team().us && yourCall(tell));
 }
 
 function more(tell) {

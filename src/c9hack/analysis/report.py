@@ -97,7 +97,7 @@ def of_habit(tell: dict, names: dict[str, str], zone_name: Callable[[int], str])
     about = f"{who}: {what}" if who else what
     shared = {"verdict": tell["verdict"], "habit": tell["number"], "name": about, "where": where, "came": came,
               "place": tell["zone"] and (tell["place"] or zone_name(tell["zone"])),
-              "when": ", ".join(filter(None, [tell["when"], tell["needs"]])), "doubt": doubt, "counter": tell["verdict"] != "faded" and tell["counter"],
+              "when": ", ".join(filter(None, [tell["when"], tell["needs"]])), "doubt": doubt, "counter": tell["verdict"] != "faded" and tell["counter"], "answer": tell.get("answer"),
               "dependable": tell["dependable"]}
     out = [fact(about, "in earlier matches", tell["earlier"]["rounds"], tell["earlier"]["of"], tell["basis"], part="earlier", **shared)]
     if tell["later"]["of"]:
@@ -155,8 +155,8 @@ def compare(ours: dict, others: dict) -> int:
     return 1 if wilson_low(n, of) > usual else -1 if 1 - wilson_low(of - n, of) < usual else 0
 
 
-def write(facts: list[dict], side: str, us: bool) -> dict[str, list[dict]]:
-    """The three sections from our own counts, the habits and counters.toml."""
+def write(facts: list[dict], side: str, us: bool, skipped: frozenset[int] = frozenset()) -> dict[str, list[dict]]:
+    """The three sections from our own counts, the habits and counters.toml. The game plan leaves out the habits a coach skipped."""
     habits = [{f["part"]: f for f in facts if f["habit"] == n} for n in dict.fromkeys(f["habit"] for f in facts if f["habit"])]
     kinds = {k: {f["part"]: f for f in facts if f.get("kind") == k} for k in ("won", "first", "operator", "died")}
     held, faded = ([h for h in habits if h["earlier"]["verdict"] == v] for v in ("held up", "faded"))
@@ -167,7 +167,7 @@ def write(facts: list[dict], side: str, us: bool) -> dict[str, list[dict]]:
     return {
         "evidence": _what_happened(held, faded, unsure, kinds, versus),
         "insight": _what_it_could_mean(held, faded, unsure, kinds, versus, they, their),
-        "recommendation": _what_to_try(held, faded, unsure, kinds, versus, side, us),
+        "recommendation": _what_to_try(held, faded, unsure, kinds, versus, side, us, skipped),
     }
 
 
@@ -179,19 +179,21 @@ def bullet(label: str, text: str, *rests_on: dict) -> dict:
     return {"label": label, "text": out, "evidence": [f["id"] for f in rests_on]}
 
 
+def _counted(h: dict) -> dict:
+    """One habit's own counts, earlier and newest."""
+    e, later, moved = h["earlier"], h.get("later"), h.get("moved")
+    start = f"{e['where'][0].upper()}{e['where'][1:]}, {e['when']}: {{}} in earlier matches"
+    if e["verdict"] not in ("held up", "faded"):
+        text, rest = (f"{start}, and {{}} since. That is too little to judge.", [later]) if later else (f"{start}. We have nothing newer to check it in.", [])
+    elif moved:
+        text, rest = f"{start}, then {{}} in the newest. There it also came from {moved['now']}: {{}}.", [later, moved]
+    else:
+        text, rest = f"{start}, then {{}} in the newest.", [later]
+    return bullet(e["name"], text, e, *rest)
+
+
 def _what_happened(held: list, faded: list, unsure: list, kinds: dict, versus: dict) -> list[dict]:
-    out = []
-    for h in [*held, *faded, *unsure]:
-        e, later, moved = h["earlier"], h.get("later"), h.get("moved")
-        start = f"{e['where'][0].upper()}{e['where'][1:]}, {e['when']}: {{}} in earlier matches"
-        if h in unsure:
-            text, rest = (f"{start}, and {{}} since. That is too little to judge.", [later]) if later else (f"{start}. We have nothing newer to check it in.", [])
-        elif moved:
-            text, rest = f"{start}, then {{}} in the newest. There it also came from {moved['now']}: {{}}.", [later, moved]
-        else:
-            text, rest = f"{start}, then {{}} in the newest.", [later]
-        out.append(bullet(e["name"], text, e, *rest))
-    totals = []
+    out, totals = [_counted(h) for h in [*held, *faded, *unsure]], []
     # What stands out from other teams first, then the plain result, so a team with no habit still gets a report.
     for kind, label in sorted((("won", "Rounds won"), ("first", "First kills"), ("operator", "Operator")), key=lambda k: not versus[k[0]]):
         if {"earlier", "others"} <= set(kinds[kind]):
@@ -258,8 +260,11 @@ def _advice(words: str, us: bool) -> str:
     return f"How an opponent could answer it: {words}" if us else words
 
 
-def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dict, side: str, us: bool) -> list[dict]:
+def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dict, side: str, us: bool, skipped: frozenset[int] = frozenset()) -> list[dict]:
     out = []
+    # An Operator habit speaks for the Operator, and so does skipping one: the totals must not bring it back.
+    gun = any(h["earlier"]["name"].endswith("Operator") for h in [*held, *(h for h in [*faded, *unsure] if h["earlier"]["habit"] in skipped)])
+    held, faded, unsure = ([h for h in some if h["earlier"]["habit"] not in skipped] for some in (held, faded, unsure))
     # A habit we doubt, or an Operator habit from other maps that is rare here, is something to look for and not yet a plan.
     rare = [h for h in [*held, *unsure] if h["earlier"]["name"].endswith("Operator") and versus["operator"] < 0]
     sound = [h for h in held if h["earlier"]["dependable"] and h not in rare]
@@ -268,7 +273,7 @@ def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dic
         out.append(bullet(f"{'Vary' if us else 'Plan for'} {e['name']}", _advice(e["counter"], us), h["later"], e))
     for h in [h for h in held if h not in sound][:max(3 - len(sound), 0)]:
         out.append(_look_first(h, kinds, h in rare, us))
-    if versus["operator"] > 0 and not any(h["earlier"]["name"].endswith("Operator") for h in held):
+    if versus["operator"] > 0 and not gun:
         advice = counter(SimpleNamespace(action="operator", window="start", kind="team"), side, {})
         lately, usual = kinds["operator"].get("later"), kinds["operator"]["others"]
         if lately and lately["n"] * usual["of"] <= usual["n"] * lately["of"]:  # no longer above other teams, so not yet a plan
@@ -336,6 +341,45 @@ def _less_often(h: dict, us: bool) -> dict:
     if still:
         return bullet(f"{e['name']} is less common now", f"It happens less often{place} than before, but do not ignore it. Have an answer ready, and do not build the round around it.", later, e)
     return bullet(f"Less time on {e['name']}{place}", f"It happens less often{place} now, so spend the time on something else.", later, e)
+
+
+# ---- the coach's own calls: {habit number: {"call": "plan", "skip" or "", "note": ...}}. The AI never sees them
+
+def follow(said: dict, facts: list[dict], side: str, calls: dict[int, dict], by_ai: bool) -> dict:
+    """The same report, with the habits the coach plans for first in the game plan and the skipped ones out of it.
+
+    A game plan holds no counts of its own, so a planned habit the evidence had no room for is added there.
+    """
+    planned, skipped = [n for n in sorted(calls) if calls[n]["call"] == "plan"], frozenset(n for n in calls if calls[n]["call"] == "skip")
+    habit = {f["id"]: f["habit"] for f in facts}
+
+    def about(b: dict) -> set[int]:
+        return {habit[e] for e in [*b["evidence"], *TOKEN.findall(b["text"])]} - {0}
+
+    rest, lead, more = [b for b in said["recommendation"] if not about(b) & skipped], [], []
+    for n in planned:
+        parts = {f["part"]: f for f in facts if f["habit"] == n}
+        more += [] if any(n in about(b) for b in said["evidence"]) else [_counted(parts)]
+        own, rest = [b for b in rest if about(b) == {n}], [b for b in rest if about(b) != {n}]
+        # The AI's advice stays where the app would plan for the habit too. Elsewhere it may say not to, so the coach gets the counter.
+        lead += own[:1] if own and by_ai and parts["earlier"]["dependable"] else [
+            bullet(f"Plan for {parts['earlier']['name']}", _advice(parts["earlier"]["answer"], us=False), *filter(None, [parts.get("later"), parts["earlier"]]))]
+    return said | {"evidence": [*said["evidence"], *more], "recommendation": [*lead, *rest][:MOST] or write(facts, side, False, skipped)["recommendation"]}
+
+
+def with_calls(sections: list[dict], facts: list[dict], calls: dict[int, dict]) -> list[dict]:
+    """The finished game plan with the coach's plans first, any doubt the app has beside them, and each note once."""
+    doubts, noted = {f["habit"]: f["doubt"] for f in facts if f["habit"]}, set()
+    plan = next(s for s in sections if s["name"] == "recommendation")
+    planned = {n for n in calls if calls[n]["call"] == "plan"}
+    plan["bullets"].sort(key=lambda b: not planned & set(b["habits"]))
+    for b in plan["bullets"]:
+        mine = [n for n in b["habits"] if n in calls and n not in noted]
+        noted |= set(mine)
+        b["planned"] = bool(planned & set(b["habits"]))
+        b["notes"] = [calls[n]["note"] for n in mine if calls[n]["note"]]
+        b["care"] = [doubts[n] for n in mine if n in planned and doubts[n]]
+    return sections
 
 
 # ---- what every report must pass, whoever wrote it

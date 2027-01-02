@@ -18,18 +18,18 @@ const VERDICT = { "held up": "Held up", faded: "Faded" };
 const later = (t) => t.later.of > 0 && h("p", { class: "again" }, "Later ", h("b", {}, of(t.later)), " ", h("span", { class: `verdict ${tone(t.verdict)}` }, VERDICT[t.verdict] ?? "Untested"));
 const what = (t) => h("div", { class: "who" }, face(t.agent), h("div", {}, h("h3", {}, name(t)), h("p", {}, `${t.zone ? tellPlace(t) : "Any map"}, ${t.when}`)));
 
-function prep(t) {
-  if (!t) return tile("prep", "Prep", open("prep"), none("No habit stands out here."));
+function prep(t, skipped) {
+  if (!t) return tile("prep", "Prep", open("prep"), none(skipped ? `You skip ${skipped > 1 ? `all ${skipped} habits` : "the one habit"} here.` : "No habit stands out here."));
   const { map, picture, shape } = mapKit();
   return tile("prep", "Prep", open("prep"), h("div", { class: "dash-prep" },
-    h("div", {}, what(t), h("span", { class: "big" }, of(t.earlier)), h("p", {}, t.basis), later(t), t.doubt && h("p", { class: "doubt" }, t.doubt)),
+    h("div", {}, what(t), h("span", { class: "big" }, of(t.earlier)), h("p", {}, t.basis), later(t), t.doubt && h("p", { class: "doubt" }, t.doubt), t.planned && h("span", { class: "my-call" }, "Your plan")),
     t.zone && smallMap(map, picture, shape, t.spots)),
   h("p", { class: "advice" }, namedFor(t, t.counter)));
 }
 
 export function render() {
-  const { opponents: o, prep: habit, utility: u, operator: gun, whatif: board, report: first, us, ours } = state.data, met = o.met.length;
-  screen.replaceChildren(h("div", { class: "dash" }, prep(habit),
+  const { opponents: o, prep: habit, skipped, utility: u, operator: gun, whatif: board, report: first, us, ours } = state.data, met = o.met.length;
+  screen.replaceChildren(h("div", { class: "dash" }, prep(habit, skipped),
     ours && tile("us", "Us", open("us"), us ? h("div", { class: "dash-us" }, what(us), h("div", {}, h("span", { class: "big" }, of(us.earlier)), h("p", {}, us.basis), later(us)))
       : none(`No ${here().side} habit of ours stands out on ${title(state.data.map)}.`)),
     tile("opponents", "Opponents", () => openTeam(team().id), stat(o.record.won, o.record.played, "matches won"),

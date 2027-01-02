@@ -7,6 +7,8 @@ const SECTIONS = { evidence: "Evidence", insight: "Insights", recommendation: "G
 const VERDICT = { "held up": ["held", "Held up"], faded: ["faded", "Faded"] };
 const answers = new Map(); // question -> the report, or "waiting", kept until the page is reloaded
 const sent = { open: false };
+/** A report follows the coach's marks, so a changed mark makes it out of date. */
+export const forgetReports = () => answers.clear();
 let toStatus = false; // whether the keyboard goes to the status line after the next redraw
 
 const sum = (counted) => h("mark", { title: `${counted.about}: ${counted.count} ${counted.basis}`.trim() }, counted.count);
@@ -14,7 +16,8 @@ const text = (parts) => parts.map((p) => (typeof p === "string" ? p : [sum(p), p
 const chips = (verdicts) => [...new Map(verdicts.map((v) => VERDICT[v] ?? ["unsure", "Untested"])).entries()].map(([tone, words]) => h("span", { class: `verdict ${tone}` }, words));
 
 /** An insight without a count in its words gets its counts under it. A game plan is what to do, and its counts are in the boxes above it. */
-const item = (b, name) => h("li", {}, h("h3", {}, b.label, " ", chips(b.verdicts)), h("p", {}, text(b.parts)),
+const item = (b, name) => h("li", {}, h("h3", {}, b.label, " ", chips(b.verdicts), b.planned && h("span", { class: "my-call" }, "Your plan")), h("p", {}, text(b.parts)),
+  b.care?.map((words) => h("p", { class: "doubt" }, words)), b.notes?.map((words) => h("p", { class: "my-note" }, h("b", {}, "Your note: "), words)),
   name !== "recommendation" && b.parts.every((p) => typeof p === "string") && h("p", { class: "rests" }, rests(b.rests_on)));
 
 /** Each habit or total once, with its counts after it. */

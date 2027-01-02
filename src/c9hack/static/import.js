@@ -1,5 +1,6 @@
 // Import: a coach's own match files, added to a copy of the chosen league. The league itself never changes.
 import { box, h, howTo, plural, title } from "./dom.js";
+import { post, stale } from "./marks.js";
 import { CLEAR, go, here, screen, state } from "./state.js";
 
 const BIGGEST = 2 ** 31; // bytes; server.py refuses more
@@ -76,16 +77,36 @@ function row(m) {
   h("button", { type: "button", class: "back", "aria-label": `Remove ${m.title}`, disabled: Boolean(going), onclick: () => remove(m) }, "Remove"));
 }
 
+/** Everything the coach typed, and the one way to take it all back. The first press only asks, and is forgotten when the page is left. */
+function typed(marked) {
+  const { data } = state, says = h("p", { class: "saying", role: "status" });
+  const press = async () => {
+    if (!data.sure) { data.sure = true; render(); return document.getElementById("delete-mine").focus(); }
+    data.sure = false;
+    try {
+      await post("/api/delete-mine");
+      stale();
+      toStatus = true;
+      said = [["Your notes:", "deleted."]];
+      go({}, true);
+    } catch (problem) { says.textContent = problem.message; }
+  };
+  return box("Your notes", h("p", {}, marked === null ? "They could not be read." : `${plural(marked, "habit")} marked, over all leagues.`),
+    h("div", { class: "call-buttons" }, h("button", { type: "button", id: "delete-mine", class: "back", onclick: press }, data.sure ? "Delete for good" : "Delete my data"),
+      data.sure && h("button", { type: "button", class: "back", onclick: () => { data.sure = false; render(); document.getElementById("delete-mine").focus(); } }, "Keep it")), says);
+}
+
 export function render() {
-  const { name, matches } = state.data;
+  const { name, matches, marked } = state.data;
   screen.replaceChildren(h("div", { class: "page" },
     box("Import", h("p", { class: "sub" }, "Add matches to ", h("b", {}, name)), chooser(),
       h("ul", { class: "said", id: "import-said", role: "status", tabindex: -1 }, said.map(([file, words, bad]) => h("li", { class: bad ? "doubt" : null }, h("b", {}, file), " ", words)))),
     matches.length > 0 && box("Your matches", h("ul", { class: "imported" }, matches.map(row))),
+    marked !== 0 && typed(marked),
     howTo(["Files:", "one VALORANT match from GRID each, such as events_1234567_grid.jsonl.zst. A .jsonl, .gz or .zip works too."],
       ["Kept apart:", `your matches go in a copy, "${name} + yours", under League. ${name} itself never changes.`],
       ["Counted the same:", "GRID's invalid maps and unfinished maps are left out, as everywhere."],
-      ["Private:", "files stay on this computer."])));
+      ["Private:", "files and notes stay on this computer. They are not encrypted, so anyone who can open your files can read them."])));
   if (toStatus) document.getElementById("import-said").focus({ preventScroll: true });
   toStatus = false;
 }

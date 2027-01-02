@@ -1,10 +1,12 @@
 """Recount the coaching report's own totals, check its advice, and look for a name in what the AI would be sent, for every team, map and side.
+Then mark every habit the way a coach could, and check that the game plan follows, keeps every rule, and that no mark or note would be sent.
 
 The totals are counted here with plain loops, not the report's query. The habits in it are Prep's, which check_tells.py checks.
 Run: uv run python scripts/check_report.py [league]
 """
 
 import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -12,16 +14,18 @@ from concurrent.futures import ProcessPoolExecutor
 
 import duckdb
 
-from c9hack.analysis import suggest
+from c9hack import ai
+from c9hack.analysis import marks, suggest
 from c9hack.analysis.library import OUR_NAMES
 from c9hack.analysis.library import rules as rules_file
 from c9hack.analysis.report import check as rules
-from c9hack.analysis.report import message, write
+from c9hack.analysis.report import MOST, follow, message, write
 from c9hack.config import DERIVED
 from c9hack.pipeline.leagues import BY_ID
 from c9hack.server import Answers, Problem
 
 PARTS = 6
+NOTE = "zebra note"  # no such words in any evidence
 SIDE = {"attacker": "attack", "defender": "defense"}
 
 
@@ -52,9 +56,50 @@ def recount(db: duckdb.DuckDBPyConnection) -> tuple[dict, dict]:
     return out, newest
 
 
-def check(league: str, part: int) -> tuple[list, int, Counter]:
+def with_marks(app: Answers, asked: dict, facts: list[dict], names: dict) -> list[str]:
+    """What is wrong when a coach plans for a habit, skips it, or skips them all. Nothing is really sent: the AI is replaced by a list."""
+    tells, cells, sent, wrong = app.find_habits(asked)["tells"], app.zones.get(asked["map"], {}), [], []
+
+    def mark(t: dict, call: str) -> dict:
+        return marks.made({"league": "x", **asked, "habit": {**t["key"], "zone": t["zone"] or 0}, "call": call, "note": NOTE}, cells)
+
+    def refuse(_: str, words: str, *__: object) -> None:
+        sent.append(words)
+        raise ai.NoAnswer("not asked")
+
+    ai.ask, known = refuse, app.brief(asked)
+    app.brief = lambda _: known  # read once, not for every try
+    plain = app.ai_report(asked)
+    tries = [(t["number"], call, [mark(t, call)]) for t in tells for call in ("plan", "skip")] + ([(0, "skip", [mark(t, "skip") for t in tells])] if tells else [])
+    for number, call, mine in tries:
+        calls = {t["number"]: t["mark"] for t in app.called(tells, mine, asked["map"]) if t["mark"]}
+        if len(calls) != len(mine):
+            wrong.append(f"{len(mine)} marks came back as {len(calls)}")
+        skipped = {n for n in calls if calls[n]["call"] == "skip"}
+        said = follow(write(facts, asked["side"], False, frozenset(skipped)), facts, asked["side"], calls, False)
+        # A planned habit may be one line more than the evidence normally has, so the rules are tried without and with that line.
+        if bad := [b for some in (said["evidence"][:MOST], said["evidence"][-MOST:]) for b in rules({**said, "evidence": some}, facts, names)]:
+            wrong.append(f"habit {number}, {call}: {bad}")
+        evidence, insight, plan = (s["bullets"] for s in app.ai_report(asked, mine)["sections"])
+        was, same_insight = (s["bullets"] for s in plain["sections"][:2])
+        extra = [b for b in evidence if b not in was]
+        if insight != same_insight or [b for b in evidence if b in was] != was or any(call != "plan" or b["habits"] != [number] for b in extra):
+            wrong.append(f"habit {number}, {call}: the evidence changed")
+        if call == "plan" and not any(number in b["habits"] and any(isinstance(p, dict) for p in b["parts"]) for b in evidence):
+            wrong.append(f"habit {number}: planned for, and its counts are nowhere")
+        if call == "plan" and (number not in plan[0]["habits"] or plan[0]["notes"] != [NOTE]) or any(skipped & set(b["habits"]) for b in plan):
+            wrong.append(f"habit {number}, {call}: the game plan does not follow: {[b['label'] for b in plan]}")
+        if call == "plan" and (doubt := next(f["doubt"] for f in facts if f["habit"] == number)) and doubt not in plan[0]["care"]:
+            wrong.append(f"habit {number}: a doubt left out")
+    del app.brief  # the real one again
+    if len(set(sent)) != 1 or NOTE in sent[0]:
+        wrong.append("a mark changes what the AI would be sent")
+    return wrong
+
+
+def check(league: str, part: int) -> tuple[list, int, Counter, int]:
     app = Answers(league=BY_ID[league])
-    db, wrong, seen, checked = app.ready(), [], Counter(), 0
+    db, wrong, seen, checked, marked = app.ready(), [], Counter(), 0, 0
     counts, newest = recount(db)
     named = {n for (n,) in db.execute("SELECT DISTINCT player FROM round_players UNION SELECT DISTINCT name FROM teams").fetchall()}
     # Some players share a name with a word we use ("angle") or with a stand-in ("Player 1"). Finding those proves nothing.
@@ -106,19 +151,24 @@ def check(league: str, part: int) -> tuple[list, int, Counter]:
         seen.update(n for n in named if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", words))
         if dated := re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d|\d{4}-\d|-?\d+\.\d", words):
             wrong.append((*where, "a date or a coordinate would be sent", dated[0]))
+        if not us:
+            wrong += [(*where, bad) for bad in with_marks(app, asked, facts, names)]
+            marked += len({f["habit"] for f in facts if f["habit"]})
         checked += 1
-    return wrong, checked, seen
+    return wrong, checked, seen, marked
 
 
 def main() -> None:
+    os.environ["GEMINI_API_KEY"] = "not-a-key"  # so the whole path to the AI runs. `with_marks` takes its place before anything is asked
     league = sys.argv[1] if len(sys.argv) > 1 else "gc-na-2026"
     if not (BY_ID[league].folder(DERIVED) / "matches.duckdb").is_file():
         sys.exit(f"{league} has not been read. Run: uv run c9hack build --league {league}")
     with ProcessPoolExecutor(PARTS) as pool:
         found = list(pool.map(check, [league] * PARTS, range(PARTS)))
-    wrong, seen = [line for part, _, _ in found for line in part], sum((s for *_, s in found), Counter())
-    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, _ in found)} reports: totals recounted, our own words pass every rule, nothing dated would be sent")
+    wrong, seen = [line for part, *_ in found for line in part], sum((s for _, _, s, _ in found), Counter())
+    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, *_ in found)} reports: totals recounted, our own words pass every rule, nothing dated would be sent")
     print(f"{'ok  ' if not seen else 'LOOK'} names of a player or team in what the AI would be sent: {dict(seen) or 'none'}")
+    print(f"      {sum(n for *_, n in found)} habits were planned for and skipped in turn. Nothing of a coach's would be sent")
     for line in wrong[:10]:
         print("    ", line)
     sys.exit(bool(wrong or seen))

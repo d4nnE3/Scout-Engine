@@ -7,7 +7,6 @@ The password is never kept, only its scrypt hash. Sessions live in memory, so th
 import hashlib
 import hmac
 import json
-import os
 import secrets
 import threading
 import unicodedata
@@ -16,6 +15,8 @@ from collections.abc import Callable
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from time import monotonic
+
+from c9hack.private import write_whole
 
 FILE = "account.json"
 SCRYPT = {"n": 2**15, "r": 8, "p": 3}  # about 32 MB and a tenth of a second or more for each guess
@@ -74,12 +75,7 @@ class Gate:
                 raise Refused("This app already has an account. Sign in instead.")
             salt = secrets.token_bytes(16)
             text = json.dumps({"name": name, "salt": salt.hex(), "hash": hashed(password, salt, **SCRYPT).hex(), "scrypt": SCRYPT})
-            self.file.parent.mkdir(parents=True, exist_ok=True)
-            part = self.file.with_suffix(".part")  # written whole and then moved, so a crash cannot leave half an account
-            part.unlink(missing_ok=True)
-            with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as out:
-                out.write(text)
-            part.replace(self.file)
+            write_whole(self.file, text)
             return self._open(name)
 
     def sign_in(self, name: str, password: str) -> str:

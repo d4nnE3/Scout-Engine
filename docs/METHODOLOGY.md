@@ -287,6 +287,14 @@ they get the gun back later in the round. Rounds in one match are not fully inde
 matches. Rosters, patches and agent picks change. Some rounds end
 before 40 seconds but still count as chances for a later habit. A tell shows what a team did, not why.
 
+## The coach's call
+A coach can plan for an opponent's habit, skip it, or add a note. That changes what leads on Prep and the Dashboard, and the Report's game plan. It never changes a count, a verdict or a habit's number.
+- A habit the coach plans for leads even when it faded or is not tested yet. Its card and the game plan still show that, with any doubt we have about it.
+- The report's evidence and insights keep the skipped habits. If a planned habit's counts were not in the evidence, they are added there.
+- Zones are drawn and numbered again when matches are added. So a mark keeps a point inside its zone, and the habit is found from that point. If the new zones are cut differently, a mark can stop showing. It is kept, and shows again if the habit returns.
+- An AI report is asked for before the marks are looked at, so what is sent is the same with them and without. Our own code then reorders the game plan.
+- `scripts/check_report.py` plans for and skips each habit in turn, for every opponent, map and side.
+
 ## Imported matches
 A coach's own GRID files are counted by the same code as the organizers' matches, in a copy of one league. The organizers' sheets are not there to help,
 so teams, scores, maps, patch and dates are read from the file itself. For all 857 VALORANT matches we have, 2,081 maps, that gives what the sheets say.

@@ -18,6 +18,7 @@ matches, then checked against the team's newest ones, so the coach can see which
 - **Opponents:** every team's record, matches and kills
 - **Maps a coach can read:** the minimaps, agent portraits and place names players already know
 - **Prep:** habits marked on the map and on the round clock, each with its count, whether it held up, and every round behind it
+- **Your call:** plan for a habit, skip it or add a note. Prep, the Dashboard and the game plan follow the coach, and the counts never change
 - **Plants:** which site a team plants on when it attacks, beside other teams, on Prep
 - **Kill map:** where a team gets kills and dies, on Prep
 - **Utility:** where and when each ability is cast from, with placed devices first

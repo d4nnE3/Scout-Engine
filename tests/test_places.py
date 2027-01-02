@@ -94,7 +94,7 @@ def test_two_zones_in_one_place_keep_their_own_names():
     owner = {(0, 0): "C Lobby", (1, 0): "C Lobby", (9, 0): "A Site"}
 
     def habit(other):
-        return {"tells": [{"zone": 10, "counter": "Go.", "spots": [[10, 10, False]], "moved": [{"zone": 7, "spots": other}]}]}
+        return {"tells": [{"zone": 10, "counter": "Go.", "answer": "Go.", "spots": [[10, 10, False]], "moved": [{"zone": 7, "spots": other}]}]}
 
     unique = {10: "C Lobby (map top)", 7: "C Lobby (map bottom)"}
     same, apart, typed = (server.name_habits(habit(spots), owner, named, unique)["tells"][0] for spots, named in
@@ -108,7 +108,7 @@ def test_two_habits_in_different_zones_never_share_a_name():
     owner = {(0, 0): "B Site", (1, 0): "B Site", (9, 0): "B Main"}
 
     def places_of(unique, *habits):
-        tells = [{"zone": zone, "counter": "Go.", "spots": [[x, 10, False]], "moved": []} for zone, x in habits]
+        tells = [{"zone": zone, "counter": "Go.", "answer": "Go.", "spots": [[x, 10, False]], "moved": []} for zone, x in habits]
         return [t["place"] for t in server.name_habits({"tells": tells}, owner, {}, unique)["tells"]]
 
     both = {1: "B Site (map bottom)", 2: "B Site (map top)"}

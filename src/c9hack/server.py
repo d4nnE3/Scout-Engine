@@ -22,8 +22,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import duckdb
 
-from c9hack import ai, signin, window
-from c9hack.analysis import board, board_test, library, places, record, report, risk_test, screen, suggest, tells, whatif
+from c9hack import ai, private, signin, window
+from c9hack.analysis import board, board_test, library, marks, places, record, report, risk_test, screen, suggest, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import rounds_for, spots
@@ -47,6 +47,8 @@ SIDES = {"attack": "attacker", "defense": "defender"}
 QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "imports"}  # what the page may ask
 AI_BUTTONS = {"/api/report": "ai_report", "/api/suggest": "suggest"}  # what a press may ask, by POST only
 IMPORTS = ("/api/import", "/api/forget")  # a coach's own match files, by POST only. Nothing leaves this computer
+MARKED = {"prep", "dashboard", "ai_report"}  # answers that follow the coach's own marks. They are laid on last, and never kept with the shared answers
+MINE = ("/api/mark", "/api/delete-mine")  # what a coach types, by POST only and in its body, so it is never in an address
 SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
 
 
@@ -176,9 +178,13 @@ class Answers:
             self.no_rounds(asked)
         return name_habits(found, self.owner.get(map_name, {}), self.maps["typed"].get(map_name, {}), self.maps["names"].get(map_name, {}), self.maps["places"].get(map_name, []))
 
-    def prep(self, asked: dict[str, str]) -> dict:
+    def called(self, tells: list[dict], mine: list[dict], map_name: str) -> list[dict]:
+        return marks.lay_on(tells, mine, self.zones.get(map_name, {})) if mine else tells
+
+    def prep(self, asked: dict[str, str], mine: list[dict] = ()) -> dict:
         """The habits, where the same team gets kills and dies on this map and side, and the sites it plants on when it attacks."""
         found, team = self.find_habits(asked), asked["team"]
+        found["tells"] = self.called(found["tells"], mine, asked["map"])
         planted = plants(self.ready(), team, asked["map"], self.area(asked["map"])) if asked["side"] == "attack" else None
         return {**found, "plants": planted, "heat": self.where([(*r, team) for r in rounds_for(self.ready(), team, asked["map"], side=asked["side"])], asked["map"])}
 
@@ -204,16 +210,19 @@ class Answers:
         _, us = self.about(found["team"])
         return {"map": found["map"], "earlier": found["earlier"], "ai": {"sends": sending(report.SYSTEM, report.SCHEMA, [report.message(facts, found["map"], asked["side"], us)]) if ai.ready() else None}}
 
-    def ai_report(self, asked: dict[str, str]) -> dict:
+    def ai_report(self, asked: dict[str, str], mine: list[dict] = ()) -> dict:
         """The three sections, written by AI. When it cannot, they come from our own rules, with the reason. The lock is let go before asking,
-        so the rest of the app still works meanwhile."""
+        so the rest of the app still works meanwhile. The coach's marks change the game plan afterwards, and are never sent."""
         with self.lock:
             found, facts, names = self.brief(asked)
             name, us = self.about(found["team"])
+            calls = {t["number"]: t["mark"] for t in self.called(found["tells"], mine, found["map"]) if t.get("mark")}
         sent = []
         written, why = self.with_ai(report.message(facts, found["map"], asked["side"], us), lambda words: ai.ask(report.SYSTEM, words, report.SCHEMA),
                                     lambda answer: report.check(answer, facts, names), sent)
-        return {"sections": report.finish(written or report.write(facts, asked["side"], us), facts, names, name), "by": "ai" if written else "app", "why": why,
+        said = written or report.write(facts, asked["side"], us, frozenset(n for n in calls if calls[n]["call"] == "skip"))
+        sections = report.finish(report.follow(said, facts, asked["side"], calls, by_ai=bool(written)) if calls else said, facts, names, name)
+        return {"sections": report.with_calls(sections, facts, calls) if calls else sections, "by": "ai" if written else "app", "why": why,
                 "sent": sending(report.SYSTEM, report.SCHEMA, sent) if sent else None}
 
     @staticmethod
@@ -362,9 +371,11 @@ class Answers:
                           asked.get("agent", ""), asked.get("ability", ""))
         return {"map": where[2], "options": can, **view(db, where, filters)}
 
-    def dashboard(self, asked: dict[str, str]) -> dict:
+    def dashboard(self, asked: dict[str, str], mine: list[dict] = ()) -> dict:
         """One number from each of the other pages, for the match-up chosen at the top."""
         found, facts, _ = self.brief(asked)
+        habits = self.called(found["tells"], mine, found["map"])
+        lead = marks.leading(habits) if mine else habits
         db, where = self.db, self.choice(asked)
         team, side, map_name = where
         results, ours = record.results(db, team), next((t for t in screen.choices(db) if t["us"]), None)
@@ -380,15 +391,15 @@ class Answers:
         empty, _ = self.set_up({k: asked.get(k, "") for k in ("team", "side", "map")}).answer([], board.PARTS[0])
         first = {f["part"]: {"n": f["n"], "of": f["of"]} for f in facts if f.get("kind") == "first"}
         try:
-            mine = self.find_habits({**asked, "team": ours["id"], "check": ""})["tells"] if ours and team not in OUR_TEAMS else []
+            our_habits = self.find_habits({**asked, "team": ours["id"], "check": ""})["tells"] if ours and team not in OUR_TEAMS else []
         except Problem:
-            mine = []  # we never played this side here
+            our_habits = []  # we never played this side here
         return {
             "map": map_name, "opponents": {"record": record.tally(results), "met": [{k: m[k] for k in ("won", "maps_won", "maps_lost")} for m in results if m["opponent"]["us"]]},
-            "prep": brief_habit(found["tells"]), "utility": zone and {"zone": zone, "place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
+            "prep": brief_habit(lead), "skipped": len(habits) - len(lead), "utility": zone and {"zone": zone, "place": self.maps["names"].get(map_name, {}).get(zone, f"Zone {zone}"), "n": len(busy[zone]), "of": casts["rounds"]},
             "operator": {"n": held["held"], "of": held["rounds"], "holder": dict(zip(("player", "agent"), min(holders, key=lambda h: (-holders[h], h)), strict=True)) | {"n": max(holders.values())} if holders else None},
             "whatif": {"n": empty["events"]["win"]["k"], "of": empty["events"]["win"]["n"], "theirs": empty["scope"] == "opponent"},
-            "report": first, "us": brief_habit(mine), "ours": ours and ours["name"]}
+            "report": first, "us": brief_habit(our_habits), "ours": ours and ours["name"]}
 
     def opponents(self, _: dict[str, str]) -> dict:
         db = self.ready()
@@ -432,7 +443,7 @@ def sending(system: str, schema: dict, messages: list[str], thinking: str = "MED
 
 def brief_habit(habits: list[dict]) -> dict | None:
     """The first habit of a list, for the Dashboard: the one to plan for, when there is one."""
-    return {k: habits[0][k] for k in ("number", "first", "agent", "action", "player", "place", "zone", "when", "basis", "earlier", "later", "verdict", "counter", "moved", "spots", "doubt")} if habits else None
+    return {k: habits[0][k] for k in ("number", "first", "agent", "action", "player", "place", "zone", "when", "basis", "earlier", "later", "verdict", "counter", "moved", "spots", "doubt")} | {"planned": marks.called(habits[0]) == "plan"} if habits else None
 
 
 def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
@@ -474,7 +485,7 @@ def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[in
         early = [[x, y] for x, y, later in tell["spots"] if not later]
         spoken = places.of_spots(owner, early)
         tell["place"] = tell["zone"] and (typed.get(tell["zone"]) or spoken)
-        tell["counter"] = elsewhere(tell["counter"], tell["zone"] and spoken, known)
+        tell["counter"], tell["answer"] = (elsewhere(tell[k], tell["zone"] and spoken, known) for k in ("counter", "answer"))
         for went in tell["moved"]:
             went["place"] = typed.get(went["zone"]) or places.of_spots(owner, went.pop("spots"))
         spots = [tell, *tell["moved"]]
@@ -523,6 +534,8 @@ def bad_file(error: Exception) -> Problem:
 
 
 def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHandler]:
+    kept = private.Private(answers.derived)
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             url = urlsplit(self.path)
@@ -540,8 +553,10 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 if question not in QUESTIONS:
                     raise Problem(HTTPStatus.NOT_FOUND, "bad choice", "There is nothing at this address.")
                 league = answers.of(asked.get("league", ""))
+                more = self.marks_for(question, league, asked)
                 with league.lock:
-                    return getattr(league, question)(asked)
+                    told = getattr(league, question)(asked, *more)
+                return told | {"marked": self.how_many()} if question == "imports" else told
 
             self.answer(url.query, found)
 
@@ -561,9 +576,60 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
             if url.path in IMPORTS:
                 return self.answer(url.query, lambda asked: self.take(asked, length) if url.path == "/api/import" else
                                    answers.bring(asked.get("league", ""), lambda league: imports.remove(answers.derived, league, asked.get("match", ""))))
+            if url.path in MINE:
+                return self.answer("", lambda _: self.mark(body) if url.path == "/api/mark" else self.delete_mine())
             if url.path not in AI_BUTTONS:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
-            self.answer(url.query, lambda asked: getattr(answers.of(asked.get("league", "")), AI_BUTTONS[url.path])(asked))
+
+            def press(asked: dict[str, str]) -> dict:
+                league, question = answers.of(asked.get("league", "")), AI_BUTTONS[url.path]
+                return getattr(league, question)(asked, *self.marks_for(question, league, asked))
+
+            self.answer(url.query, press)
+
+        def mine(self) -> dict:
+            """What this account, or this one demo session, has typed."""
+            try:
+                return kept.read(self.token(), self.who() or "")
+            except private.Damaged as damaged:
+                raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "bad file", "Your saved notes could not be read.", f"Move or delete this file, then reload the page:\n  {damaged}") from None
+
+        def marks_for(self, question: str, league: Answers, asked: dict[str, str]) -> list[list[dict]]:
+            """The marks an answer should follow, as one more argument, or nothing. Marks are about opponents, so never about our own team."""
+            if question not in MARKED or asked.get("team") in OUR_TEAMS:
+                return []
+            found = marks.here(self.mine()["marks"], without_mine(league.league).id, *(asked.get(k, "") for k in ("team", "side", "map")))
+            return [found] if found else []
+
+        def how_many(self) -> int | None:
+            """How many habits are marked, or None when the file cannot be read, so the page can still offer to delete it."""
+            try:
+                return len(self.mine()["marks"])
+            except Problem:
+                return None
+
+        def mark(self, body: bytes) -> dict:
+            """Keep the coach's call on one habit. A league and its copy with imported matches share their marks."""
+            try:
+                said = json.loads(body)
+                league = answers.of(said["league"] if isinstance(said["league"], str) else "?")
+                with league.lock:
+                    league.ready()
+                    cells = league.zones.get(said["map"], {})
+                if said["team"] in OUR_TEAMS or said["side"] not in SIDES or not cells:
+                    raise marks.Refused("This habit could not be read. Reload the page and try again.")
+                new = marks.made(said | {"league": without_mine(league.league).id}, cells)
+                self.mine()  # a damaged file is explained, never written over
+                kept.change(self.token(), self.who() or "", lambda was: was | {"marks": marks.put(was["marks"], new, cells)})
+            except marks.Refused as refused:
+                raise Problem(HTTPStatus.BAD_REQUEST, "refused", str(refused)) from None
+            except (ValueError, TypeError, KeyError, RecursionError):  # never quote what was sent
+                raise Problem(HTTPStatus.BAD_REQUEST, "refused", "This could not be read. Reload the page and try again.") from None
+            return {"mark": {k: new[k] for k in ("call", "note")} if new["call"] or new["note"] else None}
+
+        def delete_mine(self) -> dict:
+            kept.delete(self.token(), self.who() or "")
+            return {"marked": 0}
 
         def take(self, asked: dict[str, str], length: int) -> dict:
             """Save a match file as it comes in, then add it. The upload itself is always deleted."""
@@ -597,6 +663,7 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
         def sign(self, path: str, body: bytes) -> None:
             if path == "/sign-out":
                 gate.sign_out(self.token())
+                kept.leave(self.token())
                 return self.tell(HTTPStatus.OK, {}, signin.set_cookie("", self.server.server_port))
             try:
                 asked = json.loads(body or b"{}")
@@ -613,6 +680,7 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
             except signin.Damaged as damaged:
                 return self.tell(HTTPStatus.SERVICE_UNAVAILABLE, {"title": "The account file is damaged.", "damaged": str(damaged)})
             gate.sign_out(self.token())  # a new session replaces the old one
+            kept.leave(self.token())
             self.tell(HTTPStatus.OK, {}, signin.set_cookie(token, self.server.server_port))
 
         def ours(self) -> bool:
