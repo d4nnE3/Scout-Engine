@@ -135,3 +135,10 @@ def test_every_map_lists_its_sites():
 def test_a_counter_names_the_other_site_only_when_the_habits_own_site_is_known(place, said):
     known = [{"name": n, "area": n.split()[0]} for n in ("A Site", "B Site", "B Main", "Mid Top")]
     assert server.elsewhere("Or hit another site.", place, known) == said
+
+
+def test_both_plans_name_the_other_site():
+    known = [{"name": n, "area": n.split()[0]} for n in ("A Site", "B Site")]
+    tell = {"zone": 1, "counter": "x", "answer": "x", "plans": {"safe": "Hit another site.", "risky": "Flash in, or hit another site."}, "spots": [[10, 10, False]], "moved": []}
+    [named] = server.name_habits({"tells": [tell]}, {(0, 0): "A Site"}, {}, {}, known)["tells"]
+    assert named["plans"] == {"safe": "Hit B Site.", "risky": "Flash in, or hit B Site."}

@@ -6,7 +6,7 @@ import duckdb
 
 from c9hack.analysis import tells
 from c9hack.analysis.abilities import GROUP_OF
-from c9hack.analysis.library import counter
+from c9hack.analysis.library import counter, in_words
 from c9hack.analysis.tells import PARTS, Tell, player_has_left, wilson_low
 from c9hack.analysis.wording import COMMON, SIDE, WHEN, basis, nice, notes, player_name, subject
 from c9hack.config import OUR_TEAMS
@@ -159,7 +159,7 @@ def tell_card(db: duckdb.DuckDBPyConnection, tell: Tell, plan: tells.Split) -> d
     done = [r for r in rounds if r["did"]]
     words = {"ability": nice(h.action), "zone": f"Zone {h.zone}", "player": who or "", "when": WHEN[h.window]}
     moved = _moved(db, tell)
-    other, answer = other_agent(db, tell, plan), counter(h, SIDE[tell.split.side], words)
+    other, plans = other_agent(db, tell, plan), counter(h, SIDE[tell.split.side], words)
     return {
         "claim": subject(db, tell), "kind": h.kind, "action": nice(h.action),
         "group": "weapon" if weapon else GROUP_OF[h.action], "agent": None if h.kind == "team" or
@@ -174,7 +174,8 @@ def tell_card(db: duckdb.DuckDBPyConnection, tell: Tell, plan: tells.Split) -> d
         "later": {"rounds": tell.late_rounds, "of": tell.late_eligible, "matches": len(tell.split.late),
                   "from": f"{tell.split.cut:%b %d}"},
         "verdict": tell.verdict, "notes": notes(db, tell) + ([other] if other else []), "same_spot": same_spot(tell, rounds), "moved": moved,
-        "counter": _less_often(tell, moved) if tell.verdict == "faded" else answer, "answer": answer,  # the answer to it even when it faded, for a coach who plans for it anyway
+        "counter": _less_often(tell, moved) if tell.verdict == "faded" else in_words(plans),
+        "plans": None if tell.verdict == "faded" else plans, "answer": in_words(plans),  # the answer to it even when it faded, for a coach who plans for it anyway
         "lost": {"rounds": sum(not r["won"] for r in done), "of": len(done)},
         "evidence": rounds,
         "spots": [[*spot, r["part"] == "later"] for r in done if r["map"] == plan.map for spot in r["spots"]],

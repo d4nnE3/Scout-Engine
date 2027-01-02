@@ -3,7 +3,7 @@ import { bars, box, chip, face, h, howTo, look, of, plural, points, rail, title,
 import { heatBox } from "./heat.js";
 import { drawMap, smallMap } from "./map.js";
 import { call, noteOf, tag, yourCall } from "./marks.js";
-import { go, here, mapKit, namedFor, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
+import { advice, go, here, mapKit, screen, state, team, teamName, tellPlace, toggleWhen, wentPlace, when, zoneName } from "./state.js";
 import { boardOf } from "./whatif.js";
 
 const WINDOWS = [
@@ -133,6 +133,7 @@ function reading() {
     ["Later:", `the same count in ${plural(checked.matches, "newer match", "newer matches")} (${plural(checked.rounds, "round")}, from ${checked.from}).`],
     ["Held up:", "kept at least 7/10 of its earlier rate, and beat other teams."],
     ["Faded:", "we could test it, and it did not hold up."],
+    tells.some((t) => t.plans) && ["Safe and Risky:", "two ways to answer a habit. Safe waits, baits or goes elsewhere. Risky takes the space and the first fight. They are our ideas, not counted from matches."],
     tells.some((t) => t.any_map) && ["Any map:", "counts their matches on every map."],
     !team().us && ["Your call:", "open a habit to plan for it, skip it or add a note. It changes what leads here, on the Dashboard and in the Report's game plan, never a count."],
     league && ["A lead, not a promise:", `${league.held_up}/${league.tested} listed habits held up across the league.`]);
@@ -146,7 +147,7 @@ function row(tell) {
     chip(tell), face(tell.agent),
     h("div", {}, h("h3", {}, name(tell)), h("p", {}, setting(tell)), repeated(tell), warning(tell), tag(tell), noteOf(tell)),
     h("div", { class: "result" }, h("span", { class: "big" }, of(tell.earlier)), h("p", {}, tell.basis)),
-    tell.first && h("div", { class: "advice" }, h("b", {}, `${adviceLabel()}: `), namedFor(tell, tell.counter)));
+    tell.first && h("div", { class: "advice" }, h("span", { class: "label" }, adviceLabel()), advice(tell)));
 }
 
 /** One habit: what it is, whether it held up, and what to do about it. */
@@ -170,7 +171,7 @@ function one(tell) {
     h("div", { class: "halves" },
       half("Earlier", tell.earlier, "earlier", `${tell.basis}, seen in ${seenIn(tell)}`),
       half(`In ${later(tell)}`, tell.later, "later", tell.basis, result(tell))),
-    h("div", { class: "advice-box" }, h("p", { class: "label" }, adviceLabel()), h("p", { class: "advice" }, namedFor(tell, tell.counter)),
+    h("div", { class: "advice-box" }, h("p", { class: "label" }, adviceLabel()), h("p", { class: "advice" }, advice(tell)),
       tell.piece && !team().us && h("button", { type: "button", class: "clear", id: "try-it", onclick: () => go({ view: "whatif", tell: "", zone: "", ability: "", board: boardOf(tell.piece), when: tell.piece.part ? String(tell.piece.part) : "" }) }, "Try in What If?")),
     !team().us && yourCall(tell));
 }

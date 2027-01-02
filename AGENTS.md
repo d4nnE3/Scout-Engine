@@ -28,7 +28,8 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
    The owner took these out on Dec 29, 2026, so do not bring them back: deep, middle and forward on Operator with their marks on the map and the seen, not seen and gone bar under it, a map that stays in view while the page scrolls, counts under each Game plan line, and rounds won or first kills under Insights.
    Headings are one or two words. Keep other text short, and do not show the same thing on two pages: only Prep has a kill map. One topic in each box. Longer explanations go in "Guide", its own closed box at the end of the page (`dom.js`: `howTo`).
    Warnings about thin data stay beside the count they are about.
-11. A counter says exactly what to do: who does what, in which order, then what to do instead (`library/counters.toml`). Never only an idea, such as "plan a way around it".
+11. A counter has two plans, Safe and Risky, and each says exactly what to do: who does what, in which order (`library/counters.toml`). Never only an idea, such as "plan a way around it".
+    Safe waits, baits or goes elsewhere. Risky takes the space and the first fight. They are our opinion: never say one wins more, and never give one a number.
 
 ## Data facts (checked against series 2972936)
 - Files are zstd JSON Lines. Stream them; one match can be about 1 GB unpacked.

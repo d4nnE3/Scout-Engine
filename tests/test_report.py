@@ -274,10 +274,16 @@ def test_the_newest_matches_are_counted_on_their_own(season):
     assert [(f["part"], f["n"], f["of"]) for f in facts if f.get("kind") == "operator"] == [("earlier", 1, 15), ("others", 0, 7), ("later", 0, 12)]
 
 
-def test_advice_keeps_to_two_sentences():
-    long = "Expect Haunt early. Shoot it if it can be shot. If it finds you, move."
-    assert report._advice(long, False) == "Shoot it if it can be shot. If it finds you, move."
-    assert report._advice("Expect it. Go around.", True) == "How an opponent could answer it: Expect it. Go around."
+@pytest.mark.parametrize(("text", "fine"), [("Safe: Wait. Go around. Risky: Flash. Swing as a pair.", True), ("Safe: Wait. Go around. Hold. Risky: Flash.", False), ("Wait. Go around. Hold.", False)])
+def test_each_plan_may_have_two_sentences(text, fine):
+    said = {s: [{"label": "Plan for it", "text": text if s == "recommendation" else "They did it in {e1}.", "evidence": ["e1"]}] for s in report.SECTIONS}
+    assert (report.check(said, FACTS, NAMES) == []) is fine
+
+
+def test_on_our_own_page_the_plans_are_the_other_teams():
+    both = "Safe: Go around. Risky: Flash in as a pair."
+    assert report._advice(both, False) == both
+    assert report._advice(both, True) == f"What an opponent could do. {both}"
 
 
 def test_a_name_with_a_number_and_a_dated_doubt_cannot_put_a_number_in_the_words():

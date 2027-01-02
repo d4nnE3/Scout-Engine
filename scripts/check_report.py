@@ -103,7 +103,7 @@ def check(league: str, part: int) -> tuple[list, int, Counter, int]:
     counts, newest = recount(db)
     named = {n for (n,) in db.execute("SELECT DISTINCT player FROM round_players UNION SELECT DISTINCT name FROM teams").fetchall()}
     # Some players share a name with a word we use ("angle") or with a stand-in ("Player 1"). Finding those proves nothing.
-    ordinary = " ".join([*(r["text"] for r in rules_file()), *(f"Player {n}" for n in range(1, 10))])
+    ordinary = " ".join([*(r[plan] for r in rules_file() for plan in ("safe", "risky")), *(f"Player {n}" for n in range(1, 10))])
     named = {n for n in named if not re.search(rf"(?<!\w){re.escape(n)}(?!\w)", ordinary)}
     ours = {t for (t,) in db.execute("SELECT DISTINCT team_id FROM teams WHERE name IN (?, ?)", list(OUR_NAMES)).fetchall()}
     choices = sorted((team, map_name, side) for (map_name, side), teams in counts.items() for team in teams)

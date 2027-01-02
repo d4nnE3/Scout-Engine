@@ -15,8 +15,14 @@ const sum = (counted) => h("mark", { title: `${counted.about}: ${counted.count} 
 const text = (parts) => parts.map((p) => (typeof p === "string" ? p : [sum(p), p.basis && ` ${p.basis}`]));
 const chips = (verdicts) => [...new Map(verdicts.map((v) => VERDICT[v] ?? ["unsure", "Untested"])).entries()].map(([tone, words]) => h("span", { class: `verdict ${tone}` }, words));
 
+/** Our safe and risky plan on lines of their own. */
+const plans = (parts) => parts.map((p) => (typeof p !== "string" ? text([p]) : p.split(/(?=\b(?:Safe|Risky): )/).map((words) => {
+  const [, plan, rest] = words.match(/^((?:Safe|Risky):)(.*)$/s) ?? [];
+  return plan ? h("span", { class: "plan" }, h("b", {}, plan), rest) : words;
+})));
+
 /** An insight without a count in its words gets its counts under it. A game plan is what to do, and its counts are in the boxes above it. */
-const item = (b, name) => h("li", {}, h("h3", {}, b.label, " ", chips(b.verdicts), b.planned && h("span", { class: "my-call" }, "Your plan")), h("p", {}, text(b.parts)),
+const item = (b, name) => h("li", {}, h("h3", {}, b.label, " ", chips(b.verdicts), b.planned && h("span", { class: "my-call" }, "Your plan")), h("p", {}, name === "recommendation" ? plans(b.parts) : text(b.parts)),
   b.care?.map((words) => h("p", { class: "doubt" }, words)), b.notes?.map((words) => h("p", { class: "my-note" }, h("b", {}, "Your note: "), words)),
   name !== "recommendation" && b.parts.every((p) => typeof p === "string") && h("p", { class: "rests" }, rests(b.rests_on)));
 

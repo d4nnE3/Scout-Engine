@@ -1,5 +1,6 @@
 # Counters: what to do against each type of habit. Written by us, not found in the data. Edit freely.
-# Write a play, not an idea: who does what, in which order, then what to do instead. Two sentences at most, and no numbers.
+# Every rule has two plans, and each is a whole play: who does what, in which order. Two sentences at most, and no numbers.
+# `safe` waits, baits or goes elsewhere. `risky` takes the space and the first fight. It is our opinion: never say one wins more.
 # The first rule that fits is used, so keep specific rules above general ones.
 # A rule can ask for: action (ability or weapon), group (see analysis/abilities.py), window, kind (map, team, player),
 # and side. `side` is the side the team with the habit is on: when it is "attack", the reader is defending.
@@ -11,89 +12,107 @@
 [[rule]]
 action = ["alarmbot"]
 side = ["defense"]
-text = "Send a drone or one player first to wake the Alarmbot, and shoot it before the rest follow. Or hit another site."
+safe = "Send a drone ahead to wake the Alarmbot and shoot it from range. If it stays up, hit another site."
+risky = "Send one player in to wake the Alarmbot, with a second right behind to shoot it and trade, then run in together."
 
 [[rule]]
 action = ["turret"]
 side = ["defense"]
-text = "Shoot the Turret from range, then flash and swing in as a pair before they can react. Or hit another site."
+safe = "Shoot the Turret from range, then back off and hit another site."
+risky = "Shoot the Turret from range, then flash and swing in as a pair before they can react."
 
 [[rule]]
 action = ["turret"]
 side = ["attack"]
-text = "Shoot the Turret from range, then move to a new angle before they swing. Do not rotate until you hear or see players too."
+safe = "Shoot the Turret from range, then fall back to a new angle. Do not rotate until you hear or see players too."
+risky = "Shoot the Turret from range, then swing out as a pair behind a flash, before they can use what it saw."
 
 [[rule]]
 action = ["nanoswarm"]
 side = ["defense"]
 window = ["setup"]
-text = "Send one player in to find and shoot the Nanoswarm while the rest wait outside. If it goes off, back out, let it burn, then run in together."
+safe = "Wait outside until the Nanoswarm goes off, let it burn, then run in together. Or hit another site."
+risky = "Send one player in to find and shoot the Nanoswarm, with a second right behind to trade, then flash and run in together."
 
 [[rule]]
 action = ["nanoswarm"]
 side = ["defense"]
-text = "Back out as soon as the Nanoswarm goes off, let it burn, then flash and run in together. After a plant, watch the spike from outside its reach."
+safe = "Back out as soon as the Nanoswarm goes off, and let it burn before you run in together. After a plant, watch the spike from outside its reach."
+risky = "Bait the Nanoswarm with one player, then flash and swing in as a pair the moment it ends."
 
 [[rule]]
 action = ["nanoswarm"]
 side = ["attack"]
-text = "Shoot the Nanoswarm before anyone touches the spike, with one player looking and the rest covering. If it goes off, step out, let it burn, then smoke the spike and defuse."
+safe = "Hold outside until the Nanoswarm has burned out, then smoke the spike and defuse with a teammate covering."
+risky = "Send one player in to find and shoot the Nanoswarm while a teammate swings wide to cover, then defuse straight away."
 
 [[rule]]
 action = ["trapwire"]
 side = ["defense"]
-text = "Walk, find the Trapwire and shoot it before anyone runs through. If you cannot see it, send a drone first, or hit another site."
+safe = "Send a drone first to find the Trapwire, and shoot it from range. If you cannot see it, hit another site."
+risky = "Walk in as a pair, one shooting the Trapwire while the other covers, then flash and run in together."
 
 [[rule]]
 action = ["trapwire"]
 side = ["attack"]
-text = "Walk when you flank, and shoot the Trapwire before you cross. If you set it off, back up to a teammate instead of pushing on."
+safe = "Stay off the flank and hold a crossfire with a teammate. If you must go, walk, and shoot the Trapwire before you cross."
+risky = "Walk the flank as a pair, shoot the Trapwire, then push on quickly before they can turn around."
 
 [[rule]]
 action = ["spycam"]
-text = "Shoot the Spycam as soon as you see it, then change your spot. They will play for where it last saw you."
+safe = "Shoot the Spycam as soon as you see it, then fall back to a new spot they have not seen."
+risky = "Let the Spycam see you, then move one step over and swing as a pair when they come for your old spot."
 
 [[rule]]
 action = ["trademark"]
-text = "Shoot Trademark before you walk past it, because it slows whoever sets it off. If you cannot reach it, cross as a pair behind a flash."
+safe = "Shoot Trademark from range before anyone walks past it. If you cannot reach it, take another way around."
+risky = "Flash, then cross Trademark as a pair, with the second player ready to trade when it slows the first."
 
 [[rule]]
 action = ["shear"]
 side = ["attack"]
-text = "Do not flank through here alone, because a wall comes up behind whoever crosses. Cross as a pair, shoulder to shoulder, or hold the site instead."
+safe = "Do not flank through here, because a wall comes up behind whoever crosses. Hold the site with a teammate instead."
+risky = "Flank as a pair, shoulder to shoulder, so the wall cannot cut the first player off."
 
 [[rule]]
 action = ["shear"]
-text = "Cross as a pair, shoulder to shoulder, so the wall cannot cut the first player off. Or hit another site."
+safe = "Stay out of this way in, because a wall comes up behind whoever crosses. Hit another site."
+risky = "Flash and cross as a pair, shoulder to shoulder, so the wall cannot cut the first player off."
 
 [[rule]]
 action = ["razorvine"]
 side = ["attack"]
-text = "Stop moving when Razorvine goes off, because it hurts you as you move, and hold your angle until it ends. Flank as a pair, with the second player far enough back to stay out of it."
+safe = "Stay off the flank and hold your angle. If Razorvine goes off, stop moving until it ends, because it hurts you as you move."
+risky = "Flank as a pair, with the second player far enough back to stay out of Razorvine and trade."
 
 [[rule]]
 action = ["razorvine"]
-text = "Send one player ahead and keep the rest back until Razorvine goes off. Let it end, then flash and run in together, or hit another site."
+safe = "Keep everyone back until Razorvine ends, or hit another site."
+risky = "Send one player ahead to set off Razorvine, let it end, then flash and run in together."
 
 [[rule]]
 action = ["cyber-cage"]
 side = ["attack"]
-text = "Back up when Cyber cage goes up and hold its edge from a new angle. Push out only as a pair, behind a flash."
+safe = "Back up when Cyber cage goes up, and hold its edge from a new angle with a teammate."
+risky = "Flash through the Cyber cage and push out as a pair, one looking left and one looking right."
 
 [[rule]]
 action = ["cyber-cage"]
-text = "Flash through the Cyber cage, then cross it as a pair, one looking left and one looking right. Or hit another site."
+safe = "Wait behind cover until the Cyber cage drops, or hit another site."
+risky = "Flash through the Cyber cage, then cross it as a pair, one looking left and one looking right."
 
 # These fit any other device, so they do not say it can be seen or broken.
 
 [[rule]]
 group = ["placeable"]
 side = ["attack"]
-text = "Do not flank here alone: go as a pair, with the second player ready to trade. Otherwise stay and hold a crossfire on the site."
+safe = "Do not flank here. Stay and hold a crossfire on the site with a teammate."
+risky = "Flank as a pair, with the second player a few steps back and ready to trade."
 
 [[rule]]
 group = ["placeable"]
-text = "Send one player in behind a flash, with a second right behind to trade, and hold the rest back until {ability} is used. Or hit another site."
+safe = "Wait outside until {ability} is used, then run in together. Or hit another site."
+risky = "Send one player in behind a flash, with a second right behind to trade, and bring the rest as soon as {ability} is used."
 
 # Weapons
 
@@ -101,25 +120,30 @@ text = "Send one player in behind a flash, with a second right behind to trade, 
 action = ["operator"]
 kind = ["map"]
 side = ["attack"]
-text = "Smoke the long angle here and hold from a close corner. If you must peek, show a shoulder to draw the shot, then swing as a pair before the next one."
+safe = "Smoke the long angle here and hold from a close corner, with a teammate watching the same way in."
+risky = "Show a shoulder to draw the Operator's shot, then swing as a pair before the next one."
 
 [[rule]]
 action = ["operator"]
 kind = ["map"]
-text = "Show a shoulder to draw the Operator's shot, then swing as a pair before the next one. Or smoke this angle and cross behind it."
+safe = "Smoke this angle and cross behind it, or hit another site."
+risky = "Show a shoulder to draw the Operator's shot, then swing as a pair before the next one."
 
 [[rule]]
 action = ["operator"]
 side = ["attack"]
-text = "Hold close corners and smoke the long angles. After you are seen, fall back and set up a crossfire, so the Operator has to come to you."
+safe = "Smoke the long angles and hold close corners. After you are seen, fall back to a crossfire, so the Operator has to come to you."
+risky = "Show a shoulder to draw the Operator's shot, then swing as a pair before the next one."
 
 [[rule]]
 action = ["operator"]
-text = "Smoke the long angle, then close in as a pair from different sides. With no smoke, show a shoulder to draw the shot and swing before the next one."
+safe = "Smoke the long angles and stay behind cover until you are close. Cross only behind a smoke."
+risky = "Show a shoulder to draw the Operator's shot, then close in as a pair from different sides before the next one."
 
 [[rule]]
 action = ["odin"]
-text = "Flash, then fight the Odin up close as a pair. Stay off thin walls and out of smokes, because it shoots through them."
+safe = "Stay off thin walls and out of smokes, because the Odin shoots through them. Fall back and hold a close corner with a teammate."
+risky = "Flash, then fight the Odin up close as a pair, from different sides."
 
 # Smokes and walls
 
@@ -127,34 +151,40 @@ text = "Flash, then fight the Odin up close as a pair. Stay off thin walls and o
 action = ["toxic-screen"]
 window = ["setup"]
 side = ["defense"]
-text = "Flash over the wall, then run through it as a pair, one looking left and one looking right. Or fake here until Viper drops it to save fuel, then hit another site."
+safe = "Fake here until Viper drops the wall to save fuel, then hit another site."
+risky = "Flash over the wall, then run through it as a pair, one looking left and one looking right."
 
 [[rule]]
 action = ["toxic-screen"]
 window = ["setup"]
 side = ["attack"]
-text = "Hold the wall from two angles, one close and one far, and throw a molly at its edge when you hear steps. Do not stand in it, because it eats your health."
+safe = "Hold the wall from two angles, one close and one far, and throw a molly at its edge when you hear steps."
+risky = "Flash over the wall, then push through it as a pair before they start. Do not stop in it, because it eats your health."
 
 [[rule]]
 action = ["blaze"]
 side = ["defense"]
-text = "Do not run through Blaze, because it burns. Wait behind cover until it fades, then flash and swing both sides together."
+safe = "Wait behind cover until Blaze fades, because it burns, then run in together. Or hit another site."
+risky = "Flash over Blaze, then swing both of its sides as a pair as soon as it fades."
 
 [[rule]]
 action = ["blaze"]
 side = ["attack"]
-text = "Fall back to an angle Blaze does not cover, and pre-aim its edge with a teammate. Be ready for a flash over it."
+safe = "Fall back to an angle Blaze does not cover, and pre-aim its edge with a teammate."
+risky = "Flash over Blaze first, then swing its edge as a pair before they come around it."
 
 # Cove can get a shield that stops bullets, so never say to shoot through it.
 
 [[rule]]
 action = ["cove"]
 side = ["attack"]
-text = "Fall back to an angle Cove does not cover, and crossfire its edge with a teammate. Do not shoot into it, because its shield can stop bullets."
+safe = "Fall back to an angle Cove does not cover, and crossfire its edge with a teammate. Do not shoot into it, because its shield can stop bullets."
+risky = "Flash past Cove, then swing both of its sides as a pair before they come out."
 
 [[rule]]
 action = ["cove"]
-text = "Wait behind cover until Cove fades, then flash and run in together. Do not count on shooting through it, because its shield can stop bullets."
+safe = "Wait behind cover until Cove fades, then run in together. Do not count on shooting through it, because its shield can stop bullets."
+risky = "Flash past Cove, then push it as a pair, one going left and one going right."
 
 # The other walls. Blaze and an early Toxic screen have rules of their own above.
 
@@ -162,32 +192,38 @@ text = "Wait behind cover until Cove fades, then flash and run in together. Do n
 action = ["toxic-screen", "high-tide", "fast-lane"]
 window = ["40s+"]
 side = ["attack"]
-text = "Before a plant, fall back and crossfire the wall's edges. After one, flash over the wall and retake as a pair: one defuses, one covers."
+safe = "Fall back and crossfire the wall's edges. If the spike is down, wait for a teammate and retake together."
+risky = "Flash over the wall and push through it as a pair. If the spike is down, one defuses while the other covers."
 
 [[rule]]
 action = ["toxic-screen", "high-tide", "fast-lane"]
 window = ["40s+"]
-text = "Before a plant, wait for the wall to drop, then flash and run in together. After one, shoot through the wall at the spike when you hear a defuse."
+safe = "Wait behind cover for the wall to drop, then run in together. After a plant, shoot through the wall at the spike when you hear a defuse."
+risky = "Flash over the wall and push through it as a pair, one going left and one going right. After a plant, push the same way when you hear a defuse."
 
 [[rule]]
 action = ["toxic-screen", "high-tide", "fast-lane"]
 side = ["attack"]
-text = "Fall back to an angle the wall does not cover, and crossfire its edges with a teammate. Throw a molly at the edge when you hear steps."
+safe = "Fall back to an angle the wall does not cover, and crossfire its edges with a teammate. Throw a molly at the edge when you hear steps."
+risky = "Flash over the wall, then push through it as a pair before they come out."
 
 [[rule]]
 action = ["toxic-screen", "high-tide", "fast-lane"]
-text = "Flash over the wall and push through it as a pair, one going left and one going right. With no flash, wait behind cover until it drops, or hit another site."
+safe = "Wait behind cover until the wall drops, or hit another site."
+risky = "Flash over the wall and push through it as a pair, one going left and one going right."
 
 [[rule]]
 group = ["smoke"]
 window = ["setup"]
 side = ["attack"]
-text = "Hold the smoke from two angles, one close and one far, so nobody comes out for free. Throw a molly or a slow at its edge when you hear steps."
+safe = "Hold the smoke from two angles, one close and one far. Throw a molly or a slow at its edge when you hear steps."
+risky = "Flash through the smoke, then push it as a pair before they come out."
 
 [[rule]]
 group = ["smoke"]
 window = ["setup"]
-text = "Flash through the smoke, then push it as a pair, one going left and one going right. With no flash, wait for it to fade, or hit another site."
+safe = "Wait for the smoke to fade, or hit another site."
+risky = "Flash through the smoke, then push it as a pair, one going left and one going right."
 
 # After 40 seconds the spike may be down, so these rules cover both.
 
@@ -195,105 +231,126 @@ text = "Flash through the smoke, then push it as a pair, one going left and one 
 group = ["smoke"]
 window = ["40s+"]
 side = ["attack"]
-text = "Before a plant, fall back and crossfire the smoke's edge. After one, flash through the smoke and retake as a pair: one defuses, one covers."
+safe = "Fall back and crossfire the smoke's edge. If the spike is down, wait for a teammate and retake together."
+risky = "Flash through the smoke and push it as a pair. If the spike is down, one defuses while the other covers."
 
 [[rule]]
 group = ["smoke"]
 window = ["40s+"]
-text = "Before a plant, wait for the smoke to fade, then flash and run in together. After one, shoot through the smoke at the spike when you hear a defuse."
+safe = "Wait for the smoke to fade, then run in together. After a plant, shoot through the smoke at the spike when you hear a defuse."
+risky = "Flash through the smoke and push it as a pair, one going left and one going right. After a plant, push the same way when you hear a defuse."
 
 [[rule]]
 group = ["smoke"]
 side = ["attack"]
-text = "Fall back to an angle the smoke does not cover, and crossfire its edge with a teammate. Throw a molly at the edge when you hear steps."
+safe = "Fall back to an angle the smoke does not cover, and crossfire its edge with a teammate. Throw a molly at the edge when you hear steps."
+risky = "Flash through the smoke, then push it as a pair before they come out."
 
 [[rule]]
 group = ["smoke"]
-text = "Flash through the smoke and push it as a pair, one going left and one going right. With no flash, wait behind cover until it fades, or hit another site."
+safe = "Wait behind cover until the smoke fades, or hit another site."
+risky = "Flash through the smoke and push it as a pair, one going left and one going right."
 
 # Recon: every one of these can be shot.
 
 [[rule]]
 group = ["recon"]
 window = ["setup"]
-text = "Put one player on shooting {ability} as it comes in, and keep the rest out of its sight. Start the round one step back from your usual spots."
+safe = "Start the round one step back from your usual spots, out of sight of {ability}, and have one player shoot it as it comes in."
+risky = "Have one player shoot {ability} as it comes in, then flash and take the space in front of it as a pair."
 
 [[rule]]
 group = ["recon"]
 window = ["40s+"]
-text = "Shoot {ability} as it comes in. If it finds you, move to a new angle straight away and pre-aim where they will swing from."
+safe = "Shoot {ability} as it comes in. If it finds you, move to a new angle straight away and hold it with a teammate."
+risky = "Shoot {ability} as it comes in, then swing as a pair behind a flash, before they can follow it."
 
 [[rule]]
 group = ["recon"]
 side = ["attack"]
-text = "Shoot {ability} as it comes in, then flash back at the push behind it. If it finds you, fall back to a teammate and crossfire the entrance."
+safe = "Shoot {ability} as it comes in. If it finds you, fall back to a teammate and crossfire the entrance."
+risky = "Shoot {ability} as it comes in, then flash and swing at the push behind it as a pair."
 
 [[rule]]
 group = ["recon"]
-text = "Put one player on shooting {ability}, and keep the rest behind cover. As soon as it is gone, flash and take the space as a pair."
+safe = "Put one player on shooting {ability}, and keep the rest behind cover until it is gone. If it finds you, back off and start again."
+risky = "Put one player on shooting {ability}. As soon as it is gone, flash and take the space as a pair."
 
 # Abilities that slow or block
 
 [[rule]]
 action = ["barrier-orb"]
 side = ["attack"]
-text = "Shoot out one segment together as the wall goes up, and hold the gap. Stay in pairs on the same side of it, so nobody is cut off."
+safe = "Leave the wall up and hold both of its ends, in pairs on the same side of it, so nobody is cut off."
+risky = "Shoot out one segment together as the wall goes up, then flash and swing through the gap as a pair."
 
 [[rule]]
 action = ["barrier-orb"]
-text = "Shoot out one segment together, then flash through the gap and run in. Or leave the wall standing and hit another site."
+safe = "Leave the wall standing and hit another site."
+risky = "Shoot out one segment together, then flash through the gap and run in."
 
 [[rule]]
 group = ["stall"]
 window = ["setup"]
 side = ["attack"]
-text = "Start one step back, out of reach of {ability}. As soon as it ends, flash and take your spot back as a pair."
+safe = "Start one step back, out of reach of {ability}, and hold from there with a teammate."
+risky = "Start one step back. As soon as {ability} ends, flash and take your spot back as a pair."
 
 [[rule]]
 group = ["stall"]
 window = ["setup"]
-text = "Hold outside until {ability} ends, then flash and run in together. Or use the time to hit another site."
+safe = "Hold outside until {ability} ends, or use the time to hit another site."
+risky = "Wait right at the edge of {ability}, then flash and run in together the moment it ends."
 
 [[rule]]
 group = ["stall"]
 window = ["40s+"]
 side = ["attack"]
-text = "Tap the spike to bait {ability}, step out, then defuse behind a smoke once it ends. Start the retake early enough to wait it out."
+safe = "Start the retake together and wait {ability} out. Then smoke the spike and defuse with a teammate covering."
+risky = "Tap the spike to bait {ability}, step out, then flash and go back to the defuse as a pair."
 
 [[rule]]
 group = ["stall"]
 window = ["40s+"]
-text = "Before a plant, fake the entry to bait {ability}, back off, then run in once it ends. After one, hold the spike from two separate spots, so it cannot catch both."
+safe = "Stay out until {ability} ends, then run in together. After a plant, hold the spike from two separate spots, so it cannot catch both."
+risky = "Fake the entry to bait {ability}, back off, then flash and run in together as soon as it ends."
 
 [[rule]]
 group = ["stall"]
 side = ["attack"]
-text = "Fall back to a teammate when {ability} comes in, and crossfire the way out of it. Once it ends, flash and retake the spot as a pair."
+safe = "Fall back to a teammate when {ability} comes in, and crossfire the way out of it."
+risky = "Step back from {ability}, then flash and retake the spot as a pair the moment it ends."
 
 [[rule]]
 group = ["stall"]
-text = "Fake the entry to bait {ability}, back off until it ends, then flash and run in together. Or hit another site as soon as you see it used."
+safe = "Hit another site as soon as you see {ability} used."
+risky = "Fake the entry to bait {ability}, back off until it ends, then flash and run in together."
 
 # Flashes
 
 [[rule]]
 action = ["leer", "dizzy"]
-text = "Shoot {ability} as soon as it shows, or step behind cover until it is gone. Then swing back as a pair before they can push up."
+safe = "Step behind cover until {ability} is gone, and hold from there with a teammate."
+risky = "Shoot {ability} as soon as it shows, then swing as a pair before they can push up."
 
 [[rule]]
 action = ["paranoia"]
-text = "Step sideways out of Paranoia's line, because it goes through walls. If it hits you, back up behind a teammate and let them take the first fight."
+safe = "Step sideways out of Paranoia's line, because it goes through walls. If it hits you, back up behind a teammate."
+risky = "Step sideways out of Paranoia's line, then swing back as a pair before they can follow it."
 
 [[rule]]
 group = ["flash"]
 window = ["setup"]
-text = "Start the round behind cover and look away until {ability} is over. Then swing as a pair and take the first fight on your terms."
+safe = "Start the round behind cover, look away until {ability} is over, and let them come to you."
+risky = "Start behind cover and look away. The moment {ability} is over, swing as a pair and take the first fight."
 
 [[rule]]
 group = ["flash"]
 side = ["attack"]
-text = "Look away and step behind cover as {ability} comes out, then swing back as a pair the moment it ends. Hold with a second player who sees the same entrance from another angle."
+safe = "Look away and fall back behind cover as {ability} comes out. Hold the entrance with a teammate who sees it from another angle."
+risky = "Look away as {ability} comes out, then swing back as a pair the moment it ends."
 
 [[rule]]
 group = ["flash"]
-text = "Look away and step behind cover as {ability} comes out, then swing as a pair the moment it ends. Throw your own flash first, so they cannot hold the angle."
+safe = "Look away and stay behind cover until {ability} ends, then move up together."
+risky = "Throw your own flash first, so they cannot hold the angle, then swing as a pair."

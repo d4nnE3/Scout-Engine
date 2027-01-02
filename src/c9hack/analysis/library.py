@@ -10,6 +10,7 @@ from c9hack.analysis.tells import Habit
 from c9hack.analysis.zones import CELL_CM, Zones
 
 ASKS = {"action", "group", "window", "kind", "side"}
+PLANS = ("safe", "risky")
 WORDS = {"ability", "zone", "player", "when"}
 OUR_NAMES = ("Cloud9 GC", "Cloud9")
 FOLDER = Path(__file__).parents[1] / "library"
@@ -20,23 +21,28 @@ def rules() -> list[dict]:
     """Checked when read, so a typing mistake is named instead of breaking a screen later."""
     found = tomllib.loads((FOLDER / "counters.toml").read_text(encoding="utf-8")).get("rule", [])
     for number, rule in enumerate(found, 1):
-        if wrong := set(rule) - ASKS - {"text"}:
+        if wrong := set(rule) - ASKS - set(PLANS):
             raise ValueError(f"counters.toml, rule {number}: unknown word {sorted(wrong)[0]!r}")
-        if "text" not in rule:
-            raise ValueError(f"counters.toml, rule {number}: it has no text")
-        if wrong := {name for _, name, _, _ in Formatter().parse(rule["text"]) if name is not None} - WORDS:
+        if missing := [plan for plan in PLANS if plan not in rule]:
+            raise ValueError(f"counters.toml, rule {number}: it has no {missing[0]} plan")
+        if wrong := {name for plan in PLANS for _, name, _, _ in Formatter().parse(rule[plan]) if name is not None} - WORDS:
             raise ValueError(f"counters.toml, rule {number}: unknown word in braces {sorted(wrong)[0]!r}")
     return found
 
 
-def counter(habit: Habit, side: str, words: dict[str, str]) -> str:
-    """The first rule that fits this habit, with its words filled in. `side` is the side of the team that has it."""
+def counter(habit: Habit, side: str, words: dict[str, str]) -> dict[str, str]:
+    """A safe and a risky plan from the first rule that fits this habit, with its words filled in. `side` is the side of the team that has it."""
     facts = {"action": habit.action, "group": GROUP_OF.get(habit.action), "window": habit.window, "kind": habit.kind,
              "side": side}
     for rule in rules():
-        if all(facts[name] in wanted for name, wanted in rule.items() if name != "text"):
-            return rule["text"].format(**words)
+        if all(facts[name] in wanted for name, wanted in rule.items() if name not in PLANS):
+            return {plan: rule[plan].format(**words) for plan in PLANS}
     raise LookupError(f"No counter fits {habit}. Add a rule to {FOLDER / 'counters.toml'}")
+
+
+def in_words(plans: dict[str, str]) -> str:
+    """Both plans in one text, for the report."""
+    return f"Safe: {plans['safe']} Risky: {plans['risky']}"
 
 
 def zone_names(zones: Zones) -> dict[str, dict[int, str]]:

@@ -42,6 +42,17 @@ def test_a_faded_habit_says_where_it_went_with_counts():
     # The spots are where those later casts came from, so the page can name the place.
     assert card["moved"] == [{"zone": 2, "rounds": 7, "of": 10, "spots": [[1510, 10]] * 7}]
     assert card["counter"] == "Do not plan for this spot. It came from Zone 1 in 0/10 newer rounds, Zone 2 in 7/10."
+    assert card["plans"] is None and card["answer"].startswith("Safe: ")  # the answer stays for a coach who plans for it anyway
+
+
+def test_every_counter_is_two_short_plans_that_differ_in_who_takes_the_fight():
+    for number, rule in enumerate(library.rules(), 1):
+        safe, risky = rule["safe"], rule["risky"]
+        for words in (safe, risky):
+            assert words.endswith(".") and words.count(". ") <= 1 and len(words) <= 170, (number, words)
+            assert not any(c.isdigit() for c in words) and not any(w in words.lower() for w in ("always", "best", "wins more", "safer")), (number, words)
+        assert not any(w in safe.lower() for w in ("flash over", "flash through", "swing", "as a pair")), (number, safe)
+        assert any(w in risky.lower() for w in ("as a pair", "together", "with a second", "second player", "defuse", "gap")), (number, risky)
 
 
 def test_lost_rounds_count_only_rounds_where_it_happened():
@@ -130,7 +141,7 @@ def test_any_map_habits_say_when_they_include_this_map():
 def test_no_advice_to_break_a_device_that_may_not_be_breakable(action):
     for side in ("attack", "defense"):
         for window in ("setup", "0-20s", "40s+"):
-            text = library.counter(Habit("map", "x", action, 1, window, ""), side, {"ability": "A", "when": "B"})
+            text = library.in_words(library.counter(Habit("map", "x", action, 1, window, ""), side, {"ability": "A", "when": "B"}))
             assert not any(word in text.lower() for word in ("clear", "break", "look for", "shoot"))
 
 
@@ -165,10 +176,10 @@ def test_every_habit_has_a_counter_with_no_blanks(action):
     for kind in ("map", "player", "team"):
         for window in ("setup", "0-20s", "40s+", "start"):
             for side in ("attack", "defense"):
-                text = library.counter(Habit(kind, "x", action, 1, window, ""), side, words)
+                text = library.in_words(library.counter(Habit(kind, "x", action, 1, window, ""), side, words))
                 assert text and "{" not in text and "landed" not in text and "bought" not in text
                 if side == "attack":  # they attack, so the reader is not the one going in
-                    assert not any(w in text for w in ("arrive, ", "commits", "draw it out", "Go before", "go in"))
+                    assert not any(w in text for w in ("arrive, ", "commits", "draw it out", "Go before", "go in", "another site"))
                 if window == "setup":
                     assert "draw it out" not in text and "Go before" not in text
 

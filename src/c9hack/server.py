@@ -461,7 +461,7 @@ def sending(system: str, schema: dict, messages: list[str], thinking: str = "MED
 
 def brief_habit(habits: list[dict]) -> dict | None:
     """The first habit of a list, for the Dashboard: the one to plan for, when there is one."""
-    return {k: habits[0][k] for k in ("number", "first", "agent", "action", "player", "place", "zone", "when", "basis", "earlier", "later", "verdict", "counter", "moved", "spots", "doubt")} | {"planned": marks.called(habits[0]) == "plan"} if habits else None
+    return {k: habits[0][k] for k in ("number", "first", "agent", "action", "player", "place", "zone", "when", "basis", "earlier", "later", "verdict", "counter", "plans", "moved", "spots", "doubt")} | {"planned": marks.called(habits[0]) == "plan"} if habits else None
 
 
 def drawing(db: duckdb.DuckDBPyConnection, zones: Zones) -> tuple[dict, dict]:
@@ -504,6 +504,7 @@ def name_habits(found: dict, owner: dict, typed: dict[int, str], unique: dict[in
         spoken = places.of_spots(owner, early)
         tell["place"] = tell["zone"] and (typed.get(tell["zone"]) or spoken)
         tell["counter"], tell["answer"] = (elsewhere(tell[k], tell["zone"] and spoken, known) for k in ("counter", "answer"))
+        tell["plans"] = tell.get("plans") and {k: elsewhere(words, tell["zone"] and spoken, known) for k, words in tell["plans"].items()}
         for went in tell["moved"]:
             went["place"] = typed.get(went["zone"]) or places.of_spots(owner, went.pop("spots"))
         spots = [tell, *tell["moved"]]

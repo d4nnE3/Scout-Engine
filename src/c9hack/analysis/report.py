@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import duckdb
 
 from c9hack.analysis.kills import RAW
-from c9hack.analysis.library import counter
+from c9hack.analysis.library import counter, in_words
 from c9hack.analysis.screen import FIRST_RATE
 from c9hack.analysis.tells import ENOUGH_ROUNDS, wilson_low
 
@@ -26,6 +26,7 @@ OFTEN = 5, 1 / 4  # first deaths at one place, and their share of all, before we
 RANK = {"held up": 0, None: 1, "faded": 2}  # anything else has not been tested, and comes last
 OPPONENT = "Opponent"  # stands in for the team's name, as "Player 1" does for a player's
 
+PLAN = re.compile(r"(?=\b(?:Safe|Risky): )")  # where a safe or a risky plan starts. Each has one or two sentences of its own
 TOKEN = re.compile(r"\{(e\d+)\}")
 NUMBER = (r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
           r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)")
@@ -253,11 +254,8 @@ def _reading(h: dict, they: str, their: str) -> str:
 
 
 def _advice(words: str, us: bool) -> str:
-    """A counter in one or two sentences. A first sentence that only says to expect it goes, because the label already does."""
-    sentences = re.split(r"(?<=[.!?]) ", words)
-    if len(sentences) > 2 and re.match(r"(Expect|Plan for) ", sentences[0]):
-        words = " ".join(sentences[1:])
-    return f"How an opponent could answer it: {words}" if us else words
+    """A counter's safe and risky plan. On our own page they are the other team's."""
+    return f"What an opponent could do. {words}" if us else words
 
 
 def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dict, side: str, us: bool, skipped: frozenset[int] = frozenset()) -> list[dict]:
@@ -274,7 +272,7 @@ def _what_to_try(held: list, faded: list, unsure: list, kinds: dict, versus: dic
     for h in [h for h in held if h not in sound][:max(3 - len(sound), 0)]:
         out.append(_look_first(h, kinds, h in rare, us))
     if versus["operator"] > 0 and not gun:
-        advice = counter(SimpleNamespace(action="operator", window="start", kind="team"), side, {})
+        advice = in_words(counter(SimpleNamespace(action="operator", window="start", kind="team"), side, {}))
         lately, usual = kinds["operator"].get("later"), kinds["operator"]["others"]
         if lately and lately["n"] * usual["of"] <= usual["n"] * lately["of"]:  # no longer above other teams, so not yet a plan
             out.append(bullet("Check our Operator plan" if us else "Watch for an Operator", f"{'We' if us else 'They'} held one in {{}} in the newest matches. " +
@@ -427,7 +425,7 @@ def check_bullet(where: str, section: str, b: object, facts: list[dict], given: 
             wrong.append(f"{where}: braces are only for evidence IDs in the text, like {{e1}}.")
         if section != "recommendation" and (gun := WEAPON.search(plain)) and gun[0].lower() not in about:
             wrong.append(f"{where}: it speaks of the {gun[0]} but names no evidence about it.")
-    if len(b["label"]) > 60 or len(b["text"]) > LONGEST or len(re.findall(r"[.!?](?=\s|$)", b["text"])) > 2:
+    if len(b["label"]) > 60 or len(b["text"]) > LONGEST or any(len(re.findall(r"[.!?](?=\s|$)", plan)) > 2 for plan in re.split(PLAN, b["text"])):
         wrong.append(f"{where}: keep the label short and the text to one or two sentences.")
     return wrong
 
@@ -473,7 +471,8 @@ from real matches, and nothing else. Pick what matters most for this map and sid
 Sections:
 - evidence: what happened. Every bullet puts at least one evidence ID in its text.
 - insight: what the evidence could mean. Word it as a reading ("may", "could", "suggests"), not as fact.
-- recommendation: what to practise or try. List the IDs it rests on. Our own counters are ideas you may use or improve.
+- recommendation: what to practise or try. List the IDs it rests on. Our own counters are ideas you may use or improve. \
+To plan for a habit, give both ways in one text: "Safe: ..." waits, baits or goes elsewhere, and "Risky: ..." takes the space and the first fight. Never say that one wins more.
 
 Rules, which are checked by a program:
 - Point to evidence by its ID in braces, such as {{e3}}. The app replaces it with the count in "shown_as", so write the sentence around that: \

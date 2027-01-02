@@ -3,7 +3,7 @@ import { face, h, of, title, tone } from "./dom.js";
 import { smallMap } from "./map.js";
 import { openTeam } from "./opponents.js";
 import { name } from "./prep.js";
-import { CLEAR, go, here, mapKit, namedFor, screen, state, team, tellPlace } from "./state.js";
+import { advice, CLEAR, go, here, mapKit, screen, state, team, tellPlace } from "./state.js";
 import { showZones } from "./utility.js";
 
 const bar = (n, all) => h("span", { class: "bar", "aria-hidden": "true" }, h("i", { style: `width:${all ? (100 * n) / all : 0}%` }));
@@ -24,7 +24,7 @@ function prep(t, skipped) {
   return tile("prep", "Prep", open("prep"), h("div", { class: "dash-prep" },
     h("div", {}, what(t), h("span", { class: "big" }, of(t.earlier)), h("p", {}, t.basis), later(t), t.doubt && h("p", { class: "doubt" }, t.doubt), t.planned && h("span", { class: "my-call" }, "Your plan")),
     t.zone && smallMap(map, picture, shape, t.spots)),
-  h("p", { class: "advice" }, namedFor(t, t.counter)));
+  h("p", { class: "advice" }, advice(t)));
 }
 
 export function render() {

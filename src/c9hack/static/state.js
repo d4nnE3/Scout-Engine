@@ -1,5 +1,5 @@
 // What the page knows, and the choices in the address. Every view reads from here.
-import { title } from "./dom.js";
+import { h, title } from "./dom.js";
 
 export const screen = document.getElementById("screen");
 export const state = { me: null, leagues: null, all: null, data: null };
@@ -61,6 +61,8 @@ export const namedFor = (tell, words) => words.replace(/[Zz]one (\d+)/g, (_, n) 
   const went = tell.moved.find((m) => String(m.zone) === n);
   return String(tell.zone) === n ? tellPlace(tell) : went ? wentPlace(went) : zoneName(n);
 });
+/** A habit's two plans on lines of their own. A faded habit has one line instead, which says where it went. */
+export const advice = (tell) => (tell.plans ? Object.entries(tell.plans).map(([plan, words]) => h("span", { class: "plan" }, h("b", {}, `${title(plan)}: `), namedFor(tell, words))) : namedFor(tell, tell.counter));
 /** All the map drawing needs to know about one map. */
 export const mapKit = () => { const map = state.data.map, { shapes, places } = state.all; return { map, picture: state.all.pictures[map], shape: shapes[map], places: places[map] }; };
 export const mapName = () => title(state.data.map);

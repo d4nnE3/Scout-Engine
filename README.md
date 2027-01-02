@@ -110,7 +110,7 @@ view can be bookmarked.
   [list of points](src/c9hack/library/places.toml) from a community site. Edges between places are our estimate. A coach can
   change any name in [`zone_names.toml`](src/c9hack/library/zone_names.toml).
 - Habits sit on the part of the round clock they belong to, not at an exact second.
-- Counters are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml). They do not come from the data.
+- Counters are our own writing, in [`counters.toml`](src/c9hack/library/counters.toml), each with a Safe and a Risky plan. They do not come from the data, and we have not tested which one wins more.
 
 [How we count, and what we got wrong on the way](docs/METHODOLOGY.md) | [What the data sheets hold](docs/DATA_STUDY.md)
 
@@ -127,7 +127,7 @@ Minimaps and agent portraits are Riot's.
 
 ## Check our work
 ```sh
-uv run pytest                              # 678 tests; 15 are skipped without the match data
+uv run pytest                              # 784 tests; 15 are skipped without the match data
 uv run python scripts/check_five_casts.py  # rereads one raw feed with separate code
 uv run python scripts/check_build.py       # compares the whole database with the raw feeds
 uv run python scripts/check_tells.py       # works out every habit again, about a minute

@@ -108,9 +108,10 @@ def own_library(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(("counters", "names", "told"), [
-    ('[[rule]]\ntext = "Expect {abilty}."', "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
-    ('[[rule]]\nsides = ["attack"]\ntext = "x"', "", "counters.toml, rule 1: unknown word 'sides'"),
-    ('[[rule]]\nside = ["attack"]', "", "counters.toml, rule 1: it has no text"),
+    ('[[rule]]\nsafe = "Wait."\nrisky = "Expect {abilty}."', "", "counters.toml, rule 1: unknown word in braces 'abilty'"),
+    ('[[rule]]\nsides = ["attack"]\nsafe = "x"\nrisky = "x"', "", "counters.toml, rule 1: unknown word 'sides'"),
+    ('[[rule]]\nside = ["attack"]', "", "counters.toml, rule 1: it has no safe plan"),
+    ('[[rule]]\nsafe = "Wait."', "", "counters.toml, rule 1: it has no risky plan"),
     ("", '[[haven]]\nname = "Garden"\ny = 1', "zone_names.toml: a place on haven has no x"),
 ])
 def test_a_mistake_in_a_file_people_edit_is_named(own_library, counters, names, told):
