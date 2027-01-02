@@ -117,6 +117,10 @@ the habits in the match against Cloud9.
 - Filters choose rounds. A player or agent filter keeps rounds with that player or agent. "Usual five agents" is the
   five the team picked most often on that map, on either side. Other teams' counts follow the patch filter only.
 - In Utility, an ability is counted out of rounds with its agent. A zone is counted out of all rounds shown.
+- **Combos** in Utility are two abilities from two agents of the team, cast at most 3 seconds apart, both after the round starts. A round counts once, out of rounds with both agents.
+  A pair is listed by the rules for a habit: at least 5 rounds, and the low end of the 95% interval above the other teams' rate, which needs 20 rounds from at least 2 teams.
+  In Game Changers NA 2026, 518 of the 1,661 pairs that could be compared pass, on 161 of 290 team, map and side choices. 95 of them come from one match only, and say so.
+  With that many pairs compared, some will stand out by chance, and they are not checked in later matches as habits are. Close in time does not mean planned. `scripts/check_views.py` recounts every pair.
 - In the Operator view, a player or agent filter means the holder, and rounds are still all rounds played. Team loadout
   is the value of what the five carry when the round starts, not money. A round with two Operators counts once.
 - In each part of the round, a round is placed at one real sighting: the one nearest the middle of the holder's sightings

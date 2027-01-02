@@ -1,4 +1,4 @@
-"""Recount the Utility and Operator views, the plants and the heat map, for every team, map and side with plain Python, not the views' own queries.
+"""Recount the Utility and Operator views, the combos, the plants and the heat map, for every team, map and side with plain Python, not the views' own queries.
 
 The app takes the nearest site to a plant in a straight line, and this one by walking.
 Reads derived/matches.duckdb, whose rows check_build.py compares with the raw feeds. Run: uv run python scripts/check_views.py [league]
@@ -6,13 +6,15 @@ Reads derived/matches.duckdb, whose rows check_build.py compares with the raw fe
 
 import sys
 from collections import Counter, defaultdict
-from math import atan2, degrees
+from itertools import combinations
+from math import atan2, degrees, sqrt
 from concurrent.futures import ProcessPoolExecutor
 
 from check_build import folder_of
 
 from c9hack.analysis import kills, places, tells
 from c9hack.analysis.abilities import GROUP_OF
+from c9hack.analysis.combos import combos
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters
 from c9hack.analysis.operator import operator
@@ -30,7 +32,17 @@ def window(seconds: float) -> str:
     return "0-20s" if seconds < 20 else "20-40s" if seconds < 40 else "40s+"
 
 
-def check(league: str, part: int) -> tuple[list, int, int]:
+def stands_out(k: int, n: int, others: list[tuple[int, int]]) -> bool:
+    """The rules for a habit, written out again: 5 rounds, others with 20 rounds from 2 teams, and the low end of the 95% interval above their rate."""
+    had = [(a, b) for a, b in others if b]
+    if k < 5 or len(had) < 2 or sum(b for _, b in had) < 20:
+        return False
+    z = 1.96
+    low = (k / n + z * z / (2 * n) - z * sqrt(k / n * (1 - k / n) / n + z * z / (4 * n * n))) / (1 + z * z / n)
+    return low > sum(a for a, _ in had) / sum(b for _, b in had)
+
+
+def check(league: str, part: int) -> tuple[list, int, int, int]:
     """One share of the team, map and side choices, so several can be checked at the same time."""
     folder = folder_of(league)
     db = open_store(folder / "matches.duckdb")
@@ -57,6 +69,23 @@ def check(league: str, part: int) -> tuple[list, int, int]:
         if ability in GROUP_OF and phase != "after":
             used[team, maps[game], side, ability].add((game, number))
             casts[team, maps[game], side] += 1
+
+    # Combos: every two casts of one team in one round, both after the start, from two agents and at most 3 seconds apart.
+    live, agents = defaultdict(list), defaultdict(set)
+    for game, number, team, agent, ability, seconds in db.execute("SELECT game_id, round, team_id, agent, ability, seconds FROM casts WHERE phase = 'live'").fetchall():
+        if ability in GROUP_OF:
+            live[game, number, team].append((ability, agent, seconds))
+    for game, number, team, agent in db.execute("SELECT game_id, round, team_id, agent FROM round_players").fetchall():
+        agents[game, number, team].add(agent)
+    close, pairs_in = defaultdict(set), Counter()
+    for (team, map_name, side), some in rounds.items():
+        for r in some:
+            for one, two in combinations(live[*r, team], 2):
+                if one[1] != two[1] and abs(one[2] - two[2]) <= 3 + 1e-6:
+                    key = (team, map_name, side, *sorted((one[:2], two[:2])))
+                    close[key].add(r)
+                    pairs_in[key] += 1
+    teams = {team for team, *_ in rounds}
 
     walks, straight = {}, {}
     for m, found in places.listed().items():
@@ -92,7 +121,7 @@ def check(league: str, part: int) -> tuple[list, int, int]:
         if 0 <= at <= holding[weapon, team].get((game, number, player), -1) and line[:2] != line[2:]:
             shots[weapon, team].append(((game, number), player, "40s+" if at >= 40 else "20-40s" if at >= 20 else "0-20s", degrees(atan2(line[3] - line[1], line[2] - line[0]))))
 
-    wrong, checked = [], 0
+    wrong, checked, found_pairs = [], 0, 0
     share = sorted(rounds.items())[part::PARTS]
     for (team, map_name, side), mine in share:
         for weapon in ("operator", "odin"):
@@ -164,16 +193,28 @@ def check(league: str, part: int) -> tuple[list, int, int]:
         want = {a: len(r) for (t, m, s, a), r in used.items() if (t, m, s) == (team, map_name, side)}
         if got != want or len(found["casts"]) != casts[team, map_name, side] or found["rounds"] != len(mine):
             wrong.append((team, map_name, side, "utility", got, want))
-        checked += 1
-    return wrong, checked, len(share)
+        want = {}
+        for (who, m, s, a, b), did in close.items():
+            if (who, m, s) == (team, map_name, side):
+                could = {t: [r for r in rounds.get((t, m, s), ()) if {a[1], b[1]} <= agents[*r, t]] for t in teams}
+                others = [(len(close.get((t, m, s, a, b), ())), len(could[t])) for t in teams - {team}]
+                if stands_out(len(did), len(could[team]), others):
+                    want[f"{a[0]}+{b[0]}"] = (len(did), len(could[team]), sum(x for x, _ in others), sum(x for _, x in others), len({match_of[g] for g, _ in did}),
+                                              len({match_of[g] for g, _ in could[team]}), pairs_in[who, m, s, a, b])
+        got = {c["id"]: (c["rounds"], c["of"], *c["others"].values(), c["matches"], c["of_matches"], len(c["links"])) for c in combos(db, team, side, map_name, Filters())}
+        if got != want:
+            wrong.append((team, map_name, side, "combos", got, want))
+        found_pairs += len(want)
+        checked += 2
+    return wrong, checked, len(share), found_pairs
 
 
 def main() -> None:
     league = sys.argv[1] if len(sys.argv) > 1 else "gc-na-2026"
     with ProcessPoolExecutor(PARTS) as pool:
         found = list(pool.map(check, [league] * PARTS, range(PARTS)))
-    wrong = [line for part, _, _ in found for line in part]
-    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, _ in found)} views over {sum(n for *_, n in found)} team, map and side choices")
+    wrong = [line for part, *_ in found for line in part]
+    print(f"{'ok  ' if not wrong else 'WRONG'} {sum(n for _, n, *_ in found)} views over {sum(n for *_, n, _ in found)} team, map and side choices, with {sum(n for *_, n in found)} combos")
     for line in wrong[:10]:
         print("    ", line)
     sys.exit(bool(wrong))

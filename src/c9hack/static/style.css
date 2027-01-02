@@ -284,6 +284,9 @@ button.zone-row:hover, .ability:hover { border-color: var(--muted); }
 .count { font-weight: 600; }
 .ability .bar, .zone-row .bar { grid-column: 1 / -1; display: block; min-height: 0; height: 5px; background: var(--line); border-radius: 2px; }
 
+.combo .others { grid-column: 1 / -1; font-size: 14px; color: var(--muted); } .combo .doubt { font-size: 14px; } .beside .ability.combo { padding: 8px 6px; }
+.pairs path { stroke: var(--text); opacity: .35; fill: none; } .pairs .a { fill: var(--held); stroke: var(--ground); } .pairs .b { fill: #fff; stroke: var(--ground); }
+.key i.pair-key { width: 12px; height: 12px; } .key i.pair-key.a { background: var(--held); border-radius: 50%; } .key i.pair-key.b { background: #fff; border-radius: 0; }
 .ability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; } .utility .zone-row { padding: 10px 12px; }
 .ability .bar, .zone-row .bar { height: 9px !important; } .ability b, .zone-row b, .count { font-size: 16px; }
 

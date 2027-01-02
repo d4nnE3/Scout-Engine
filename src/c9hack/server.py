@@ -24,6 +24,7 @@ import duckdb
 
 from c9hack import ai, private, signin, window
 from c9hack.analysis import board, board_test, library, marks, places, record, report, risk_test, roster, screen, suggest, tells, whatif
+from c9hack.analysis.combos import combos
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import rounds_for, spots
@@ -355,7 +356,7 @@ class Answers:
         return sorted(({k: v for k, v in t.items() if k not in ("evidence", "spots", "notes")} for t in rows), key=lambda t: (not t["on_board"], t["number"]))
 
     def utility(self, asked: dict[str, str]) -> dict:
-        return self.browse(asked, lambda db, where, filters: utility(db, *where, filters))
+        return self.browse(asked, lambda db, where, filters: utility(db, *where, filters) | {"combos": combos(db, *where, filters)})
 
     def operator(self, asked: dict[str, str]) -> dict:
         weapon = asked.get("weapon") or WEAPONS[0]

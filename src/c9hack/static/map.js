@@ -228,6 +228,18 @@ export function drawMap({ board, map, picture, places = [], shape, starts = {}, 
   return { most, stacked: marks.some((m) => m.n > 1), casts: data.casts.filter((c) => when == null || c[2] === when).length };
 }
 
+/** Where both abilities of a pair were cast from, with a line between two cast close together. Returns how many such lines there are in this part of the round. */
+export function drawPairs(board, { casts, links, abilities }, when) {
+  const drawing = board.querySelector("svg"), px = (n) => (n * drawing.viewBox.baseVal.width) / board.clientWidth;
+  const now = links.filter(([a, b]) => when == null || casts[a][2] === when || casts[b][2] === when), on = [...new Set(now.flat())];
+  drawing.append(s("g", { class: "pairs" }, now.map(([a, b]) => { const [[x, y], [u, v]] = [at(casts[a]), at(casts[b])]; return s("path", { d: `M${x} ${y}L${u} ${v}`, "stroke-width": px(1.5) }); }),
+    on.map((i) => {
+      const [x, y] = at(casts[i]), which = casts[i][4], name = s("title", {}, `${abilities[which].agent} ${abilities[which].ability}, cast from here`), r = px(6);
+      return which ? s("rect", { class: "b", x: x - r, y: y - r, width: 2 * r, height: 2 * r, "stroke-width": px(1.5) }, name) : s("circle", { class: "a", cx: x, cy: y, r, "stroke-width": px(1.5) }, name);
+    })));
+  return now.length;
+}
+
 /** One habit on the map: its agent in a ring, with the habit's number. */
 function marker(tell, x, y, px, onclick) {
   const kind = look(tell), r = 17;

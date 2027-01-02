@@ -7,7 +7,7 @@ export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Pr
 export const NO_TAB = ["import", "roster"]; // opened by the buttons beside League
 export const START = { view: "dashboard", league: "gc-na-2026", team: "52324", map: "haven", side: "defense" };
 /** Choices that belong to one team and map. */
-export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "", board: "", wide: "" };
+export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "", board: "", wide: "", combo: "" };
 export const FILTERS = ["player", "agent", "patch", "five"];
 
 export const league = (id = here().league) => state.leagues?.find((x) => x.id === id);
@@ -22,7 +22,7 @@ function first() {
 // The address holds every choice, so a view can be shared or reloaded.
 export function here() {
   const start = first();
-  const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "", board: "", wide: "", risk: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
+  const now = { check: "", tell: "", ability: "", zone: "", weapon: "", patch: "", five: "", player: "", agent: "", when: "", us: "", open: "", match: "", board: "", wide: "", risk: "", combo: "", ...START, ...start, ...Object.fromEntries(new URLSearchParams(location.search)) };
   if (now.view === "print") now.view = "report"; // its old name, in saved addresses
   if (!VIEWS[now.view]) now.view = "dashboard";
   // An address naming our own team is about us. The opponent choice stays an opponent.
