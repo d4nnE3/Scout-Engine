@@ -12,16 +12,17 @@ import * as operator from "./operator.js";
 import * as whatif from "./whatif.js";
 import * as signin from "./signin.js";
 import * as bring from "./import.js";
+import * as roster from "./roster.js";
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report, import: bring };
+const PAGES = { dashboard, opponents, prep, us: prep, utility, operator, whatif, report, import: bring, roster };
 const MATCHUP = ["team", "map", "side"]; // the choices in the top bar
 const HABITS = ["prep", [...MATCHUP, "check"]];
 const ASKS = { // what each view asks the app, and which choices change the answer
   prep: HABITS, us: HABITS, report: ["report", MATCHUP], // always checked against the newest, whatever Prep is set to
   dashboard: ["dashboard", MATCHUP],
   utility: ["utility", [...MATCHUP, "ability", ...FILTERS]], operator: ["operator", [...MATCHUP, "weapon", "match", ...FILTERS]],
-  import: ["imports", []],
+  import: ["imports", []], roster: ["roster", ["map"]],
   whatif: ["board", [...MATCHUP, "board", "when", "wide"]],
 };
 const asks = (now) => (now.view !== "opponents" ? ASKS[now.view] : now.match ? ["match", ["match"]] : now.open ? ["opponent", ["team"]] : ["opponents", []]);
@@ -68,9 +69,11 @@ function fillChoices() {
   for (const radio of document.getElementsByName("side")) radio.checked = radio.value === now.side;
   document.body.classList.toggle("us", us);
   document.body.dataset.view = now.view;
-  $("import").hidden = !state.all;
-  $("import").setAttribute("aria-current", now.view === "import" ? "page" : "false");
-  $("choice").hidden = !state.all || ["opponents", "import"].includes(now.view); // not about one map and side
+  for (const id of NO_TAB) {
+    $(id).hidden = !state.all;
+    $(id).setAttribute("aria-current", now.view === id ? "page" : "false");
+  }
+  $("choice").hidden = !state.all || ["opponents", ...NO_TAB].includes(now.view); // not about one map and side
   if (now.view !== "opponents") opponents.leave();
 }
 
@@ -172,7 +175,7 @@ async function enter() {
   if (document.activeElement === document.body) focusTop(); // the button that was pressed is gone
 }
 $("sign-out").addEventListener("click", signin.leave);
-$("import").addEventListener("click", () => openTab("import"));
+for (const id of NO_TAB) $(id).addEventListener("click", () => openTab(id));
 
 $("team").addEventListener("change", (e) => {
   const maps = state.all.teams.find((t) => t.id === e.target.value).maps;

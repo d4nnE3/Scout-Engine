@@ -1,4 +1,4 @@
-"""What a coach types into the app: their own marks and notes. It never leaves this computer, and never touches a count.
+"""What a coach types into the app: their own marks, notes and roster. It never leaves this computer, and never touches a count.
 
 The account's are in one file that only this computer user can open. It is not encrypted. Each demo session has its own in memory, gone when it
 signs out or the app stops, and never sees the account's. Nothing here may go into an address, a log, an error, a shared cache or an AI message.
@@ -12,7 +12,10 @@ from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 
+from c9hack.analysis import roster
+
 FILE = "private.json"
+NOTHING = {"marks": [], "roster": roster.empty()}
 MOST_DEMOS = 50  # as many as there can be sessions
 
 
@@ -43,14 +46,17 @@ class Private:
 
     def _read(self, token: str, name: str) -> dict:
         if not name:
-            return self.demos.get(token, {"marks": []})
+            return self.demos.get(token, NOTHING)
         try:
             found = json.loads(self.file.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return {"marks": []}
+            return NOTHING
         except (OSError, ValueError, RecursionError):
             raise Damaged(str(self.file)) from None  # the reason could quote what is in the file
         if not isinstance(found, dict) or not isinstance(found.get("marks"), list) or not all(isinstance(m, dict) for m in found["marks"]):
+            raise Damaged(str(self.file))
+        found = NOTHING | found  # a file from before the roster has none
+        if not roster.whole(found["roster"]):
             raise Damaged(str(self.file))
         return found
 

@@ -9,7 +9,7 @@ rounds where the opponent did not do what is on the board.
 
 import json
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from c9hack.analysis.abilities import GROUP_OF
@@ -23,7 +23,12 @@ AGENTS, SPOTS, CASTS = 10, 4, 4  # how many of each the AI may choose from: agen
 MOST_CASTS = FIVE  # one for each agent
 LONGEST = 110  # characters in what one agent does
 RISKS = (-2, -1, 0, 1, 2)  # the slider's stops, from safe to risky. 0 is the order without it
+May = Callable[[set[str], str], bool]  # whether an agent can join a team. `roster.may_join` says no to one the coach's five cannot play
 NARROWED = 2  # spots an agent keeps for the AI to choose from when the slider is off its middle
+
+
+def anyone(team: set[str], agent: str) -> bool:
+    return True
 
 
 @dataclass(frozen=True)
@@ -52,12 +57,12 @@ def free(pieces: list[Piece]) -> tuple[set[str], set[str], int]:
     return team, {p.agent for p in ours if p.kind == "seen"}, FIVE - len(team)
 
 
-def spots(r: Rounds, side: str, part: str, pool: int, pieces: list[Piece]) -> list[Spot]:
+def spots(r: Rounds, side: str, part: str, pool: int, pieces: list[Piece], may: May = anyone) -> list[Spot]:
     """What our side could do, most used first. `side` is the opponent's. Anything seen in fewer than 10 of these rounds is left out, and so is anything
     that won less often than our side normally does: every round on this map and side that got this far."""
     ours, (team, placed, seats) = OTHER[side], free(pieces)
     won, common = r.has.get((ours, "won"), 0), played(r, ours, pool)
-    agents = [*sorted(team), *([a for a, _ in sorted(common.items(), key=lambda kv: (-kv[1], kv[0])) if a not in team][:AGENTS] if seats else [])]
+    agents = [*sorted(team), *([a for a, _ in sorted(common.items(), key=lambda kv: (-kv[1], kv[0])) if a not in team and may(team, a)][:AGENTS] if seats else [])]
     every = r.reached[part]
     usual, all_of = (every & won).bit_count(), every.bit_count()
     there = {(p.agent, p.ability) for p in pieces if not p.theirs and p.kind == "cast"}
@@ -77,12 +82,22 @@ def spots(r: Rounds, side: str, part: str, pool: int, pieces: list[Piece]) -> li
             for s in sorted(found.get((what, agent), []), key=lambda s: (-s.of, s.zone, s.ability))[:most]]
 
 
-def usual_team(r: Rounds, side: str, pool: int, team: set[str]) -> list[str]:
-    """The five agents our side played together most, of those that include the ones already chosen."""
+def usual_team(r: Rounds, side: str, pool: int, team: set[str], may: May = anyone) -> list[str]:
+    """The five agents our side played together most, of those that include the ones already chosen and may all be played."""
     ours = OTHER[side]
     has = {key[2]: rounds & pool for key, rounds in r.has.items() if key[:2] == (ours, "played")}
     fives = Counter(five for i in range(pool.bit_length()) if pool >> i & 1 and team <= (five := frozenset(a for a, rounds in has.items() if rounds >> i & 1)))
-    return sorted(min(fives.items(), key=lambda kv: (-kv[1], sorted(kv[0])))[0]) if fives else sorted(team)
+    return next((sorted(five) for five, _ in sorted(fives.items(), key=lambda kv: (-kv[1], sorted(kv[0]))) if all_may(team, five, may)), sorted(team))
+
+
+def all_may(team: set[str], five: Iterable[str], may: May) -> bool:
+    """Whether the rest of a five can join one after another. The order makes no difference."""
+    team = set(team)
+    for agent in sorted(set(five) - team):
+        if not may(team, agent):
+            return False
+        team.add(agent)
+    return True
 
 
 def closest(r: Rounds, side: str, team: str, part: str, pieces: list[Piece]) -> list[int]:
@@ -99,14 +114,14 @@ def closest(r: Rounds, side: str, team: str, part: str, pieces: list[Piece]) -> 
     return [rounds for i, rounds in enumerate(shared) if rounds and rounds not in shared[i + 1:]][::-1]
 
 
-def options(r: Rounds, side: str, team: str, part: str, pieces: list[Piece]) -> tuple[list[Spot], list[str], list[int]]:
+def options(r: Rounds, side: str, team: str, part: str, pieces: list[Piece], may: May = anyone) -> tuple[list[Spot], list[str], list[int]]:
     """What can be suggested, the usual five, and the rounds both come from: the fewest and most alike in which all of those five have somewhere to stand.
 
     The wider sets of rounds come after those.
     """
     (chosen, placed, _), pools = free(pieces), closest(r, side, team, part, pieces)
     for i, pool in enumerate(pools):
-        found, five = spots(r, side, part, pool, pieces), usual_team(r, side, pool, chosen)
+        found, five = spots(r, side, part, pool, pieces, may), usual_team(r, side, pool, chosen, may)
         if len(five) == FIVE and set(five) <= placed | {s.agent for s in found if s.kind == "seen"}:
             break
     return found, five, pools[i:]
@@ -126,7 +141,7 @@ def narrowed(found: list[Spot], risk: int) -> list[Spot]:
     return [s for s in found if s.kind != "seen" or s in keep]
 
 
-def by_count(r: Rounds, side: str, part: str, pools: list[int], found: list[Spot], pieces: list[Piece], five: list[str], risk: int = 0) -> list[tuple[Spot, str]]:
+def by_count(r: Rounds, side: str, part: str, pools: list[int], found: list[Spot], pieces: list[Piece], five: list[str], risk: int = 0, may: May = anyone) -> list[tuple[Spot, str]]:
     """The version without AI: the usual five, each where that side did best, then one ability for each. `order` says what best is.
 
     Two agents share a zone only when one has nowhere else, and another agent joins only when one of the five has no spot at all.
@@ -138,7 +153,7 @@ def by_count(r: Rounds, side: str, part: str, pools: list[int], found: list[Spot
     out, best = [], sorted(found, key=rank)
     for fits in (lambda s: s.agent in five and s.zone not in stands.values(), lambda s: s.agent in five, lambda s: s.zone not in stands.values()):
         for s in best:
-            if s.kind == "seen" and s.agent not in placed and len(team | {s.agent}) <= FIVE and fits(s):
+            if s.kind == "seen" and s.agent not in placed and len(team | {s.agent}) <= FIVE and (s.agent in team or may(team, s.agent)) and fits(s):
                 team, placed = team | {s.agent}, placed | {s.agent}
                 stands[s.agent] = s.zone
                 out.append((s, ""))
@@ -146,7 +161,7 @@ def by_count(r: Rounds, side: str, part: str, pools: list[int], found: list[Spot
     for i, pool in enumerate(pools):
         if busy >= set(stands):
             break
-        for s in sorted(spots(r, side, part, pool, pieces) if i else found, key=rank):
+        for s in sorted(spots(r, side, part, pool, pieces, may) if i else found, key=rank):
             if s.kind == "cast" and s.agent in stands and s.agent not in busy and together(r, side, part, pool, s, stands[s.agent]) >= ENOUGH_ROUNDS:
                 busy.add(s.agent)
                 out.append((replace(s, wider=i > 0), ""))
@@ -172,7 +187,7 @@ def otherwise(r: Rounds, part: str, side: str, pieces: list[Piece]) -> int:
     return rounds
 
 
-def plan_b(r: Rounds, side: str, team: str, part: str, pieces: list[Piece], plan_a: list[Spot], risk: int = 0) -> list[tuple[Spot, str]]:
+def plan_b(r: Rounds, side: str, team: str, part: str, pieces: list[Piece], plan_a: list[Spot], risk: int = 0, may: May = anyone) -> list[tuple[Spot, str]]:
     """Plan A's agents, each in another place, because agents are fixed for the whole map. Empty when nobody could stand anywhere else.
 
     It uses the most alike of the other rounds in which each of them has another counted place. One without any stays, and the rest avoid its place.
@@ -181,7 +196,7 @@ def plan_b(r: Rounds, side: str, team: str, part: str, pieces: list[Piece], plan
     left, kept = otherwise(r, part, side, pieces), [p for p in pieces if not p.theirs or p.kind == "agent"]
     pools = list(dict.fromkeys(some for pool in closest(r, side, team, part, kept) if (some := pool & left)))
     for i, pool in enumerate(pools):
-        found = [s for s in spots(r, side, part, pool, pieces) if s.agent in was and (s.kind != "seen" or s.zone != was[s.agent].zone)]
+        found = [s for s in spots(r, side, part, pool, pieces, may) if s.agent in was and (s.kind != "seen" or s.zone != was[s.agent].zone)]
         if {s.agent for s in found if s.kind == "seen"} == set(was):
             break
     moves = {s.agent for s in found if s.kind == "seen"} if pools else set()
@@ -189,7 +204,7 @@ def plan_b(r: Rounds, side: str, team: str, part: str, pieces: list[Piece], plan
         return []
     stays = [replace(s, stays=True) for agent, s in was.items() if agent not in moves]
     around = [*pieces, *(Piece(False, "seen", s.agent, zone=s.zone) for s in stays)]
-    return [*by_count(r, side, part, pools[i:], found, around, sorted(was), risk), *((s, "") for s in stays)]  # who moves comes first
+    return [*by_count(r, side, part, pools[i:], found, around, sorted(was), risk, may), *((s, "") for s in stays)]  # who moves comes first
 
 
 def switch_when(pieces: list[Piece], place: Callable[[int], str]) -> str:
@@ -274,7 +289,7 @@ def check(answer: object, found: list[Spot], pieces: list[Piece], place: Callabl
     return wrong
 
 
-def finish(picks: list[tuple[Spot, str]], place: Callable[[int], str]) -> list[dict]:
-    """The picks as the page draws them, agents first."""
+def finish(picks: list[tuple[Spot, str]], place: Callable[[int], str], who: dict[str, str] | None = None) -> list[dict]:
+    """The picks as the page draws them, agents first. `who` names the coach's player on each agent, when a five was chosen."""
     return [{"kind": "c" if s.ability else "s", "agent": s.agent, "ability": s.ability, "zone": s.zone, "name": " ".join(filter(None, [nice(s.agent), s.ability and nice(s.ability)])),
-             "place": place(s.zone), "won": s.won, "of": s.of, "fights": None if s.ability else s.fights, "wider": s.wider, "stays": s.stays, "job": job.strip()} for s, job in sorted(picks, key=lambda p: p[0].kind != "seen")]
+             "place": place(s.zone), "won": s.won, "of": s.of, "fights": None if s.ability else s.fights, "wider": s.wider, "stays": s.stays, "job": job.strip()} | ({"player": who.get(s.agent, "")} if who is not None else {}) for s, job in sorted(picks, key=lambda p: p[0].kind != "seen")]

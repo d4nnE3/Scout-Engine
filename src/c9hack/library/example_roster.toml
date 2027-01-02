@@ -1,0 +1,26 @@
+# Six made-up players for "Load example" on the Roster page. They are nobody: every name and rating here is invented.
+# 5 is a player's best agent, and 3 means "would play it in a match".
+
+[[player]]
+name = "Ash"
+ratings = { neon = 5, jett = 5, raze = 4, waylay = 3 }
+
+[[player]]
+name = "Bo"
+ratings = { sova = 5, fade = 4, skye = 3, gekko = 3 }
+
+[[player]]
+name = "Cam"
+ratings = { omen = 5, astra = 4, brimstone = 3 }
+
+[[player]]
+name = "Dee"
+ratings = { viper = 5, harbor = 4, omen = 3 }
+
+[[player]]
+name = "Eli"
+ratings = { killjoy = 4, cypher = 5, vyse = 4, deadlock = 3 }
+
+[[player]]
+name = "Flo"
+ratings = { fade = 5, breach = 4, "kay/o" = 4, tejo = 3, viper = 3, chamber = 2 }

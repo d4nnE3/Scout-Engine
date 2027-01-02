@@ -2,6 +2,7 @@
 import { box, h, howTo, plural, title } from "./dom.js";
 import { post, stale } from "./marks.js";
 import { CLEAR, go, here, screen, state } from "./state.js";
+import { forgetIdeas } from "./whatif.js";
 
 const BIGGEST = 2 ** 31; // bytes; server.py refuses more
 let going = ""; // what is being read now
@@ -78,7 +79,7 @@ function row(m) {
 }
 
 /** Everything the coach typed, and the one way to take it all back. The first press only asks, and is forgotten when the page is left. */
-function typed(marked) {
+function typed(marked, rostered) {
   const { data } = state, says = h("p", { class: "saying", role: "status" });
   const press = async () => {
     if (!data.sure) { data.sure = true; render(); return document.getElementById("delete-mine").focus(); }
@@ -86,27 +87,28 @@ function typed(marked) {
     try {
       await post("/api/delete-mine");
       stale();
+      forgetIdeas();
       toStatus = true;
-      said = [["Your notes:", "deleted."]];
+      said = [["Your data:", "deleted."]];
       go({}, true);
     } catch (problem) { says.textContent = problem.message; }
   };
-  return box("Your notes", h("p", {}, marked === null ? "They could not be read." : `${plural(marked, "habit")} marked, over all leagues.`),
+  return box("Your data", h("p", {}, marked === null ? "It could not be read." : `${plural(marked, "habit")} marked, over all leagues, and ${plural(rostered, "player")} in the roster.`),
     h("div", { class: "call-buttons" }, h("button", { type: "button", id: "delete-mine", class: "back", onclick: press }, data.sure ? "Delete for good" : "Delete my data"),
       data.sure && h("button", { type: "button", class: "back", onclick: () => { data.sure = false; render(); document.getElementById("delete-mine").focus(); } }, "Keep it")), says);
 }
 
 export function render() {
-  const { name, matches, marked } = state.data;
+  const { name, matches, marked, rostered } = state.data;
   screen.replaceChildren(h("div", { class: "page" },
     box("Import", h("p", { class: "sub" }, "Add matches to ", h("b", {}, name)), chooser(),
       h("ul", { class: "said", id: "import-said", role: "status", tabindex: -1 }, said.map(([file, words, bad]) => h("li", { class: bad ? "doubt" : null }, h("b", {}, file), " ", words)))),
     matches.length > 0 && box("Your matches", h("ul", { class: "imported" }, matches.map(row))),
-    marked !== 0 && typed(marked),
+    (marked !== 0 || rostered !== 0) && typed(marked, rostered),
     howTo(["Files:", "one VALORANT match from GRID each, such as events_1234567_grid.jsonl.zst. A .jsonl, .gz or .zip works too."],
       ["Kept apart:", `your matches go in a copy, "${name} + yours", under League. ${name} itself never changes.`],
       ["Counted the same:", "GRID's invalid maps and unfinished maps are left out, as everywhere."],
-      ["Private:", "files and notes stay on this computer. They are not encrypted, so anyone who can open your files can read them."])));
+      ["Private:", "files, notes and your roster stay on this computer. They are not encrypted, so anyone who can open your files can read them."])));
   if (toStatus) document.getElementById("import-said").focus({ preventScroll: true });
   toStatus = false;
 }

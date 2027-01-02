@@ -76,6 +76,8 @@ up in later matches, and a counter to try. It is a visual tool, not a chatbot.
 - Every `/api/` address needs a session (`signin.py`). Sign-in is on `/session`, `/sign-in`, `/sign-up`, `/demo` and `/sign-out`, which must never answer with match data.
 - What a coach types (`private.py`: the account's in `derived/private.json`, a demo's in memory) never goes in `Answers.kept`, an address, a log, an error or an AI message. Changes are a POST with a body. Never call it secure: it is not encrypted.
 - A coach's mark (`analysis/marks.py`) is laid on last. It may change what leads and the game plan, never a count, a verdict or a habit's number. It keeps a point in its zone, not the zone's number. Opponents only, not Us.
+- Roster (`analysis/roster.py`, a button beside Import, not a tab): only the coach rates a player. Never fill in, average or predict a rating, write one as "4/5" (that is a count here), call a five the best, or show a win chance for one.
+  Do not link a player in it to one in the data until the owner says the organizers agree (data license, section 3(e)). Made-up players always say "example".
 - What If shows a board's own rate only where `board-test.json` (made by `build`) says it beat the normal rate. Everywhere else the count in similar rounds is the large number. The normal rate is the white mark on the bar under it, written out with its count when you point at the line (the owner's choice, Dec 29, 2026). Blue bars are counts, amber ones tested rates, and the key says which. Do not loosen that rule or tune on the newest matches.
 - The slider on What If (`suggest.order`) is the coach's taste, by share of first fights. Its middle must give exactly the picks there were without it. Never say a setup is safer or wins more. `risk_test.py` was scored once on the newest matches
   (Jan 1, 2027): do not tune the slider on them. Plan B keeps Plan A's agents, comes from our counts only, and is counted in rounds where nothing placed for the opponent happened. Moving the slider never asks the AI.
@@ -97,5 +99,5 @@ Python (stream, DuckDB in `derived/`) and pytest. The app is `src/c9hack/server.
 from this computer only), shown in its own Chrome or Edge window by `window.py`, and plain JavaScript modules with SVG maps in `src/c9hack/static/`. There is no build step.
 Check screens in Safari as well as Chrome: it ignores CSS filters inside an SVG (use the ones in `index.html`) and will not shrink a grid column of `1fr` below its picture.
 Python code goes in the `src/c9hack/` package (`pipeline/`, `analysis/`), tests in `tests/`. Files a person
-may edit are in `src/c9hack/library/` (counters and zone names). Add packages with `uv add`, dev tools with `uv add --dev`.
+may edit are in `src/c9hack/library/` (counters, zone names and the example roster). Add packages with `uv add`, dev tools with `uv add --dev`.
 Prefer few dependencies and small functions. Add tests for all counting logic.

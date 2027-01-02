@@ -19,6 +19,8 @@ let focusAfter = null;
 let saying = ""; // a short message, such as "Saved"
 let ideas = null; // the suggestions on screen: { key, waiting } or { key, plans: [plan A, plan B], shown, when, by, why, sent }
 const sent = { open: false };
+/** A setup picked for other players is out of date. */
+export const forgetIdeas = () => { ideas = null; };
 
 // ---- pieces. In the address: side, kind, agent (or buy level), ability, zone, x, y
 const KINDS = { a: "agent", s: "seen", c: "cast", o: "operator", h: "hold", b: "buy" };
@@ -341,7 +343,7 @@ const counts = (p) => (p.stays ? `Stays at ${p.place}` : `${p.ability ? "Cast fr
 
 function suggestions() {
   const found = ideas, waiting = Boolean(found?.waiting), plans = found?.plans, picks = offered();
-  const says = waiting ? "This can take a minute." : !found ? "" : found.failed ?? (found.by === "ai" ? "Picked by AI." : found.why); // without a key there is nothing to say
+  const says = waiting ? "This can take a minute." : !found ? "" : found.failed ?? [found.by === "ai" ? "Picked by AI." : found.why, found.ours && `Our five: ${found.ours.join(", ")}.`].filter(Boolean).join(" "); // without a key there is nothing to say
   return h("section", { class: "ideas", "aria-label": "Suggestions" },
     h("div", { class: "ideas-head" }, h("button", { type: "button", id: "suggest", class: "ai-button", disabled: waiting, onclick: () => suggest() }, waiting ? spinner() : clipboard(), waiting ? "Thinking…" : "Suggest setup"),
       slider(waiting), h("p", { id: "ideas-say", role: "status", tabindex: -1 }, says)),
@@ -352,7 +354,7 @@ function suggestions() {
       h("button", { type: "button", class: "clear", id: "hide-ideas", onclick: () => { ideas = null; focusAfter = "suggest"; render(); } }, "Hide"),
       (found.shown === 1 || !picks.length) && h("p", {}, [found.shown === 1 && found.when, !picks.length && "All on the board."].filter(Boolean).join(" "))),
     picks.length > 0 && h("ul", {}, picks.map((p) => h("li", {}, h("button", { type: "button", id: idOf(p), class: "idea-card", title: "Place it", onclick: () => accept([p]) }, face(agentName(p.agent)),
-      h("span", {}, h("b", {}, p.name), h("span", { class: "muted" }, counts(p)), p.job && h("span", {}, p.job)))))),
+      h("span", {}, h("b", {}, p.name), p.player && h("span", { class: "plays" }, p.player), h("span", { class: "muted" }, counts(p)), p.job && h("span", {}, p.job)))))),
     found?.sent && sentData(sent, found.sent, true));
 }
 

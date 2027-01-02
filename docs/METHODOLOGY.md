@@ -295,6 +295,15 @@ A coach can plan for an opponent's habit, skip it, or add a note. That changes w
 - An AI report is asked for before the marks are looked at, so what is sent is the same with them and without. Our own code then reorders the game plan.
 - `scripts/check_report.py` plans for and skips each habit in turn, for every opponent, map and side.
 
+## Roster
+The coach rates what each player can play, from 1 to 5. The app never fills in, averages or predicts a rating, and links no player here to one in the match data.
+- **Line-ups:** the five agents each team used on a map, counted once for each team and game, every team in the league. On Haven in Game Changers NA 2026 that is 24 line-ups in 72 team maps.
+- **What a five can fill:** a line-up needs a different player for each agent, each rated 3 or more on it. Of the ways to do that, the page shows the one with the highest lowest rating, then the highest total.
+- Each five shows the most played line-up it can fill, and how many of the line-ups it can fill. When it cannot fill the most played one, the page names the fewest agents that explain it.
+- Fives are in order of the lowest rating in that line-up, then the total. That is an order, not a verdict: both Cloud9 teams have exactly five players in our data, so no count can compare them with a sixth.
+- **Our five:** Suggest setup then offers only agents the chosen five can play together, one each. Places, counts and rules stay the same. An AI setup is offered places only for the agents our own counts picked, so nothing about the players is sent.
+- `scripts/check_roster.py` recounts this with plain loops, for made-up players.
+
 ## Imported matches
 A coach's own GRID files are counted by the same code as the organizers' matches, in a copy of one league. The organizers' sheets are not there to help,
 so teams, scores, maps, patch and dates are read from the file itself. For all 857 VALORANT matches we have, 2,081 maps, that gives what the sheets say.

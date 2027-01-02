@@ -3,8 +3,8 @@ import { title } from "./dom.js";
 
 export const screen = document.getElementById("screen");
 export const state = { me: null, leagues: null, all: null, data: null };
-export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", us: "Us", utility: "Utility", operator: "Operator", whatif: "What If?", report: "Report", import: "Import" };
-export const NO_TAB = ["import"]; // opened by the button beside League
+export const VIEWS = { dashboard: "Dashboard", opponents: "Opponents", prep: "Prep", us: "Us", utility: "Utility", operator: "Operator", whatif: "What If?", report: "Report", import: "Import", roster: "Roster" };
+export const NO_TAB = ["import", "roster"]; // opened by the buttons beside League
 export const START = { view: "dashboard", league: "gc-na-2026", team: "52324", map: "haven", side: "defense" };
 /** Choices that belong to one team and map. */
 export const CLEAR = { check: "", tell: "", zone: "", when: "", ability: "", player: "", agent: "", patch: "", five: "", match: "", board: "", wide: "" };

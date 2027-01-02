@@ -67,7 +67,7 @@ Everything runs on your computer, and nothing is uploaded unless you press an AI
 when the app stops. Forgot the password? Delete that file and reload the page. **Signing in does not make the app safe to host.** The demo button lets anyone in,
 the account does not protect the files on disk, and there is no encryption between browser and app. It answers this computer only. Keep it that way.
 
-**Your own calls and notes.** On Prep, open an opponent's habit to plan for it, skip it or add a note. An account keeps these in `derived/private.json`. They never leave this computer, and an AI button never sends them.
+**Your own calls, notes and roster.** On Prep, open an opponent's habit to plan for it, skip it or add a note. Under **Roster**, at the top right, rate what each of your players can play. An account keeps all of this in `derived/private.json`. They never leave this computer, and an AI button never sends them.
 The file is not encrypted, so anyone who can open this computer user's files can read it. In the demo they are kept only until you sign out or the app stops. **Delete my data**, under Import, removes them all.
 Deleting `account.json` does not remove them: the next account made on this computer would see them.
 
@@ -90,6 +90,10 @@ In PyCharm, open the folder and run the shared **Demo**, **Tests** or **Recount 
 | **Operator** | How often do they have an Operator or Odin, at what team loadout, who holds it, and where are they with it as the round goes on? Press a holder to put their portrait on the map, with a cone toward each player they killed with it. One match at a time, it also shows what both teams carried each round. |
 | **What If?** | What tends to happen in rounds like this one? Drag agents and abilities onto the map for either team, or set a buy level, and see past rounds like it: who won, plants, and what they cast next. **Suggest setup** answers what is on the board: it puts see-through agents and abilities on the map for our side, from the past rounds most like it, each with its count. It only offers spots that won at least as often as normal. A slider from **Safe** to **Risky** picks places that met the first fight less or more often, and **Plan B** moves the same agents for when the opponent does something else. Where our test found a board does not help predict something, it shows only the count, with the normal rate beside it, and says so. |
 | **Report** | Press the button for three boxes: the evidence, what it may mean, and a game plan, each point with the counts it rests on. The game plan starts with the habits you plan for, and leaves out the ones you skip. It prints on one page, or two when there is a lot to say. |
+
+**Roster**, beside Import, answers: who can play what? Add up to eight players and mark, from one to five, how well each plays an agent. For a map it lists every five they make, with the most played line-up each can fill, who plays what, and what is missing.
+Choose one as "Our five", and **Suggest setup** uses only agents those five can play there, and names them. **Load example** adds six made-up players to try it with.
+The counts are how often teams played a line-up. They do not say how your players would do, and nothing here is linked to a player in the match data.
 
 Every page reads from the top down, one box for each question. On Prep, Utility and Operator the map has its data beside it.
 
@@ -131,11 +135,12 @@ uv run python scripts/check_views.py       # recounts Utility, Operator and the 
 uv run python scripts/check_kills.py       # recounts every kill, and compares K/D with GRID's own totals
 uv run python scripts/check_report.py      # recounts the report's and Dashboard's totals, checks its sentences, and looks for names, notes and marks in what the AI would be sent
 uv run python scripts/check_board.py       # recounts 200 What If boards from the raw feeds, about a minute and a half
+uv run python scripts/check_roster.py      # recounts Roster's line-ups, and checks that setups use only what a five can play
 uv run python scripts/check_import.py      # compares what Import reads in every VALORANT file with the organizers' sheets, about a minute
 uv run python scripts/check_buys.py        # scores buy levels again; needs all eight leagues (build --all)
 uv run python scripts/check_record.py      # compares results and economy charts with the sheets and raw feeds
 ```
-`check_build.py`, `check_kills.py`, `check_views.py`, `check_report.py` and `check_board.py` also take a league, such as `gc-na-2025`.
+`check_build.py`, `check_kills.py`, `check_views.py`, `check_report.py`, `check_roster.py` and `check_board.py` also take a league, such as `gc-na-2025`.
 Other commands: `uv run c9hack study`, `build`, `league`, `tells`, `match` and `map`. Add `--help` to see what each needs.
 Building this further? Run `git config core.hooksPath .githooks` first: it blocks match data from being committed.
 

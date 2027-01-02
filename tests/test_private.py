@@ -76,7 +76,7 @@ def test_the_file_is_for_this_computer_user_only_and_goes_when_deleted(ask, page
     ask("/api/mark", "POST", SAID, cookie=coach)
     file = tmp_path / private.FILE
     assert file.stat().st_mode & 0o077 == 0 and not file.with_suffix(".part").exists()
-    assert ask("/api/delete-mine", "POST", cookie=coach)[1] == {"marked": 0} and not file.exists() and page(coach) == []
+    assert ask("/api/delete-mine", "POST", cookie=coach)[1] == {"marked": 0, "rostered": 0} and not file.exists() and page(coach) == []
 
 
 def test_a_damaged_file_is_explained_and_never_written_over(ask, page, tmp_path):  # noqa: F811

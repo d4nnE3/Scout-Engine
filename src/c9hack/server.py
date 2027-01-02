@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 import duckdb
 
 from c9hack import ai, private, signin, window
-from c9hack.analysis import board, board_test, library, marks, places, record, report, risk_test, screen, suggest, tells, whatif
+from c9hack.analysis import board, board_test, library, marks, places, record, report, risk_test, roster, screen, suggest, tells, whatif
 from c9hack.analysis.economy import timeline
 from c9hack.analysis.filters import Filters, options
 from c9hack.analysis.kills import rounds_for, spots
@@ -44,11 +44,11 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain"}
 WEAPONS = ("operator", "odin")
 SIDES = {"attack": "attacker", "defense": "defender"}
-QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "imports"}  # what the page may ask
+QUESTIONS = {"leagues", "choices", "dashboard", "opponents", "opponent", "match", "prep", "utility", "operator", "report", "board", "imports", "roster"}  # what the page may ask
 AI_BUTTONS = {"/api/report": "ai_report", "/api/suggest": "suggest"}  # what a press may ask, by POST only
 IMPORTS = ("/api/import", "/api/forget")  # a coach's own match files, by POST only. Nothing leaves this computer
 MARKED = {"prep", "dashboard", "ai_report"}  # answers that follow the coach's own marks. They are laid on last, and never kept with the shared answers
-MINE = ("/api/mark", "/api/delete-mine")  # what a coach types, by POST only and in its body, so it is never in an address
+MINE = ("/api/mark", "/api/players", "/api/delete-mine")  # what a coach types, by POST only and in its body, so it is never in an address
 SIGNED_OUT = {"problem": "signed out", "title": "You are signed out. Reload this page to sign in.", "fix": ""}
 
 
@@ -303,27 +303,44 @@ class Answers:
                 "agents": self.keep(("agents", on.map, on.team, on.side), lambda: board.agents(on.db, on.map, on.team, on.side)),
                 "kits": self.keep(("kit names",), lambda: whatif.kits_in_words(on.kits)), "buys": board.BUYS, "slider_held": on.slider_held, **found}
 
-    def suggest(self, asked: dict[str, str]) -> dict:
+    def suggest(self, asked: dict[str, str], ours: dict | None = None) -> dict:
         """Places for our side on a What If board. The AI picks from spots we counted. When it cannot, the counts pick, and `why` says what went wrong.
 
         `risk` is where the coach's slider stands. Moving it asks again with `counted`, which never asks the AI. Plan B always comes from our own counts.
+        `ours` is the five the coach chose on Roster. Then only agents they can play are offered. The AI gets places for the agents our counts picked, and never hears of a player.
         """
+        may = roster.may_join(ours["ratings"]) if ours else suggest.anyone
         risk = int(asked["risk"]) if asked.get("risk") in map(str, suggest.RISKS) else 0
         with self.lock:
             on = self.set_up(asked)
-            found, five, pools = suggest.options(on.rounds, on.side, on.team, on.part, on.pieces)
-            counted = suggest.by_count(on.rounds, on.side, on.part, pools, found, on.pieces, five, risk)
-            found = suggest.narrowed(found, risk)
+            found, five, pools = suggest.options(on.rounds, on.side, on.team, on.part, on.pieces, may)
+            counted = suggest.by_count(on.rounds, on.side, on.part, pools, found, on.pieces, five, risk, may)
+            found, board = suggest.narrowed(found, risk), suggest.free(on.pieces)[0]
+            if ours:
+                found = [s for s in found if s.agent in board | {s.agent for s, _ in counted}]
             habits = [f"{' '.join(filter(None, [t['agent'], t['action']]))} from {t['place']}: {t['earlier']['rounds']}/{t['earlier']['of']} {t['basis']}"
                       for t in self.habits_for(asked, on.part) if t["zone"] and t["verdict"] != "faded"]
         if not counted:
-            return {"picks": [], "by": "app", "why": "Nothing to add, or too few rounds to say.", "sent": None, "plan_b": None}
+            return {"picks": [], "by": "app", "why": "Nothing to add, or too few rounds with what your five can play." if ours else "Nothing to add, or too few rounds to say.", "sent": None, "plan_b": None}
         place, sent = on.called.__getitem__, []
         words = suggest.message(found, on.pieces, five, on.map, on.side, WHEN[on.part], habits, place)
         written, why = (None, "") if asked.get("counted") == "1" else self.with_ai(words, lambda words: ai.ask(suggest.SYSTEM, words, suggest.SCHEMA, "LOW"), lambda answer: suggest.check(answer, found, on.pieces, place), sent)
         picks = [(found[int(p["id"][1:]) - 1], p["job"]) for p in written["picks"]] if written else counted
-        other = suggest.plan_b(on.rounds, on.side, on.team, on.part, on.pieces, [s for s, _ in picks], risk)
-        return {"picks": suggest.finish(picks, place), "plan_b": {"picks": suggest.finish(other, place), "switch": suggest.switch_when(on.pieces, place)} if other else None, "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None}
+        other = suggest.plan_b(on.rounds, on.side, on.team, on.part, on.pieces, [s for s, _ in picks], risk, may)
+        who = {a: ours["names"][n] for a, n in roster.players_for(board, {s.agent for s, _ in picks}, ours["ratings"]).items()} if ours else None
+        return {"picks": suggest.finish(picks, place, who), "plan_b": {"picks": suggest.finish(other, place, who), "switch": suggest.switch_when(on.pieces, place)} if other else None, "by": "ai" if written else "app", "why": why, "sent": sending(suggest.SYSTEM, suggest.SCHEMA, sent, "LOW") if sent else None} | ({"ours": list(ours["names"].values())} if ours else {})
+
+    def agents_and_maps(self) -> tuple[list[str], Counter]:
+        """What a roster can name: every agent played in this league, and each map with how many times a team played it."""
+        db = self.ready()
+        return self.keep(("roster",), lambda: ([a for (a,) in db.execute("SELECT DISTINCT agent FROM round_players ORDER BY 1").fetchall()],
+                                               Counter(dict(db.execute("SELECT map, count(*) FROM teams JOIN games USING (series_id, game_id) GROUP BY map").fetchall()))))
+
+    def roster(self, asked: dict[str, str], saved: dict | None = None) -> dict:
+        """The coach's players, and the fives they make for one map. Only the line-ups teams played are kept: they hold nothing of the coach's."""
+        agents, maps = self.agents_and_maps()
+        map_name = asked["map"] if asked.get("map") in maps else maps.most_common(1)[0][0]
+        return roster.view(saved or roster.empty(), self.keep(("line-ups", map_name), lambda: roster.played(self.db, map_name)), agents, maps, map_name)
 
     def habits_for(self, asked: dict[str, str], part: str, pieces: list[board.Piece] = ()) -> list[dict]:
         """The opponent's habits in this part of the round, those on the board first."""
@@ -553,10 +570,10 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 if question not in QUESTIONS:
                     raise Problem(HTTPStatus.NOT_FOUND, "bad choice", "There is nothing at this address.")
                 league = answers.of(asked.get("league", ""))
-                more = self.marks_for(question, league, asked)
+                more = self.typed_for(question, league, asked)
                 with league.lock:
                     told = getattr(league, question)(asked, *more)
-                return told | {"marked": self.how_many()} if question == "imports" else told
+                return told | self.how_many() if question == "imports" else told
 
             self.answer(url.query, found)
 
@@ -577,13 +594,13 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 return self.answer(url.query, lambda asked: self.take(asked, length) if url.path == "/api/import" else
                                    answers.bring(asked.get("league", ""), lambda league: imports.remove(answers.derived, league, asked.get("match", ""))))
             if url.path in MINE:
-                return self.answer("", lambda _: self.mark(body) if url.path == "/api/mark" else self.delete_mine())
+                return self.answer("", lambda _: {"/api/mark": self.mark, "/api/players": self.players, "/api/delete-mine": self.delete_mine}[url.path](body))
             if url.path not in AI_BUTTONS:
                 return self.send(HTTPStatus.NOT_FOUND, b"Not found", ".txt")
 
             def press(asked: dict[str, str]) -> dict:
                 league, question = answers.of(asked.get("league", "")), AI_BUTTONS[url.path]
-                return getattr(league, question)(asked, *self.marks_for(question, league, asked))
+                return getattr(league, question)(asked, *self.typed_for(question, league, asked))
 
             self.answer(url.query, press)
 
@@ -594,19 +611,40 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
             except private.Damaged as damaged:
                 raise Problem(HTTPStatus.SERVICE_UNAVAILABLE, "bad file", "Your saved notes could not be read.", f"Move or delete this file, then reload the page:\n  {damaged}") from None
 
-        def marks_for(self, question: str, league: Answers, asked: dict[str, str]) -> list[list[dict]]:
-            """The marks an answer should follow, as one more argument, or nothing. Marks are about opponents, so never about our own team."""
+        def typed_for(self, question: str, league: Answers, asked: dict[str, str]) -> list:
+            """What the coach typed that an answer should follow, as one more argument, or nothing. Marks are about opponents, so never about our own team."""
+            if question in ("roster", "suggest"):
+                saved = self.mine()["roster"]
+                return [saved if question == "roster" else roster.chosen(saved, asked.get("map", ""))]
             if question not in MARKED or asked.get("team") in OUR_TEAMS:
                 return []
             found = marks.here(self.mine()["marks"], without_mine(league.league).id, *(asked.get(k, "") for k in ("team", "side", "map")))
             return [found] if found else []
 
-        def how_many(self) -> int | None:
-            """How many habits are marked, or None when the file cannot be read, so the page can still offer to delete it."""
+        def how_many(self) -> dict:
+            """How much the coach has typed. `None` when the file cannot be read, so the page can still offer to delete it."""
             try:
-                return len(self.mine()["marks"])
+                mine = self.mine()
+                return {"marked": len(mine["marks"]), "rostered": len(mine["roster"]["players"])}
             except Problem:
-                return None
+                return {"marked": None, "rostered": None}
+
+        def players(self, body: bytes) -> dict:
+            """One change to the coach's roster. Answers with the whole page as it is now."""
+            try:
+                said = json.loads(body)
+                league = answers.of(said["league"] if isinstance(said["league"], str) else "?")
+                with league.lock:
+                    agents, maps = league.agents_and_maps()
+                self.mine()  # a damaged file is explained, never written over
+                kept.change(self.token(), self.who() or "", lambda was: was | {"roster": roster.changed(was["roster"], said, agents, maps)})
+                saved = self.mine()["roster"]
+                with league.lock:
+                    return league.roster({"map": said["map"]} if isinstance(said.get("map"), str) else {}, saved)
+            except roster.Refused as refused:
+                raise Problem(HTTPStatus.BAD_REQUEST, "refused", str(refused)) from None
+            except (ValueError, TypeError, KeyError, RecursionError):  # never quote what was sent
+                raise Problem(HTTPStatus.BAD_REQUEST, "refused", roster.UNREADABLE) from None
 
         def mark(self, body: bytes) -> dict:
             """Keep the coach's call on one habit. A league and its copy with imported matches share their marks."""
@@ -627,9 +665,9 @@ def make_handler(answers: Answers, gate: signin.Gate) -> type[BaseHTTPRequestHan
                 raise Problem(HTTPStatus.BAD_REQUEST, "refused", "This could not be read. Reload the page and try again.") from None
             return {"mark": {k: new[k] for k in ("call", "note")} if new["call"] or new["note"] else None}
 
-        def delete_mine(self) -> dict:
+        def delete_mine(self, _: bytes) -> dict:
             kept.delete(self.token(), self.who() or "")
-            return {"marked": 0}
+            return {"marked": 0, "rostered": 0}
 
         def take(self, asked: dict[str, str], length: int) -> dict:
             """Save a match file as it comes in, then add it. The upload itself is always deleted."""
